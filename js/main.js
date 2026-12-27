@@ -47,6 +47,8 @@ function blankProject(name = 'مشروع جديد') {
       walls: w.map(([n, len]) => ({ id: uid(), name: n, len })),
       angles: [90, 90, 90, 90],
       height: 280,
+      floorType: 'سيراميك',
+      ceilingType: 'جبسوم بورد',
     },
     units: [],
     catalog: [],
@@ -151,6 +153,13 @@ function normalize(p) {
     h: Math.max(20, Number(c.h) || 85), price: Math.max(0, Number(c.price) || 0),
     supplier: c.supplier || '',
   }));
+  q.symbols = (q.symbols || []).filter(sy => q.room.walls.some(w => w.id === sy.wallId)).map(sy => ({
+    id: sy.id || uid(), wallId: sy.wallId,
+    type: ['socket', 'water', 'gas', 'switch'].includes(sy.type) ? sy.type : 'socket',
+    offset: Math.max(0, Number(sy.offset) || 0), height: Math.max(0, Number(sy.height) || 110),
+  }));
+  q.room.floorType = q.room.floorType || 'سيراميك';
+  q.room.ceilingType = q.room.ceilingType || 'جبسوم بورد';
   q.dims = (q.dims || []).filter(d => d && d.a && d.b).map(d => ({
     id: d.id || uid(), a: { x: Number(d.a.x) || 0, y: Number(d.a.y) || 0 }, b: { x: Number(d.b.x) || 0, y: Number(d.b.y) || 0 },
   }));
@@ -409,6 +418,26 @@ function refreshRoom() {
       </div>`;
     }).join('') : '<div class="empty">مفيش أبواب أو شبابيك — اضغط «+ فتحة»</div>';
   }
+
+  const syms = p.symbols || [];
+  const sList = $('#symbolList');
+  if (sList) {
+    const SYM = { socket: 'كهرباء', water: 'مياه', gas: 'غاز', switch: 'مفتاح' };
+    sList.innerHTML = syms.length ? syms.map(sy => {
+      const wall = p.room.walls.find(w => w.id === sy.wallId) || {};
+      return `<div class="wall-row" data-symbol="${sy.id}">
+        <span class="wall-tag">${SYM[sy.type]}</span>
+        <div class="wall-inputs">
+          <label>على ${escapeHtml(wall.name || 'الحيطة')}<input type="number" inputmode="numeric" step="5" value="${Math.round(sy.offset)}" data-sy="offset"></label>
+          <label>الارتفاع<input type="number" inputmode="numeric" step="5" value="${Math.round(sy.height)}" data-sy="height"></label>
+        </div>
+        <button class="wall-del" data-delsymbol="${sy.id}" title="حذف">✕</button>
+      </div>`;
+    }).join('') : '<div class="empty">مفيش رموز — اضغط «+ رمز»</div>';
+  }
+  const fEl = $('#floorType'), cEl = $('#ceilingType');
+  if (fEl && document.activeElement !== fEl) fEl.value = p.room.floorType || '';
+  if (cEl && document.activeElement !== cEl) cEl.value = p.room.ceilingType || '';
 
   const geo = state.geo;
   const note = $('#roomNote');
@@ -785,6 +814,48 @@ function bindUI() {
     refreshRoom();
   });
 
+  $('#btnAddSymbol').addEventListener('click', () => {
+    const wall = state.geo.walls.find(w => w.id === state.wallId) || state.geo.walls[0];
+    if (!wall) return;
+    pushHistory();
+    state.project.symbols.push({ id: uid(), wallId: wall.id, type: 'socket', offset: 50, height: 110 });
+    state.dirty = true;
+    commit();
+  });
+
+  $('#symbolList').addEventListener('input', (e) => {
+    const row = e.target.closest('[data-symbol]');
+    if (!row || !e.target.dataset.sy) return;
+    const sy = state.project.symbols.find(x => x.id === row.dataset.symbol);
+    if (!sy) return;
+    const v = Number(e.target.value);
+    if (!isFinite(v)) return;
+    if (e.target.dataset.sy === 'offset') sy.offset = Math.max(0, Math.round(v / 5) * 5);
+    if (e.target.dataset.sy === 'height') sy.height = Math.max(0, Math.round(v / 5) * 5);
+    state.dirty = true;
+    plan.render();
+  });
+
+  $('#symbolList').addEventListener('click', (e) => {
+    const del = e.target.closest('[data-delsymbol]');
+    if (!del) return;
+    pushHistory();
+    state.project.symbols = state.project.symbols.filter(x => x.id !== del.dataset.delsymbol);
+    state.dirty = true;
+    commit();
+  });
+
+  $('#floorType').addEventListener('change', (e) => { state.project.room.floorType = e.target.value; state.dirty = true; saveCurrent(false); });
+  $('#ceilingType').addEventListener('change', (e) => { state.project.room.ceilingType = e.target.value; state.dirty = true; saveCurrent(false); });
+
+  $('#catSearch').addEventListener('input', (e) => {
+    const q = e.target.value.trim();
+    document.querySelectorAll('#catalogGroups .cat-group').forEach(g => {
+      const t = g.innerText;
+      g.style.display = (!q || t.includes(q) || /[0-9]/.test(q)) ? '' : 'none';
+    });
+  });
+
   $('#openingList').addEventListener('click', (e) => {
     const del = e.target.closest('[data-delopening]');
     if (!del) return;
@@ -1149,7 +1220,9 @@ function moreMenu() {
       <button id="mImport">استيراد مشروع من ملف</button>
       <button id="mDemo">فتح المثال الجاهز</button>
       <button id="mInfo">بيانات المشروع والعميل</button>
-      <button id="mSettings">إعدادات (العملة)</button>
+      <button id="mSettings">إعدادات (العملة والأسعار)</button>
+      <button id="mStats">إحصائيات المشروع</button>
+      <button id="mDxf">استيراد غرفة من ملف DXF</button>
       <button id="mDocs">المستندات (فاتورة، أمر شراء، قوائم قطع، رسم رخامة)</button>
       <button id="mUndo">تراجع عن آخر تعديل</button>
       <button id="mAbout">عن البرنامج</button>
@@ -1169,6 +1242,8 @@ function moreMenu() {
   $('#mDemo').addEventListener('click', () => { setProject(demoProject(), true); saveCurrent(false); closeModal(); toast('تم فتح المثال'); });
   $('#mInfo').addEventListener('click', () => { closeModal(); infoModal(); });
   $('#mSettings').addEventListener('click', () => { closeModal(); settingsModal(); });
+  $('#mStats').addEventListener('click', () => { closeModal(); statsModal(); });
+  $('#mDxf').addEventListener('click', () => { closeModal(); dxfImport(); });
   $('#mDocs').addEventListener('click', () => { closeModal(); documentsModal(); });
   $('#mUndo').addEventListener('click', () => { closeModal(); undo(); });
   $('#mAbout').addEventListener('click', () => {
@@ -1521,6 +1596,8 @@ function settingsModal() {
     </label>
     <label class="field"><span>لون الحيطان</span><input type="color" id="setWall" value="${state.project.wallColor || '#3b4653'}" style="padding:2px;height:38px"></label>
     <p class="hintline">العملة بتظهر في جدول الكميات وكل المستندات.</p>
+    <label class="field"><span>تعديل كل الأسعار</span><input type="number" id="setAdj" value="0" step="5" placeholder="٪"></label>
+    <p class="hintline">اكتب مثلًا 10 لزيادة ١٠٪ على كل الأسعار، أو ‎-5 لخصم ٥٪ (بيتطبق مرة واحدة عند الحفظ).</p>
     <div class="modal-actions">
       <button class="btn primary" id="setOk">حفظ</button>
       <button class="btn ghost" id="setCancel">إلغاء</button>
@@ -1529,9 +1606,126 @@ function settingsModal() {
   $('#setOk').addEventListener('click', () => {
     state.project.settings = Object.assign({}, state.project.settings, { currency: $('#setCur').value });
     state.project.wallColor = $('#setWall').value;
+    const adj = Number($('#setAdj').value) || 0;
+    if (adj !== 0) {
+      const f = 1 + adj / 100;
+      for (const k of Object.keys(state.project.prices)) {
+        if (typeof state.project.prices[k] === 'number') state.project.prices[k] = Math.round(state.project.prices[k] * f);
+      }
+    }
     state.dirty = true;
     commit();
     saveCurrent(false);
     closeModal();
   });
+}
+
+
+function statsModal() {
+  const p = state.project;
+  const q = computeQuote(p);
+  const geo = state.geo;
+  const byType = q.rows.map(r => `${r.label}: ${r.count} وحدة · ${fmtM(r.cm)} م`).join('<br>');
+  const avgM = q.totalMeters > 0 ? Math.round(q.total / (q.totalMeters)) : 0;
+  openModal(`
+    <h3>إحصائيات المشروع</h3>
+    <div class="kv" style="margin-top:8px">
+      <span>المساحة</span><span class="v">${fmtArea(geo ? geo.area : 0)} م²</span>
+      <span>عدد الحيطان</span><span class="v">${p.room.walls.length}</span>
+      <span>عدد الوحدات</span><span class="v">${q.unitCount}</span>
+      <span>إجمالي الأمتار</span><span class="v">${fmtM(q.totalMeters * 100)} م</span>
+      <span>إجمالي السعر</span><span class="v">${money(q.total)} ${q.currency}</span>
+      <span>متوسط سعر المتر</span><span class="v">${money(avgM)} ${q.currency}</span>
+      <span>سعر المتر المسطح</span><span class="v">${money(geo && geo.area ? Math.round(q.total / (geo.area / 10000)) : 0)} ${q.currency}</span>
+      <span>عدد الأبواب/الشبابيك</span><span class="v">${(p.openings || []).length}</span>
+      <span>عدد الرموز الفنية</span><span class="v">${(p.symbols || []).length}</span>
+    </div>
+    <p class="hintline" style="margin-top:10px">${byType}</p>
+    <div class="modal-actions"><button class="btn ghost" id="stClose">إغلاق</button></div>`);
+  $('#stClose').addEventListener('click', closeModal);
+}
+
+function dxfImport() {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = '.dxf,text/plain';
+  inp.addEventListener('change', () => {
+    const file = inp.files && inp.files[0];
+    if (!file) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const pts = parseDXF(String(r.result));
+        if (!pts || pts.length < 3) { toast('ملف DXF مفيهوش حدود غرفة'); return; }
+        pushHistory();
+        const { walls, angles } = wallsFromPoints(pts);
+        state.project.room.walls = walls;
+        state.project.room.angles = angles;
+        state.project.units = [];
+        state.project.openings = [];
+        state.project.symbols = [];
+        state.wallId = walls[0].id;
+        state.selection = null;
+        state.dirty = true;
+        commit({ fit: true });
+        toast('تم استيراد الغرفة من DXF');
+      } catch (e) { toast('تعذر قراءة الملف'); }
+    };
+    r.readAsText(file);
+  });
+  inp.click();
+}
+
+function parseDXF(text) {
+  const lines = text.split(/\r?\n/);
+  let i = 0;
+  const pts = [];
+  while (i < lines.length) {
+    const code = lines[i].trim();
+    const val = (lines[i + 1] || '').trim();
+    if (code === '0' && val === 'LWPOLYLINE') {
+      i += 2;
+      let cur = null;
+      while (i < lines.length) {
+        const c = lines[i].trim(), v = (lines[i + 1] || '').trim();
+        if (c === '0') break;
+        if (c === '10') cur = { x: parseFloat(v) };
+        if (c === '20' && cur) { cur.y = parseFloat(v); pts.push(cur); cur = null; }
+        i += 2;
+      }
+      continue;
+    }
+    if (code === '0' && (val === 'LINE')) {
+      i += 2;
+      let x1 = null, y1 = null, x2 = null, y2 = null;
+      while (i < lines.length) {
+        const c = lines[i].trim(), v = (lines[i + 1] || '').trim();
+        if (c === '0') break;
+        if (c === '10') x1 = parseFloat(v);
+        if (c === '20') y1 = parseFloat(v);
+        if (c === '11') x2 = parseFloat(v);
+        if (c === '21') y2 = parseFloat(v);
+        i += 2;
+      }
+      if ([x1, y1, x2, y2].every(n => isFinite(n))) {
+        if (!pts.length) pts.push({ x: x1, y: y1 });
+        pts.push({ x: x2, y: y2 });
+      }
+      continue;
+    }
+    i += 2;
+  }
+  // إزالة النقاط المكررة
+  const out = [];
+  for (const p of pts) {
+    if (!isFinite(p.x) || !isFinite(p.y)) continue;
+    const last = out[out.length - 1];
+    if (last && Math.abs(last.x - p.x) < 0.01 && Math.abs(last.y - p.y) < 0.01) continue;
+    out.push({ x: p.x, y: p.y });
+  }
+  if (out.length > 2) {
+    const f = out[0], l = out[out.length - 1];
+    if (Math.abs(f.x - l.x) < 0.01 && Math.abs(f.y - l.y) < 0.01) out.pop();
+  }
+  return out;
 }

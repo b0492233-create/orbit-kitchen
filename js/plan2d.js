@@ -546,6 +546,31 @@ export class PlanView {
       });
     }
 
+    // الرموز الفنية
+    for (const sy of (project.symbols || [])) {
+      if (sy.wallId !== wall.id) continue;
+      const q = this.w2s({ x: sy.offset, y: sy.height });
+      const label = sy.type === 'socket' ? 'ك' : sy.type === 'water' ? 'م' : sy.type === 'gas' ? 'غ' : 'S';
+      const color = sy.type === 'socket' ? '#b03a2e' : sy.type === 'water' ? '#1f6f9c' : sy.type === 'gas' ? '#b8860b' : '#5b5347';
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(q.x, q.y, 11, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.font = '700 12px system-ui,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, q.x, q.y + 0.5);
+      ctx.font = '600 10px system-ui,sans-serif';
+      ctx.fillStyle = '#6f675c';
+      ctx.fillText(`${Math.round(sy.height)}`, q.x, q.y - 18);
+      ctx.restore();
+    }
+
     // مقاسات أفقية
     ctx.save();
     ctx.fillStyle = '#5b5347';

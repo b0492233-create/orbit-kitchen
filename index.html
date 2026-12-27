@@ -56,6 +56,11 @@
       <p class="note" id="roomNote"></p>
       <div class="section-head"><span>أبواب وشبابيك</span><button class="mini" id="btnAddOpening">+ فتحة</button></div>
       <div id="openingList" class="wall-list"></div>
+      <div class="section-head"><span>رموز فنية (كهرباء/سباكة/غاز)</span><button class="mini" id="btnAddSymbol">+ رمز</button></div>
+      <div id="symbolList" class="wall-list"></div>
+      <div class="section-head"><span>الأرضية والسقف</span></div>
+      <label class="field"><span>نوع الأرضية</span><input id="floorType" type="text" placeholder="سيراميك"></label>
+      <label class="field"><span>نوع السقف</span><input id="ceilingType" type="text" placeholder="جبسوم بورد"></label>
       <div class="section-head"><span>ملخص الغرفة</span></div>
       <div class="kv" id="roomStats"></div>
     </div>
@@ -75,6 +80,7 @@
         <button id="btnAddCustom" class="btn primary small">إضافة</button>
       </div>
       <p class="hintline">العرض / العمق / الارتفاع بالسنتيمتر</p>
+      <input id="catSearch" type="search" placeholder="بحث في الكتالوج..." style="margin-bottom:10px">
       <div class="section-head"><span>كتالوجي (أصناف مخصصة)</span><button class="mini" id="btnAddCatalogItem">+ صنف</button></div>
       <div id="myCatalog" class="widths"></div>
       <div class="section-head"><span>ديكور وأجهزة</span></div>
