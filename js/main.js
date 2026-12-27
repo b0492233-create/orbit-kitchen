@@ -27,6 +27,12 @@ const state = {
 const plan = new PlanView($('#canvas2d'), {
   onSelect: (sel) => select(sel),
   onUnitMove: (id, patch) => moveUnit(id, patch),
+  onDimension: (a, b) => {
+    pushHistory();
+    state.project.dims.push({ id: uid(), a, b });
+    state.dirty = true;
+    commit();
+  },
 });
 
 /* ---------------- مشاريع ---------------- */
@@ -41,6 +47,8 @@ function blankProject(name = 'مشروع جديد') {
     },
     units: [],
     catalog: [],
+    dims: [],
+    wallColor: '#3b4653',
     openings: [],
     decor: [],
     extras: [],
@@ -140,6 +148,10 @@ function normalize(p) {
     h: Math.max(20, Number(c.h) || 85), price: Math.max(0, Number(c.price) || 0),
     supplier: c.supplier || '',
   }));
+  q.dims = (q.dims || []).filter(d => d && d.a && d.b).map(d => ({
+    id: d.id || uid(), a: { x: Number(d.a.x) || 0, y: Number(d.a.y) || 0 }, b: { x: Number(d.b.x) || 0, y: Number(d.b.y) || 0 },
+  }));
+  q.wallColor = q.wallColor || '#3b4653';
   q.decor = (q.decor || []).map(d => ({ id: d.id || uid(), type: d.type, wallId: d.wallId || null, offset: Number(d.offset) || 0, qty: Number(d.qty) || 1, price: Number(d.price) || 0 }));
   q.extras = (q.extras || []).map(e => ({ id: e.id || uid(), name: e.name || 'بند', qty: Number(e.qty) || 1, price: Number(e.price) || 0 }));
   q.info = Object.assign({ client: '', company: '', phone: '', address: '', notes: '' }, q.info || {});
@@ -489,6 +501,7 @@ function refreshEditor() {
       <label>المسافة من بداية الحيطة (سم)<input type="number" inputmode="numeric" min="0" max="${maxOff}" step="5" value="${Math.round(sel.offset)}" data-u="offset"></label>
       <label>الحيطة<select data-u="wallId">${p.room.walls.map(w => `<option value="${w.id}"${w.id === sel.wallId ? ' selected' : ''}>${escapeHtml(w.name)}</option>`).join('')}</select></label>
       <label>سعر خاص للوحدة (اختياري)<input type="number" inputmode="numeric" min="0" step="50" value="${Number(sel.price) > 0 ? Math.round(sel.price) : ''}" data-u="price" placeholder="سعر المتر"></label>
+      <label>لون الوحدة<input type="color" value="${sel.color || TYPES[sel.type].color}" data-u="color" style="padding:2px;height:38px"></label>
     </div>
     <div class="row nudge">
       <button data-nudge="-10">◀ ١٠</button>
@@ -802,6 +815,12 @@ function bindUI() {
         const wall = state.geo.walls.find(w => w.id === u.wallId);
         if (wall) u.offset = Math.min(u.offset, Math.max(0, wall.len - u.width));
         state.wallId = u.wallId;
+      } else if (f === 'color') {
+        pushHistory();
+        u.color = e.target.value;
+        state.dirty = true;
+        commit();
+        return;
       } else {
         const v = Number(e.target.value);
         if (!isFinite(v)) return;
@@ -867,6 +886,13 @@ function bindUI() {
     if (e.target.id === 'btnPrintQuote') { printQuote(); return; }
     if (e.target.id === 'btnAddExtra') { addExtraModal(); return; }
     if (e.target.id === 'btnLinears') { linearsModal(); return; }
+  });
+
+  $('#btnDim').addEventListener('click', () => {
+    plan.dimMode = !plan.dimMode;
+    plan.dimStart = null;
+    $('#btnDim').classList.toggle('active', plan.dimMode);
+    toast(plan.dimMode ? 'المقاس اليدوي: اضغط نقطتين على الرسم' : 'المقاس اليدوي اتقفل');
   });
 
   $('#zoomIn').addEventListener('click', () => plan.zoomAt(1.2));
@@ -1438,6 +1464,7 @@ function settingsModal() {
         ${['ج.م', 'ر.س', 'د.ك', 'د.إ', '$', '€'].map(c => `<option value="${c}"${c === st.currency ? ' selected' : ''}>${c}</option>`).join('')}
       </select>
     </label>
+    <label class="field"><span>لون الحيطان</span><input type="color" id="setWall" value="${state.project.wallColor || '#3b4653'}" style="padding:2px;height:38px"></label>
     <p class="hintline">العملة بتظهر في جدول الكميات وكل المستندات.</p>
     <div class="modal-actions">
       <button class="btn primary" id="setOk">حفظ</button>
@@ -1446,6 +1473,7 @@ function settingsModal() {
   $('#setCancel').addEventListener('click', closeModal);
   $('#setOk').addEventListener('click', () => {
     state.project.settings = Object.assign({}, state.project.settings, { currency: $('#setCur').value });
+    state.project.wallColor = $('#setWall').value;
     state.dirty = true;
     commit();
     saveCurrent(false);

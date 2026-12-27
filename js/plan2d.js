@@ -150,7 +150,7 @@ export class PlanView {
     ctx.save();
     ctx.lineJoin = 'miter';
     ctx.lineCap = 'butt';
-    ctx.strokeStyle = '#3b4653';
+    ctx.strokeStyle = (this.project.wallColor || '#3b4653');
     ctx.lineWidth = Math.max(2, WALL_T * s);
     ctx.beginPath();
     geo.walls.forEach((w, i) => {
@@ -201,7 +201,19 @@ export class PlanView {
       const wall = geo.walls.find(w => w.id === d.wallId);
       if (!wall) continue;
       const t0 = d.offset, t1 = d.offset + def.w, dep = def.d;
-      const pts = [wallPoint(wall, t0, 0), wallPoint(wall, t1, 0), wallPoint(wall, t1, dep), wallPoint(wall, t0, dep)].map(q => this.w2s(q));
+      let pts;
+      if (d.rot) {
+        const cx2 = wall.a.x + wall.dir.x * (d.offset + def.w / 2) + wall.normal.x * (def.d / 2);
+        const cy2 = wall.a.y + wall.dir.y * (d.offset + def.w / 2) + wall.normal.y * (def.d / 2);
+        const ang = (Number(d.rot) || 0) * Math.PI / 180;
+        const hw = def.w / 2, hd = def.d / 2;
+        pts = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([x, y]) => this.w2s({
+          x: cx2 + x * Math.cos(ang) - y * Math.sin(ang),
+          y: cy2 + x * Math.sin(ang) + y * Math.cos(ang),
+        }));
+      } else {
+        pts = [wallPoint(wall, t0, 0), wallPoint(wall, t1, 0), wallPoint(wall, t1, dep), wallPoint(wall, t0, dep)].map(q => this.w2s(q));
+      }
       ctx.save();
       ctx.beginPath();
       pts.forEach((q, i) => (i === 0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y)));
@@ -226,6 +238,18 @@ export class PlanView {
 
     // مقاسات الحيطان
     geo.walls.forEach(w => this.drawWallDimension(w));
+
+    // مقاسات يدوية
+    for (const dm of (this.project.dims || [])) {
+      this.drawFreeDimension(dm.a, dm.b);
+    }
+    if (this.dimStart) {
+      const q = this.w2s(this.dimStart);
+      ctx.save();
+      ctx.fillStyle = '#b96a2c';
+      ctx.beginPath(); ctx.arc(q.x, q.y, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
 
     // أسماء الحيطان (بره الغرفة، فوق خط المقاس)
     geo.walls.forEach((w, i) => {
@@ -294,7 +318,7 @@ export class PlanView {
     ctx.beginPath();
     pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
     ctx.closePath();
-    ctx.fillStyle = t.color;
+    ctx.fillStyle = u.color || t.color;
     if (u.type === 'wall') ctx.globalAlpha = 0.72;
     ctx.fill();
     ctx.globalAlpha = 1;
@@ -323,6 +347,40 @@ export class PlanView {
       ctx.textBaseline = 'middle';
       ctx.fillText(String(Math.round(u.width)), inward.x, inward.y);
     }
+    ctx.restore();
+  }
+
+  drawFreeDimension(a, b) {
+    const ctx = this.ctx;
+    const p1 = this.w2s(a), p2 = this.w2s(b);
+    const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+    ctx.save();
+    ctx.strokeStyle = '#b96a2c';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    const tick = 6;
+    [p1, p2].forEach(q => {
+      ctx.beginPath();
+      ctx.moveTo(q.x - Math.sin(ang) * tick, q.y + Math.cos(ang) * tick);
+      ctx.lineTo(q.x + Math.sin(ang) * tick, q.y - Math.cos(ang) * tick);
+      ctx.stroke();
+    });
+    let rot = ang;
+    if (rot > Math.PI / 2) rot -= Math.PI;
+    if (rot < -Math.PI / 2) rot += Math.PI;
+    const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    ctx.translate(mx, my);
+    ctx.rotate(rot);
+    const label = `${Math.round(len)} سم`;
+    ctx.font = '700 11px system-ui,sans-serif';
+    const wd = ctx.measureText(label).width + 10;
+    ctx.fillStyle = 'rgba(246,242,236,.94)';
+    ctx.fillRect(-wd / 2, -9, wd, 18);
+    ctx.fillStyle = '#a75d24';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, 0, 0);
     ctx.restore();
   }
 
@@ -395,7 +453,7 @@ export class PlanView {
 
     // خط الأرضية
     ctx.save();
-    ctx.strokeStyle = '#3b4653';
+    ctx.strokeStyle = (this.project.wallColor || '#3b4653');
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, a.y);
@@ -575,6 +633,17 @@ export class PlanView {
         this.drag = { kind: 'pan', sx: p.x, sy: p.y, tx: this.view.tx, ty: this.view.ty };
         this.hooks.onSelect && this.hooks.onSelect(null);
       }
+      return;
+    }
+
+    if (this.dimMode) {
+      if (!this.dimStart) {
+        this.dimStart = world;
+      } else {
+        this.hooks.onDimension && this.hooks.onDimension(this.dimStart, world);
+        this.dimStart = null;
+      }
+      this.render();
       return;
     }
 
