@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR } from './catalog.js';
 import { materials, pbrMaterials, envEquirect } from './materials.js';
 
@@ -319,6 +320,31 @@ export function open3D(container, project, geo, opts = {}) {
     }
   }
 
+  // ظل تلامس ناعم تحت الوحدات الأرضية
+  const shCanvas = document.createElement('canvas');
+  shCanvas.width = shCanvas.height = 64;
+  const shx = shCanvas.getContext('2d');
+  const grad = shx.createRadialGradient(32, 32, 4, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(0,0,0,0.55)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  shx.fillStyle = grad; shx.fillRect(0, 0, 64, 64);
+  const shTex = new THREE.CanvasTexture(shCanvas);
+  for (const u of (project.units || [])) {
+    if (u.type !== 'base') continue;
+    const w = geo.walls.find(x => x.id === u.wallId);
+    if (!w) continue;
+    const W = Number(u.width) || 60, D = Number(u.depth) || 60;
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(W + 26, D + 34),
+      new THREE.MeshBasicMaterial({ map: shTex, transparent: true, opacity: 0.5, depthWrite: false })
+    );
+    const cxp = w.a.x + w.dir.x * ((Number(u.offset) || 0) + W / 2) + w.normal.x * (D / 2);
+    const cyp = w.a.y + w.dir.y * ((Number(u.offset) || 0) + W / 2) + w.normal.y * (D / 2);
+    m.position.set(cxp, 1.2, -cyp);
+    m.rotation.x = -Math.PI / 2;
+    scene.add(m);
+  }
+
   const bb = new THREE.Box3();
   bb.expandByObject(floor);
   bb.expandByObject(group);
@@ -342,6 +368,8 @@ export function open3D(container, project, geo, opts = {}) {
   const roomSpan = Math.max(size.x, size.z, 200);
   // نقطة داخل الغرفة (متوسط الرؤوس) — نستخدمها كاتجاه للكاميرا
   const pts = geo.points || [];
+  const minXp = Math.min(...pts.map(q => q.x)), maxXp = Math.max(...pts.map(q => q.x));
+  const minYp = Math.min(...pts.map(q => q.y)), maxYp = Math.max(...pts.map(q => q.y));
   const centroid = pts.reduce((a, q) => ({ x: a.x + q.x / pts.length, y: a.y + q.y / pts.length }), { x: 0, y: 0 });
   const inPoly = (px, py) => {
     let inside = false;
@@ -355,27 +383,113 @@ export function open3D(container, project, geo, opts = {}) {
   const toCenter = new THREE.Vector2(mainWall.normal.x, mainWall.normal.y);
   if (toCenter.length() < 0.1) toCenter.set(centroid.x - focusX, centroid.y - focusY);
   toCenter.normalize();
-  // كاميرا دولهاوس خارجية بزاوية معمارية
+  // ---------- كاميرا: جوّه الغرفة على ١٦٠ سم، وإلا دولهاوس ----------
+  const planUnits = (project.units || []).map(u => {
+    const w = geo.walls.find(x => x.id === u.wallId);
+    if (!w) return null;
+    return { a: w.a, dir: w.dir, n: w.normal, off: Number(u.offset) || 0, W: Number(u.width) || 60, D: Number(u.depth) || 60 };
+  }).filter(Boolean);
+
+  const insideUnit = (px, py) => planUnits.some(u => {
+    const dx = px - u.a.x, dy = py - u.a.y;
+    const t = dx * u.dir.x + dy * u.dir.y;
+    const n = dx * u.n.x + dy * u.n.y;
+    return t > -14 && t < u.W + 14 && n > -14 && n < u.D + 14;
+  });
+  const wallGap = (px, py) => {
+    let m = Infinity;
+    for (const w of geo.walls) {
+      const vx = w.b.x - w.a.x, vy = w.b.y - w.a.y;
+      const L2 = vx * vx + vy * vy || 1;
+      let t = ((px - w.a.x) * vx + (py - w.a.y) * vy) / L2;
+      t = Math.max(0, Math.min(1, t));
+      m = Math.min(m, Math.hypot(px - (w.a.x + vx * t), py - (w.a.y + vy * t)));
+    }
+    return m;
+  };
+  const spotOk = (px, py) => inPoly(px, py) && wallGap(px, py) >= 80 && !insideUnit(px, py);
+
   const ub = new THREE.Box3();
   group.children.forEach(o => { if (o.isMesh) ub.expandByObject(o); });
-  const center2 = bb.isEmpty() ? new THREE.Vector3(0, 80, 0) : bb.getCenter(new THREE.Vector3());
-  const maxDim = Math.max(size.x, size.z, size.y * 1.4, 220);
-  const fovRad = ((view === 'counter' ? 48 : 42) * Math.PI) / 180;
-  const zoom = view === 'counter' ? 1.15 : view === 'front' ? 1.55 : 1.72;
-  const dist = (maxDim / 2) / Math.tan(fovRad / 2) * zoom;
-  const az = view === 'front' ? Math.PI * 0.5 : Math.PI * 0.2;
-  const el = view === 'counter' ? Math.PI * 0.075 : Math.PI * 0.105;
-  const dirv = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-  const camPos = center2.clone().add(dirv.multiplyScalar(dist));
-  const look = new THREE.Vector3(center2.x, view === 'counter' ? 95 : 95, center2.z);
-  camera.fov = view === 'counter' ? 48 : 42;
+  const uCenter = ub.isEmpty() ? new THREE.Vector3(focusX, 100, -focusY) : ub.getCenter(new THREE.Vector3());
+  const kc = { x: uCenter.x, y: -uCenter.z };
+
+  // نجمع كل نقط الشبكة اللي جوّه الغرفة ومش جوّه وحدة، ونقيّمها
+  const cands = [];
+  for (let gx = minXp + 20; gx <= maxXp - 20; gx += 20) {
+    for (let gy = minYp + 20; gy <= maxYp - 20; gy += 20) {
+      if (!inPoly(gx, gy)) continue;
+      if (insideUnit(gx, gy)) continue;
+      const gap = wallGap(gx, gy);
+      if (gap < 50) continue;
+      const d = Math.hypot(gx - kc.x, gy - kc.y);
+      if (d < 120) continue;
+      const score = Math.min(gap, 150) * 2.2 - Math.abs(d - 220) * 0.25;
+      cands.push({ x: gx, y: gy, d, gap, score });
+    }
+  }
+  cands.sort((a, b) => b.score - a.score);
+  const scored = cands;
+  const dbg = { cands: cands.length, best: cands[0] || null };
+  const interior = opts.mode !== 'dollhouse' && scored.length > 0;
+
+  let camPos, look, dist;
+  if (interior) {
+    const pick = scored[0];
+    dist = pick.d;
+    camPos = new THREE.Vector3(pick.x, 160, -pick.y);
+    const farOff = mainWall.len * 0.18;
+    look = new THREE.Vector3(
+      kc.x + mainWall.dir.x * farOff * 0.6,
+      124,
+      -(kc.y + mainWall.dir.y * farOff * 0.6)
+    );
+    camera.fov = 66;
+    camera.near = 5;
+    camera.far = 6000;
+  } else {
+    // دولهاوس (احتياطي أو اختياري)
+    const center2 = bb.isEmpty() ? new THREE.Vector3(0, 80, 0) : bb.getCenter(new THREE.Vector3());
+    const maxDim = Math.max(size.x, size.z, size.y * 1.4, 220);
+    const fovRad = (42 * Math.PI) / 180;
+    dist = (maxDim / 2) / Math.tan(fovRad / 2) * 1.72;
+    const az = Math.PI * 0.2, el = Math.PI * 0.105;
+    const dirv = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+    camPos = center2.clone().add(dirv.multiplyScalar(dist));
+    look = new THREE.Vector3(center2.x, 95, center2.z);
+    camera.fov = 42;
+    camera.near = Math.max(2, dist / 400);
+    camera.far = dist * 14;
+  }
   camera.position.copy(camPos);
-  camera.near = Math.max(2, dist / 400);
-  camera.far = dist * 14;
   camera.updateProjectionMatrix();
   camera.lookAt(look);
+  // السقف مصمت في المنظور الداخلي + سبوتات مدمجة
+  if (interior) {
+    ceilMat.opacity = 1;
+    ceilMat.transparent = false;
+    ceilMat.needsUpdate = true;
+    try {
+      RectAreaLightUniformsLib.init();
+      const area = new THREE.RectAreaLight('#fff6ea', hi ? 3.2 : 2.0, Math.max(120, size.x * 0.6), Math.max(120, size.z * 0.6));
+      area.position.set(center.x, H - 6, center.z);
+      area.lookAt(center.x, 0, center.z);
+      scene.add(area);
+    } catch (e) { /* لو الإضافة مش متاحة */ }
+    const spotCount = hi ? 3 : 2;
+    for (let i = 0; i < spotCount; i++) {
+      const sp = new THREE.SpotLight('#fff1d8', hi ? 26 : 16, Math.max(500, H * 2.2), Math.PI * 0.34, 0.55, 1.4);
+      const t = (i + 1) / (spotCount + 1);
+      sp.position.set(center.x + (t - 0.5) * size.x * 0.5, H - 8, center.z + (t - 0.5) * size.z * 0.5);
+      sp.target.position.set(sp.position.x, 0, sp.position.z);
+      scene.add(sp.target);
+      if (hi && i < 2) { sp.castShadow = true; sp.shadow.mapSize.set(1024, 1024); sp.shadow.bias = -0.001; }
+      scene.add(sp);
+    }
+  }
+
   // دولهاوس: الحيطة اللي بين الكاميرا والمطبخ تبقى شفافة
-  for (const wm of wallMeshes) {
+  for (const wm of (interior ? [] : wallMeshes)) {
     const toCam = { x: camPos.x - wm.cx, z: camPos.z - wm.cz };
     const L = Math.hypot(toCam.x, toCam.z) || 1;
     const dot = (wm.normal.x * toCam.x + wm.normal.y * (-toCam.z)) / L;
@@ -384,7 +498,7 @@ export function open3D(container, project, geo, opts = {}) {
       wm.mesh.material.depthWrite = false;
     }
   }
-  if (typeof window !== 'undefined') window.__ok3d = { cam: camPos.toArray().map(Math.round), target: look.toArray().map(Math.round), dist: Math.round(dist), pts: (geo.points || []).map(q => [Math.round(q.x), Math.round(q.y)]), centroid: [Math.round(centroid.x), Math.round(centroid.y)] };
+  if (typeof window !== 'undefined') window.__ok3d = { dbg, interior: !!interior, cam: camPos.toArray().map(Math.round), target: look.toArray().map(Math.round), dist: Math.round(dist), pts: (geo.points || []).map(q => [Math.round(q.x), Math.round(q.y)]), centroid: [Math.round(centroid.x), Math.round(centroid.y)] };
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(look);

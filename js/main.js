@@ -181,6 +181,8 @@ function normalize(p) {
 function demoProject() {
   const p = blankProject('مثال — مطبخ على شكل L');
   const { walls, angles } = wallsFromPoints(presetPoints('l'));
+  // غرفة أوسع شوية عشان المنظور الداخلي يبان مريح
+  walls.forEach(w => { w.len = Math.round(w.len * 1.32 / 5) * 5; });
   p.room.walls = walls;
   p.room.angles = angles;
   const w1 = walls[0].id, w2 = walls[1].id;
