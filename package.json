@@ -1,0 +1,25 @@
+{
+  "name": "orbit-kitchen",
+  "productName": "Orbit Kitchen",
+  "version": "1.0.0",
+  "description": "أوربت كيتشن — برنامج تصميم مطابخ يعمل بدون إنترنت (رسم الغرفة، الوحدات، الواجهات، 3D، الكميات والأسعار)",
+  "main": "electron/main.js",
+  "author": "Orbit Tech",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "serve": "python3 -m http.server 8123 --bind 127.0.0.1",
+    "test:ui": "node test/shot.js",
+    "icon": "python3 build/make_icon.py",
+    "package:win": "electron-packager . \"OrbitKitchen\" --platform=win32 --arch=x64 --out=release --overwrite --asar --icon=build/icon.ico --app-version=1.0.0 --win32metadata.ProductName=\"Orbit Kitchen\" --win32metadata.CompanyName=\"Orbit Tech\" --win32metadata.FileDescription=\"Orbit Kitchen - Kitchen design\" --ignore=\"^/release\" --ignore=\"^/test\" --ignore=\"^/build\" --ignore=\"^/.git\""
+  },
+  "devDependencies": {
+    "electron": "33.2.0",
+    "electron-packager": "17.1.2",
+    "puppeteer-core": "23.11.1"
+  },
+  "dependencies": {
+    "three": "0.169.0"
+  }
+}

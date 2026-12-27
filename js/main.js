@@ -1,0 +1,920 @@
+window.__errs = [];
+window.addEventListener('error', (e) => window.__errs.push(String(e.message || e)));
+window.addEventListener('unhandledrejection', (e) => window.__errs.push('rejection ' + String(e.reason)));
+
+import { buildRoom, money, fmtM, fmtArea } from './geometry.js';
+import { TYPES, TYPE_ORDER, DEFAULT_PRICES, typeLabel } from './catalog.js';
+import { computeQuote } from './quote.js';
+import * as store from './storage.js';
+import { PlanView } from './plan2d.js';
+import { open3D, close3D, isOpen } from './view3d.js';
+
+const $ = (s) => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
+const nowISO = () => new Date().toISOString();
+
+const state = {
+  project: null,
+  geo: null,
+  selection: null,
+  mode: 'plan',
+  wallId: null,
+  history: [],
+  lastPush: 0,
+  dirty: false,
+};
+
+const plan = new PlanView($('#canvas2d'), {
+  onSelect: (sel) => select(sel),
+  onUnitMove: (id, patch) => moveUnit(id, patch),
+});
+
+/* ---------------- مشاريع ---------------- */
+function blankProject(name = 'مشروع جديد') {
+  const w = [['حيطة 1', 320], ['حيطة 2', 260], ['حيطة 3', 320], ['حيطة 4', 260]];
+  return {
+    id: uid(), name, createdAt: nowISO(), updatedAt: nowISO(), app: 'OrbitKitchen', version: 1,
+    room: {
+      walls: w.map(([n, len]) => ({ id: uid(), name: n, len })),
+      angles: [90, 90, 90, 90],
+      height: 280,
+    },
+    units: [],
+    prices: { ...DEFAULT_PRICES },
+    includeTop: true,
+  };
+}
+
+function presetPoints(kind) {
+  if (kind === 'l') {
+    return [[0, 0], [320, 0], [320, 260], [180, 260], [180, 140], [0, 140]];
+  }
+  if (kind === 'u') {
+    return [[0, 0], [360, 0], [360, 280], [260, 280], [260, 120], [100, 120], [100, 280], [0, 280]];
+  }
+  return [[0, 0], [360, 0], [360, 220], [0, 220]];
+}
+
+function wallsFromPoints(pts) {
+  const n = pts.length;
+  const walls = [], angles = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n], c = pts[(i + 2) % n];
+    walls.push({ id: uid(), name: `حيطة ${i + 1}`, len: Math.round(Math.hypot(b[0] - a[0], b[1] - a[1])) });
+    const h1 = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const h2 = Math.atan2(c[1] - b[1], c[0] - b[0]);
+    let turn = ((h2 - h1) * 180) / Math.PI;
+    while (turn <= -180) turn += 360;
+    while (turn > 180) turn -= 360;
+    angles.push(Math.round(180 - turn));
+  }
+  return { walls, angles };
+}
+
+function applyShape(kind) {
+  if (!state.project) return;
+  pushHistory();
+  if (kind === 'free') { toast('الوضع الحر: عدّل الأطوال والزوايا من القايمة'); refreshRoom(); return; }
+  const { walls, angles } = wallsFromPoints(presetPoints(kind));
+  const oldWallIds = new Set(state.project.room.walls.map(w => w.id));
+  state.project.room.walls = walls;
+  state.project.room.angles = angles;
+  state.project.units = state.project.units.filter(u => false);
+  state.wallId = walls[0].id;
+  state.selection = null;
+  void oldWallIds;
+  commit({ fit: true });
+  toast('تم تطبيق القالب — الوحدات اتشالت');
+}
+
+function normalize(p) {
+  const q = JSON.parse(JSON.stringify(p || {}));
+  q.id = q.id || uid();
+  q.name = q.name || 'مشروع جديد';
+  q.createdAt = q.createdAt || nowISO();
+  q.updatedAt = q.updatedAt || q.createdAt;
+  q.room = q.room || {};
+  q.room.walls = (q.room.walls || []).map((w, i) => ({
+    id: w.id || uid(), name: w.name || `حيطة ${i + 1}`, len: Number(w.len) || 100,
+  }));
+  if (!q.room.walls.length) {
+    const b = blankProject();
+    q.room.walls = b.room.walls;
+    q.room.angles = b.room.angles;
+  }
+  q.room.angles = (q.room.angles || []).slice(0, q.room.walls.length);
+  while (q.room.angles.length < q.room.walls.length) q.room.angles.push(90);
+  q.room.angles = q.room.angles.map(a => Number(a) || 90);
+  q.room.height = Number(q.room.height) || 280;
+  q.units = (q.units || []).filter(u => TYPES[u.type]).map(u => ({
+    id: u.id || uid(),
+    type: u.type,
+    wallId: q.room.walls.some(w => w.id === u.wallId) ? u.wallId : q.room.walls[0].id,
+    offset: Math.max(0, Number(u.offset) || 0),
+    width: Math.max(10, Number(u.width) || TYPES[u.type].widths[0]),
+    depth: Math.max(10, Number(u.depth) || TYPES[u.type].depth),
+    height: Math.max(10, Number(u.height) || TYPES[u.type].height),
+  }));
+  q.prices = Object.assign({}, DEFAULT_PRICES, q.prices || {});
+  q.includeTop = q.includeTop !== false;
+  return q;
+}
+
+function demoProject() {
+  const p = blankProject('مثال — مطبخ على شكل L');
+  const { walls, angles } = wallsFromPoints(presetPoints('l'));
+  p.room.walls = walls;
+  p.room.angles = angles;
+  const w1 = walls[0].id, w2 = walls[1].id;
+  const add = (type, wallId, offset, width) => p.units.push({
+    id: uid(), type, wallId, offset, width,
+    depth: TYPES[type].depth, height: TYPES[type].height,
+  });
+  add('tall', w1, 0, 60);
+  add('base', w1, 60, 60);
+  add('base', w1, 120, 60);
+  add('base', w1, 180, 80);
+  add('base', w2, 0, 90);
+  add('base', w2, 90, 60);
+  add('wall', w1, 60, 60);
+  add('wall', w1, 120, 60);
+  add('wall', w1, 180, 80);
+  add('wall', w2, 0, 90);
+  return p;
+}
+
+function setProject(p, fit) {
+  state.project = normalize(p);
+  state.selection = null;
+  state.history = [];
+  state.wallId = (state.project.room.walls[0] || {}).id || null;
+  state.dirty = false;
+  commit({ fit: fit !== false });
+  updateProjectName();
+}
+
+function commit(opts = {}) {
+  const p = state.project;
+  state.geo = buildRoom(p.room);
+  if (!state.geo.walls.some(w => w.id === state.wallId)) {
+    state.wallId = (state.geo.walls[0] || {}).id || null;
+  }
+  plan.setProject(p, state.geo);
+  plan.setSelection(state.selection);
+  plan.setFlags({ overlap: overlapSet() });
+  if (opts.fit) plan.fit();
+  refreshRoom();
+  refreshCatalog();
+  refreshQuote();
+  refreshEditor();
+  refreshWallChips();
+  refreshStatus();
+  renderStage();
+}
+
+function overlapSet() {
+  const bad = new Set();
+  const byWall = {};
+  for (const u of state.project.units) {
+    (byWall[u.wallId] = byWall[u.wallId] || []).push(u);
+  }
+  for (const k in byWall) {
+    const arr = byWall[k].sort((a, b) => a.offset - b.offset);
+    for (let i = 1; i < arr.length; i++) {
+      if (arr[i].offset < arr[i - 1].offset + arr[i - 1].width - 0.5) {
+        bad.add(arr[i].id); bad.add(arr[i - 1].id);
+      }
+    }
+  }
+  return bad;
+}
+
+/* ---------------- تحديد + تعديل ---------------- */
+function select(sel) {
+  state.selection = sel;
+  if (sel && sel.kind === 'wall') state.wallId = sel.id;
+  if (sel && sel.kind === 'unit') {
+    const u = state.project.units.find(x => x.id === sel.id);
+    if (u) state.wallId = u.wallId;
+  }
+  if (state.mode === 'elevation' && sel && sel.kind === 'unit') {
+    plan.setWall(state.wallId);
+  }
+  plan.setSelection(sel);
+  plan.render();
+  refreshRoom();
+  refreshCatalog();
+  refreshEditor();
+  refreshWallChips();
+  refreshStatus();
+}
+
+function addUnit(type, width, depth, height) {
+  const t = TYPES[type];
+  if (!t) return;
+  pushHistory();
+  const wall = state.geo.walls.find(w => w.id === state.wallId) || state.geo.walls[0];
+  if (!wall) return;
+  const u = {
+    id: uid(), type, wallId: wall.id, offset: 0,
+    width: Number(width) || t.widths[0],
+    depth: Number(depth) || t.depth,
+    height: Number(height) || t.height,
+  };
+  const onWall = state.project.units.filter(x => x.wallId === wall.id);
+  let off = 0;
+  onWall.forEach(x => { off = Math.max(off, x.offset + x.width); });
+  if (off + u.width > wall.len) off = Math.max(0, wall.len - u.width);
+  u.offset = Math.round(off / 5) * 5;
+  state.project.units.push(u);
+  state.selection = { kind: 'unit', id: u.id };
+  state.dirty = true;
+  commit();
+  plan.fit();
+  if (off + u.width > wall.len) toast('الحيطة ضيقة على الوحدة — كبّر الحيطة أو صغّر العرض');
+}
+
+function moveUnit(id, patch) {
+  const u = state.project.units.find(x => x.id === id);
+  if (!u) return;
+  if (Date.now() - state.lastPush > 700) pushHistory();
+  Object.assign(u, patch);
+  state.selection = { kind: 'unit', id: id };
+  state.wallId = u.wallId;
+  state.dirty = true;
+  state.geo = buildRoom(state.project.room);
+  plan.setProject(state.project, state.geo);
+  plan.setFlags({ overlap: overlapSet() });
+  plan.render();
+  refreshCatalog();
+  refreshEditor();
+  refreshQuote();
+  refreshWallChips();
+  refreshStatus();
+}
+
+function deleteUnit(id) {
+  const i = state.project.units.findIndex(u => u.id === id);
+  if (i < 0) return;
+  pushHistory();
+  state.project.units.splice(i, 1);
+  if (state.selection && state.selection.id === id) state.selection = null;
+  state.dirty = true;
+  commit();
+}
+
+function duplicateUnit(id) {
+  const u = state.project.units.find(x => x.id === id);
+  if (!u) return;
+  const wall = state.geo.walls.find(w => w.id === u.wallId);
+  pushHistory();
+  const copy = { ...u, id: uid(), offset: Math.min(u.offset + u.width, Math.max(0, wall.len - u.width)) };
+  state.project.units.push(copy);
+  state.selection = { kind: 'unit', id: copy.id };
+  state.dirty = true;
+  commit();
+}
+
+/* ---------------- سجل التعديلات ---------------- */
+function pushHistory() {
+  state.lastPush = Date.now();
+  state.history.push(JSON.stringify({ room: state.project.room, units: state.project.units, prices: state.project.prices, includeTop: state.project.includeTop }));
+  if (state.history.length > 40) state.history.shift();
+}
+function undo() {
+  const snap = state.history.pop();
+  if (!snap) { toast('مفيش تعديل أرجعه'); return; }
+  const o = JSON.parse(snap);
+  state.project.room = o.room;
+  state.project.units = o.units;
+  state.project.prices = o.prices;
+  state.project.includeTop = o.includeTop;
+  state.selection = null;
+  commit();
+  toast('تم التراجع');
+}
+
+/* ---------------- تشغيل ---------------- */
+async function init() {
+  bindUI();
+  const last = await store.lastProject();
+  setProject(last ? normalize(last) : demoProject(), true);
+  setTimeout(() => { plan.resize(); plan.fit(); plan.render(); }, 60);
+}
+
+init();
+
+/* ---------------- أدوات عرض ---------------- */
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function toast(msg, ms = 2200) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('show'), ms);
+}
+function openModal(html) {
+  $('#modalCard').innerHTML = html;
+  $('#modal').classList.remove('hidden');
+}
+function closeModal() {
+  $('#modal').classList.add('hidden');
+  $('#modalCard').innerHTML = '';
+}
+function updateProjectName() {
+  $('#projectName').textContent = state.project ? state.project.name : 'مشروع جديد';
+}
+
+/* ---------------- لوحة الغرفة ---------------- */
+function refreshRoom() {
+  const p = state.project;
+  if (!p) return;
+  const hEl = $('#wallHeight');
+  if (document.activeElement !== hEl) hEl.value = Math.round(p.room.height);
+  const rows = p.room.walls.map((w, i) => {
+    const sel = state.selection && state.selection.kind === 'wall' && state.selection.id === w.id;
+    return `<div class="wall-row${sel ? ' sel' : ''}" data-wall="${w.id}">
+      <span class="wall-tag">${escapeHtml(w.name)}</span>
+      <div class="wall-inputs">
+        <label>الطول (سم)<input type="number" inputmode="numeric" min="20" max="3000" step="5" value="${Math.round(w.len)}" data-field="len"></label>
+        <label>الزاوية (°)<input type="number" inputmode="numeric" min="10" max="350" step="5" value="${Math.round(p.room.angles[i] || 90)}" data-field="angle"></label>
+      </div>
+      <button class="wall-del" data-del="${w.id}" title="حذف الحيطة">✕</button>
+    </div>`;
+  }).join('');
+  $('#wallList').innerHTML = rows;
+
+  const geo = state.geo;
+  const note = $('#roomNote');
+  if (geo && geo.gap > 1) {
+    note.className = 'note warn';
+    note.textContent = `الحيطان مش مقفولة: فيه فرق ${Math.round(geo.gap)} سم — عدّل زاوية أو طول.`;
+  } else {
+    note.className = 'note';
+    note.textContent = 'الزوايا والحيطان مقفولة صح.';
+  }
+  const perim = geo ? geo.walls.reduce((s, w) => s + w.len, 0) : 0;
+  $('#roomStats').innerHTML = `
+    <span>المساحة</span><span class="v">${fmtArea(geo ? geo.area : 0)} م²</span>
+    <span>محيط الغرفة</span><span class="v">${fmtM(perim)} م</span>
+    <span>عدد الحيطان</span><span class="v">${p.room.walls.length}</span>
+    <span>ارتفاع الحيطة</span><span class="v">${Math.round(p.room.height)} سم</span>`;
+}
+
+/* ---------------- لوحة الكتالوج ---------------- */
+function refreshCatalog() {
+  const p = state.project;
+  if (!p) return;
+  const wrap = $('#catalogGroups');
+  if (!wrap.dataset.built) {
+    wrap.innerHTML = TYPE_ORDER.map(t => `
+      <div class="cat-group">
+        <div class="cat-head"><strong>${TYPES[t].label}</strong><span>عمق ${TYPES[t].depth} · ارتفاع ${TYPES[t].height}</span></div>
+        <div class="widths">${TYPES[t].widths.map(w => `<button class="chip" data-add="${t}" data-w="${w}">${w}</button>`).join('')}</div>
+      </div>`).join('');
+    wrap.dataset.built = '1';
+  }
+  const list = $('#unitList');
+  const units = p.units.slice().sort((a, b) => {
+    const wa = p.room.walls.findIndex(w => w.id === a.wallId);
+    const wb = p.room.walls.findIndex(w => w.id === b.wallId);
+    return wa - wb || a.offset - b.offset;
+  });
+  $('#unitCount').textContent = String(units.length);
+  if (!units.length) {
+    list.innerHTML = '<div class="empty">مفيش وحدات لسه — اختار مقاس من فوق أو أضف مقاس مخصص</div>';
+  } else {
+    list.innerHTML = units.map(u => {
+      const t = TYPES[u.type];
+      const wall = p.room.walls.find(w => w.id === u.wallId);
+      const sel = state.selection && state.selection.kind === 'unit' && state.selection.id === u.id;
+      return `<div class="unit-row${sel ? ' sel' : ''}" data-unit="${u.id}">
+        <span class="dot" style="background:${t.color};border:1px solid ${t.edge}"></span>
+        <span class="nm">${t.label}</span>
+        <span class="dim">${Math.round(u.width)}×${Math.round(u.depth)} سم · ${escapeHtml(wall ? wall.name : '')}</span>
+        <span class="sp">
+          <button data-dup="${u.id}" title="نسخ">⧉</button>
+          <button data-del-unit="${u.id}" title="حذف">✕</button>
+        </span>
+      </div>`;
+    }).join('');
+  }
+  refreshEditor();
+}
+
+function refreshEditor() {
+  const p = state.project;
+  let box = document.getElementById('unitEditor');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'unitEditor';
+    box.className = 'editor hidden';
+    const tab = $('#tab-catalog');
+    tab.appendChild(box);
+  }
+  const sel = state.selection && state.selection.kind === 'unit'
+    ? p.units.find(u => u.id === state.selection.id) : null;
+  if (!sel) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+  const wall = state.geo.walls.find(w => w.id === sel.wallId);
+  const maxOff = Math.max(0, Math.round((wall ? wall.len : 0) - sel.width));
+  box.classList.remove('hidden');
+  box.innerHTML = `
+    <h4><span>تعديل ${TYPES[sel.type].label}</span><button class="mini" data-del-unit="${sel.id}">حذف</button></h4>
+    <div class="grid">
+      <label>العرض (سم)<input type="number" inputmode="numeric" min="20" max="200" step="5" value="${Math.round(sel.width)}" data-u="width"></label>
+      <label>العمق (سم)<input type="number" inputmode="numeric" min="20" max="90" step="5" value="${Math.round(sel.depth)}" data-u="depth"></label>
+      <label>الارتفاع (سم)<input type="number" inputmode="numeric" min="20" max="240" step="5" value="${Math.round(sel.height)}" data-u="height"></label>
+      <label>المسافة من بداية الحيطة (سم)<input type="number" inputmode="numeric" min="0" max="${maxOff}" step="5" value="${Math.round(sel.offset)}" data-u="offset"></label>
+      <label>الحيطة<select data-u="wallId">${p.room.walls.map(w => `<option value="${w.id}"${w.id === sel.wallId ? ' selected' : ''}>${escapeHtml(w.name)}</option>`).join('')}</select></label>
+    </div>
+    <div class="row nudge">
+      <button data-nudge="-10">◀ ١٠</button>
+      <button data-nudge="-5">◀ ٥</button>
+      <button data-nudge="5">٥ ▶</button>
+      <button data-nudge="10">١٠ ▶</button>
+    </div>`;
+}
+
+/* ---------------- الكميات ---------------- */
+function refreshQuote() {
+  const p = state.project;
+  if (!p) return;
+  const q = computeQuote(p);
+  const cur = q.currency;
+  const rows = q.rows.map(r => `
+    <tr>
+      <td><span class="nm">${r.label}</span><span class="sub">${r.count} وحدة · ${fmtM(r.cm)} م</span></td>
+      <td class="num"><input type="number" inputmode="numeric" min="0" step="50" value="${Math.round(r.price)}" data-price="${r.type}"></td>
+      <td class="num">${money(r.total)}</td>
+    </tr>`).join('');
+  $('#quoteBody').innerHTML = `
+    <table class="qtable">
+      <thead><tr><th>البند</th><th>سعر المتر</th><th>الإجمالي</th></tr></thead>
+      <tbody>
+        ${rows}
+        <tr>
+          <td><span class="nm">سطح العمل (رخامة)</span><span class="sub">${fmtM(q.top.meters * 100)} م ${q.includeTop ? '' : '· غير محسوب'}</span></td>
+          <td class="num"><input type="number" inputmode="numeric" min="0" step="50" value="${Math.round(q.top.price)}" data-price="top"></td>
+          <td class="num">${money(q.top.total)}</td>
+        </tr>
+        <tr class="total"><td>الإجمالي</td><td class="num cur">${cur}</td><td class="num">${money(q.total)}</td></tr>
+      </tbody>
+    </table>
+    <div class="q-actions">
+      <button class="btn ghost small" id="toggleTop">${q.includeTop ? 'استبعاد الرخامة' : 'حساب الرخامة'}</button>
+      <button class="btn ghost small" id="btnPrintQuote">طباعة عرض السعر</button>
+    </div>
+    <p class="hintline">الأسعار لكل متر طولي، وتقدر تعدّلها في أي وقت. عدد الوحدات: ${q.unitCount} · إجمالي الأمتار: ${fmtM(q.totalMeters * 100)} م</p>`;
+}
+
+/* ---------------- شرائط الحيطان + الحالة ---------------- */
+function refreshWallChips() {
+  const wrap = $('#wallChips');
+  const show = state.mode === 'elevation';
+  wrap.classList.toggle('hidden', !show);
+  if (!show || !state.geo) return;
+  wrap.innerHTML = state.geo.walls.map((w, i) =>
+    `<button class="chip${w.id === state.wallId ? ' active' : ''}" data-wallchip="${w.id}">${escapeHtml(w.name || `حيطة ${i + 1}`)}</button>`
+  ).join('');
+}
+
+function refreshStatus() {
+  const el = $('#status');
+  const sel = state.selection;
+  if (sel && sel.kind === 'unit') {
+    const u = state.project.units.find(x => x.id === sel.id);
+    if (u) {
+      const wall = state.project.room.walls.find(w => w.id === u.wallId);
+      el.textContent = `${TYPES[u.type].label} ${Math.round(u.width)}×${Math.round(u.depth)} سم على ${wall ? wall.name : ''} · اسحبها لتتحرك`;
+      return;
+    }
+  }
+  if (sel && sel.kind === 'wall') {
+    const w = state.project.room.walls.find(x => x.id === sel.id);
+    if (w) { el.textContent = `${w.name} · طول ${Math.round(w.len)} سم`; return; }
+  }
+  el.textContent = state.mode === 'elevation' ? 'اختر وحدة من الواجهة لتعديلها' : 'اضغط على حيطة أو وحدة لتحديدها';
+}
+
+function renderStage() {
+  const threeWrap = $('#threeWrap');
+  const c2 = $('#canvas2d');
+  const isThree = state.mode === 'three';
+  threeWrap.classList.toggle('hidden', !isThree);
+  c2.style.display = isThree ? 'none' : 'block';
+  $('#hud').classList.toggle('hidden', isThree);
+  document.querySelectorAll('.vtab').forEach(b => b.classList.toggle('active', b.dataset.view === state.mode));
+  if (isThree) {
+    if (isOpen()) close3D(threeWrap);
+    threeWrap.innerHTML = '';
+    open3D(threeWrap, state.project, state.geo);
+    if (!threeWrap.querySelector('.three-note')) {
+      const n = document.createElement('div');
+      n.className = 'three-note';
+      n.textContent = 'اسحب للتدوير · بإصبعين أو العجلة للتقريب';
+      threeWrap.appendChild(n);
+    }
+  } else if (isOpen()) {
+    close3D(threeWrap);
+  }
+  plan.setMode(state.mode, state.wallId);
+  if (state.mode !== 'three') { plan.resize(); plan.render(); }
+}
+
+/* ---------------- ربط الأحداث ---------------- */
+function bindUI() {
+  document.querySelectorAll('.tab').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b));
+      ['room', 'catalog', 'quote'].forEach(k => {
+        $('#tab-' + k).classList.toggle('hidden', k !== b.dataset.tab);
+      });
+    });
+  });
+
+  document.querySelectorAll('.vtab').forEach(b => {
+    b.addEventListener('click', () => {
+      state.mode = b.dataset.view;
+      if (state.mode !== 'three' && isOpen()) close3D($('#threeWrap'));
+      renderStage();
+      if (state.mode !== 'three') { plan.fit(); plan.render(); }
+      refreshWallChips();
+      refreshStatus();
+    });
+  });
+
+  document.querySelectorAll('[data-shape]').forEach(b => {
+    b.addEventListener('click', () => applyShape(b.dataset.shape));
+  });
+
+  $('#wallHeight').addEventListener('change', (e) => {
+    pushHistory();
+    state.project.room.height = Math.max(200, Math.min(400, Number(e.target.value) || 280));
+    state.dirty = true;
+    commit();
+  });
+
+  $('#btnAddWall').addEventListener('click', () => {
+    pushHistory();
+    const i = state.project.room.walls.length + 1;
+    state.project.room.walls.push({ id: uid(), name: `حيطة ${i}`, len: 200 });
+    state.project.room.angles.push(90);
+    state.dirty = true;
+    commit({ fit: true });
+  });
+
+  $('#wallList').addEventListener('input', (e) => {
+    const row = e.target.closest('[data-wall]');
+    if (!row || !e.target.dataset.field) return;
+    const w = state.project.room.walls.find(x => x.id === row.dataset.wall);
+    if (!w) return;
+    const field = e.target.dataset.field;
+    if (field === 'len') {
+      w.len = Math.max(20, Math.min(3000, Number(e.target.value) || 20));
+    } else {
+      const idx = state.project.room.walls.indexOf(w);
+      state.project.room.angles[idx] = Math.max(10, Math.min(350, Number(e.target.value) || 90));
+    }
+    state.dirty = true;
+    state.geo = buildRoom(state.project.room);
+    plan.setProject(state.project, state.geo);
+    plan.setFlags({ overlap: overlapSet() });
+    plan.render();
+    refreshRoom();
+    refreshStatus();
+  });
+  $('#wallList').addEventListener('change', () => { plan.fit(); plan.render(); });
+
+  $('#wallList').addEventListener('click', (e) => {
+    const del = e.target.closest('[data-del]');
+    if (del) {
+      if (state.project.room.walls.length <= 3) { toast('لازم ٣ حيطان على الأقل'); return; }
+      pushHistory();
+      const id = del.dataset.del;
+      state.project.room.walls = state.project.room.walls.filter(w => w.id !== id);
+      state.project.room.angles = state.project.room.angles.slice(0, state.project.room.walls.length);
+      state.project.units = state.project.units.filter(u => u.wallId !== id);
+      state.dirty = true;
+      commit({ fit: true });
+      return;
+    }
+    const row = e.target.closest('[data-wall]');
+    if (row && e.target.tagName !== 'INPUT') select({ kind: 'wall', id: row.dataset.wall });
+  });
+
+  $('#catalogGroups').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-add]');
+    if (b) addUnit(b.dataset.add, Number(b.dataset.w), null, null);
+  });
+
+  $('#btnAddCustom').addEventListener('click', () => {
+    addUnit($('#customType').value, Number($('#customW').value), Number($('#customD').value), Number($('#customH').value));
+  });
+  $('#customType').addEventListener('change', () => {
+    const t = TYPES[$('#customType').value];
+    $('#customD').value = t.depth;
+    $('#customH').value = t.height;
+  });
+
+  $('#unitList').addEventListener('click', (e) => {
+    const del = e.target.closest('[data-del-unit]');
+    if (del) { deleteUnit(del.dataset.delUnit); return; }
+    const dup = e.target.closest('[data-dup]');
+    if (dup) { duplicateUnit(dup.dataset.dup); return; }
+    const row = e.target.closest('[data-unit]');
+    if (row) select({ kind: 'unit', id: row.dataset.unit });
+  });
+
+  document.addEventListener('input', (e) => {
+    const box = e.target.closest('#unitEditor');
+    if (box && e.target.dataset.u) {
+      const sel = state.selection;
+      if (!sel || sel.kind !== 'unit') return;
+      const u = state.project.units.find(x => x.id === sel.id);
+      if (!u) return;
+      const f = e.target.dataset.u;
+      if (f === 'wallId') {
+        pushHistory();
+        u.wallId = e.target.value;
+        const wall = state.geo.walls.find(w => w.id === u.wallId);
+        if (wall) u.offset = Math.min(u.offset, Math.max(0, wall.len - u.width));
+        state.wallId = u.wallId;
+      } else {
+        const v = Number(e.target.value);
+        if (!isFinite(v)) return;
+        if (Date.now() - state.lastPush > 700) pushHistory();
+        if (f === 'width') u.width = Math.max(20, Math.min(200, v));
+        if (f === 'depth') u.depth = Math.max(20, Math.min(90, v));
+        if (f === 'height') u.height = Math.max(20, Math.min(240, v));
+        if (f === 'offset') {
+          const wall = state.geo.walls.find(w => w.id === u.wallId);
+          const max = Math.max(0, (wall ? wall.len : 0) - u.width);
+          u.offset = Math.max(0, Math.min(max, Math.round(v / 5) * 5));
+        }
+      }
+      state.dirty = true;
+      commit();
+      return;
+    }
+    const pr = e.target.closest('[data-price]');
+    if (pr) {
+      if (Date.now() - state.lastPush > 700) pushHistory();
+      state.project.prices[pr.dataset.price] = Math.max(0, Number(pr.value) || 0);
+      state.dirty = true;
+      refreshQuote();
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    const n = e.target.closest('[data-nudge]');
+    if (n) {
+      const sel = state.selection;
+      if (!sel || sel.kind !== 'unit') return;
+      const u = state.project.units.find(x => x.id === sel.id);
+      const wall = state.geo.walls.find(w => w.id === u.wallId);
+      pushHistory();
+      const max = Math.max(0, (wall ? wall.len : 0) - u.width);
+      u.offset = Math.max(0, Math.min(max, u.offset + Number(n.dataset.nudge)));
+      state.dirty = true;
+      commit();
+      return;
+    }
+    if (e.target.id === 'toggleTop') {
+      pushHistory();
+      state.project.includeTop = !state.project.includeTop;
+      state.dirty = true;
+      commit();
+      return;
+    }
+    if (e.target.id === 'btnPrintQuote') { printQuote(); return; }
+  });
+
+  $('#zoomIn').addEventListener('click', () => plan.zoomAt(1.2));
+  $('#zoomOut').addEventListener('click', () => plan.zoomAt(1 / 1.2));
+  $('#zoomFit').addEventListener('click', () => { plan.fit(); plan.render(); });
+
+  $('#wallChips').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-wallchip]');
+    if (!b) return;
+    state.wallId = b.dataset.wallchip;
+    plan.setWall(state.wallId);
+    refreshWallChips();
+  });
+
+  $('#projectName').addEventListener('click', renameModal);
+  $('#btnNew').addEventListener('click', newProjectModal);
+  $('#btnSave').addEventListener('click', () => saveCurrent(true));
+  $('#btnOpen').addEventListener('click', openProjectsModal);
+  $('#btnMore').addEventListener('click', moreMenu);
+
+  $('#modal').addEventListener('click', (e) => {
+    if (e.target.id === 'modal') closeModal();
+  });
+
+  $('#importFile').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const obj = await store.importProject(file);
+      if (obj) {
+        obj.id = obj.id || uid();
+        setProject(obj, true);
+        toast('تم استيراد المشروع');
+      }
+    } catch (err) { toast('الملف مش صالح'); }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { closeModal(); return; }
+    const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName);
+    if (typing) return;
+    if ((e.key === 'Delete' || e.key === 'Backspace') && state.selection && state.selection.kind === 'unit') {
+      e.preventDefault();
+      deleteUnit(state.selection.id);
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      undo();
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      saveCurrent(true);
+    }
+  });
+
+  setInterval(() => { if (state.dirty) saveCurrent(false); }, 30000);
+}
+
+/* ---------------- حفظ وفتح ---------------- */
+async function saveCurrent(loud) {
+  if (!state.project) return;
+  try {
+    await store.saveProject(state.project);
+    state.dirty = false;
+    if (loud) toast('تم حفظ المشروع');
+  } catch (e) {
+    toast('الحفظ فشل: ' + (e && e.message ? e.message : ''));
+  }
+}
+
+function renameModal() {
+  openModal(`
+    <h3>اسم المشروع</h3>
+    <p class="sub">الاسم بيظهر في قائمة المشاريع وفي الملف المصدَّر.</p>
+    <label class="field"><span>الاسم</span><input type="text" id="renameInput" value="${escapeHtml(state.project.name)}"></label>
+    <div class="modal-actions">
+      <button class="btn primary" id="renameOk">حفظ الاسم</button>
+      <button class="btn ghost" id="renameCancel">إلغاء</button>
+    </div>`);
+  const inp = $('#renameInput');
+  inp.focus(); inp.select();
+  $('#renameOk').addEventListener('click', () => {
+    const v = inp.value.trim();
+    if (v) { state.project.name = v; state.dirty = true; updateProjectName(); saveCurrent(false); }
+    closeModal();
+  });
+  $('#renameCancel').addEventListener('click', closeModal);
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#renameOk').click(); });
+}
+
+function newProjectModal() {
+  openModal(`
+    <h3>مشروع جديد</h3>
+    <p class="sub">اختار شكل الغرفة وابدأ.</p>
+    <label class="field"><span>اسم المشروع</span><input type="text" id="newName" value="مشروع جديد"></label>
+    <label class="field"><span>شكل الغرفة</span>
+      <select id="newShape">
+        <option value="line">مستطيل (خط مستقيم)</option>
+        <option value="l">شكل L</option>
+        <option value="u">شكل U</option>
+        <option value="free">حر (أنا هعدّل الحيطان)</option>
+      </select>
+    </label>
+    <div class="modal-actions">
+      <button class="btn primary" id="newOk">إنشاء</button>
+      <button class="btn ghost" id="newCancel">إلغاء</button>
+    </div>`);
+  $('#newOk').addEventListener('click', () => {
+    const name = ($('#newName').value || 'مشروع جديد').trim();
+    const shape = $('#newShape').value;
+    const p = blankProject(name);
+    if (shape !== 'free') {
+      const { walls, angles } = wallsFromPoints(presetPoints(shape));
+      p.room.walls = walls; p.room.angles = angles;
+    }
+    setProject(p, true);
+    saveCurrent(false);
+    closeModal();
+    toast('مشروع جديد جاهز');
+  });
+  $('#newCancel').addEventListener('click', closeModal);
+}
+
+async function openProjectsModal() {
+  const list = await store.listProjects();
+  const items = list.length ? list.map(p => `
+    <div class="proj-item" data-open="${p.id}">
+      <div class="meta">
+        <div class="nm">${escapeHtml(p.name)}</div>
+        <div class="dt">${new Date(p.updatedAt).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' })} · ${p.unitCount || 0} وحدة</div>
+      </div>
+      <button class="btn ghost small" data-open="${p.id}">فتح</button>
+      <button class="btn danger small" data-delproj="${p.id}">حذف</button>
+    </div>`).join('') : '<div class="empty">مفيش مشاريع محفوظة لسه</div>';
+  openModal(`
+    <h3>المشاريع المحفوظة</h3>
+    <p class="sub">كل المشاريع على جهازك.</p>
+    ${items}
+    <div class="modal-actions">
+      <button class="btn ghost" id="impBtn">استيراد ملف</button>
+      <button class="btn ghost" id="openCancel">إغلاق</button>
+    </div>`);
+  $('#openCancel').addEventListener('click', closeModal);
+  $('#impBtn').addEventListener('click', async () => {
+    closeModal();
+    const obj = await store.importProject(null);
+    if (obj) { obj.id = obj.id || uid(); setProject(obj, true); toast('تم استيراد المشروع'); }
+  });
+  $('#modalCard').addEventListener('click', async (e) => {
+    const del = e.target.closest('[data-delproj]');
+    if (del) {
+      e.stopPropagation();
+      await store.deleteProject(del.dataset.delproj);
+      openProjectsModal();
+      return;
+    }
+    const op = e.target.closest('[data-open]');
+    if (op) {
+      const p = await store.getProject(op.dataset.open);
+      if (p) { setProject(normalize(p), true); closeModal(); toast('تم فتح المشروع'); }
+    }
+  });
+}
+
+function moreMenu() {
+  openModal(`
+    <h3>المزيد</h3>
+    <div class="menu-list">
+      <button id="mExport">تصدير المشروع كملف</button>
+      <button id="mImport">استيراد مشروع من ملف</button>
+      <button id="mDemo">فتح المثال الجاهز</button>
+      <button id="mUndo">تراجع عن آخر تعديل</button>
+      <button id="mAbout">عن البرنامج</button>
+    </div>
+    <div class="modal-actions"><button class="btn ghost" id="mClose">إغلاق</button></div>`);
+  $('#mClose').addEventListener('click', closeModal);
+  $('#mExport').addEventListener('click', async () => {
+    await store.exportProject(state.project);
+    closeModal();
+    toast('تم تصدير الملف');
+  });
+  $('#mImport').addEventListener('click', async () => {
+    closeModal();
+    const obj = await store.importProject(null);
+    if (obj) { obj.id = obj.id || uid(); setProject(obj, true); toast('تم استيراد المشروع'); }
+  });
+  $('#mDemo').addEventListener('click', () => { setProject(demoProject(), true); saveCurrent(false); closeModal(); toast('تم فتح المثال'); });
+  $('#mUndo').addEventListener('click', () => { closeModal(); undo(); });
+  $('#mAbout').addEventListener('click', () => {
+    openModal(`
+      <h3>أوربت كيتشن</h3>
+      <p class="sub">برنامج تصميم مطابخ — نسخة ١.٠</p>
+      <p class="hintline">رسم الغرفة، تركيب الوحدات على الحيطان، واجهة لكل حيطة، منظور ثلاثي الأبعاد، جدول كميات وأسعار، وحفظ المشاريع على جهازك. البرنامج بيشتغل من غير إنترنت.</p>
+      <div class="modal-actions"><button class="btn ghost" id="abClose">إغلاق</button></div>`);
+    $('#abClose').addEventListener('click', closeModal);
+  });
+}
+
+function printQuote() {
+  const p = state.project;
+  const q = computeQuote(p);
+  const rows = q.rows.map(r => `<tr><td>${r.label}</td><td>${r.count}</td><td>${fmtM(r.cm)}</td><td>${money(r.price)}</td><td>${money(r.total)}</td></tr>`).join('');
+  const top = `<tr><td>سطح العمل (رخامة)</td><td>-</td><td>${fmtM(q.top.meters * 100)}</td><td>${money(q.top.price)}</td><td>${q.includeTop ? money(q.top.total) : '—'}</td></tr>`;
+  let area = document.getElementById('printArea');
+  if (!area) {
+    area = document.createElement('div');
+    area.id = 'printArea';
+    document.body.appendChild(area);
+  }
+  area.innerHTML = `
+    <div class="print-head">
+      <div>
+        <h1>عرض سعر — ${escapeHtml(p.name)}</h1>
+        <div class="print-sub">أوربت كيتشن · تصميم مطابخ</div>
+      </div>
+      <div class="print-date">${new Date().toLocaleDateString('ar-EG')}</div>
+    </div>
+    <table class="print-table">
+      <thead><tr><th>البند</th><th>العدد</th><th>الأمتار</th><th>سعر المتر</th><th>الإجمالي</th></tr></thead>
+      <tbody>${rows}${top}<tr class="ptotal"><td colspan="4">الإجمالي</td><td>${money(q.total)} ${q.currency}</td></tr></tbody>
+    </table>
+    <div class="print-foot">مساحة الغرفة: ${fmtArea(state.geo ? state.geo.area : 0)} م² · عدد الوحدات: ${q.unitCount}</div>`;
+  document.body.classList.add('printing');
+  setTimeout(() => {
+    window.print();
+    document.body.classList.remove('printing');
+  }, 60);
+}

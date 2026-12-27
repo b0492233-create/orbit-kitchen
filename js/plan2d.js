@@ -1,0 +1,588 @@
+import { buildRoom, bbox, unitCorners, pointInCorners, distToSegment, projectOnWall, wallPoint } from './geometry.js';
+import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT } from './catalog.js';
+
+const WALL_T = 10;        // سماكة الحيطة في المسقط (سم)
+const MIN_SCALE = 0.04;
+const MAX_SCALE = 3.2;
+
+export class PlanView {
+  constructor(canvas, hooks = {}) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.hooks = hooks;
+    this.project = null;
+    this.geo = null;
+    this.mode = 'plan';
+    this.wallId = null;
+    this.selection = null;
+    this.flags = { overlap: new Set() };
+    this.view = { scale: 0.35, tx: 0, ty: 0 };
+    this.drag = null;
+    this.pointers = new Map();
+    this.pinch = null;
+    this._bind();
+    this._resizeObserver();
+  }
+
+  setProject(project, geo) { this.project = project; this.geo = geo; }
+  setSelection(sel) { this.selection = sel; this.render(); }
+  setFlags(flags) { this.flags = Object.assign({ overlap: new Set() }, flags); this.render(); }
+  setMode(mode, wallId) { this.mode = mode; if (wallId !== undefined) this.wallId = wallId; this.render(); }
+  setWall(wallId) { this.wallId = wallId; this.fit(); this.render(); }
+
+  _resizeObserver() {
+    const ro = new ResizeObserver(() => { this.resize(); });
+    ro.observe(this.canvas.parentElement || this.canvas);
+    this.resize();
+  }
+
+  resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const r = this.canvas.getBoundingClientRect();
+    this.w = Math.max(1, r.width);
+    this.h = Math.max(1, r.height);
+    this.canvas.width = Math.round(this.w * dpr);
+    this.canvas.height = Math.round(this.h * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.render();
+  }
+
+  // ---------- transform ----------
+  w2s(p) {
+    return { x: p.x * this.view.scale + this.view.tx, y: -p.y * this.view.scale + this.view.ty };
+  }
+  s2w(sx, sy) {
+    return { x: (sx - this.view.tx) / this.view.scale, y: -(sy - this.view.ty) / this.view.scale };
+  }
+
+  fit() {
+    if (!this.geo) return;
+    if (this.mode === 'elevation') {
+      const wall = this.currentWall();
+      if (!wall) return;
+      const H = Number(this.project.room.height) || 280;
+      const pad = 74;
+      const sx = (this.w - pad * 2) / Math.max(wall.len, 100);
+      const sy = (this.h - pad * 2) / Math.max(H, 100);
+      const s = Math.max(MIN_SCALE, Math.min(sx, sy, MAX_SCALE));
+      this.view.scale = s;
+      this.view.tx = (this.w - wall.len * s) / 2;
+      this.view.ty = (this.h + H * s) / 2;
+      return;
+    }
+    const bb = bbox(this.geo.points);
+    const pad = 96;
+    const sx = (this.w - pad * 2) / Math.max(bb.w, 120);
+    const sy = (this.h - pad * 2) / Math.max(bb.h, 120);
+    const s = Math.max(MIN_SCALE, Math.min(sx, sy, MAX_SCALE));
+    this.view.scale = s;
+    this.view.tx = this.w / 2 - ((bb.minX + bb.maxX) / 2) * s;
+    this.view.ty = this.h / 2 + ((bb.minY + bb.maxY) / 2) * s;
+  }
+
+  zoomAt(factor, cx = this.w / 2, cy = this.h / 2) {
+    const before = this.s2w(cx, cy);
+    this.view.scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, this.view.scale * factor));
+    const after = this.s2w(cx, cy);
+    this.view.tx += (after.x - before.x) * this.view.scale;
+    this.view.ty -= (after.y - before.y) * this.view.scale;
+    this.render();
+  }
+
+  currentWall() {
+    if (!this.geo) return null;
+    return this.geo.walls.find(w => w.id === this.wallId) || this.geo.walls[0] || null;
+  }
+
+  // ---------- rendering ----------
+  render() {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    ctx.clearRect(0, 0, this.w, this.h);
+    if (!this.project || !this.geo || !this.geo.walls.length) return;
+    if (this.mode === 'elevation') this.renderElevation();
+    else this.renderPlan();
+  }
+
+  grid(step) {
+    const ctx = this.ctx;
+    const s = this.view.scale;
+    if (s < 0.06) return;
+    const w0 = this.s2w(0, this.h), w1 = this.s2w(this.w, 0);
+    ctx.save();
+    ctx.strokeStyle = '#e9e1d6';
+    ctx.lineWidth = 1;
+    const x0 = Math.floor(w0.x / step) * step, x1 = Math.ceil(w1.x / step) * step;
+    const y0 = Math.floor(w0.y / step) * step, y1 = Math.ceil(w1.y / step) * step;
+    ctx.beginPath();
+    for (let x = x0; x <= x1; x += step) {
+      const a = this.w2s({ x, y: y0 }), b = this.w2s({ x, y: y1 });
+      ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+    }
+    for (let y = y0; y <= y1; y += step) {
+      const a = this.w2s({ x: x0, y }), b = this.w2s({ x: x1, y });
+      ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  renderPlan() {
+    const ctx = this.ctx, s = this.view.scale, geo = this.geo;
+    this.grid(s > 0.18 ? 50 : 100);
+
+    // الأرضية
+    ctx.save();
+    ctx.beginPath();
+    geo.points.forEach((p, i) => {
+      const q = this.w2s(p);
+      if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = '#fffdf9';
+    ctx.shadowColor = 'rgba(60,44,24,.13)';
+    ctx.shadowBlur = 22;
+    ctx.shadowOffsetY = 6;
+    ctx.fill();
+    ctx.restore();
+
+    // الحيطان
+    ctx.save();
+    ctx.lineJoin = 'miter';
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = '#3b4653';
+    ctx.lineWidth = Math.max(2, WALL_T * s);
+    ctx.beginPath();
+    geo.walls.forEach((w, i) => {
+      const a = this.w2s(w.a), b = this.w2s(w.b);
+      if (i === 0) ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+    });
+    if (geo.gap < 1) ctx.closePath();
+    ctx.stroke();
+    // الحيطة المختارة
+    if (this.selection && this.selection.kind === 'wall') {
+      const w = geo.walls.find(x => x.id === this.selection.id);
+      if (w) {
+        ctx.strokeStyle = '#b96a2c';
+        ctx.lineWidth = Math.max(3, WALL_T * s * 0.55);
+        const a = this.w2s(w.a), b = this.w2s(w.b);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // فتحة إغلاق إن الزوايا مش مضبوطة
+    if (geo.gap > 1) {
+      const a = this.w2s(geo.walls[geo.walls.length - 1].b);
+      const b = this.w2s(geo.walls[0].a);
+      ctx.save();
+      ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = '#b03a2e';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      ctx.restore();
+    }
+
+    // الوحدات
+    for (const u of this.project.units) {
+      const wall = geo.walls.find(w => w.id === u.wallId);
+      if (!wall) continue;
+      this.drawUnitPlan(u, wall);
+    }
+
+    // مقاسات الحيطان
+    geo.walls.forEach(w => this.drawWallDimension(w));
+
+    // أسماء الحيطان (بره الغرفة، فوق خط المقاس)
+    geo.walls.forEach((w, i) => {
+      const mid = wallPoint(w, w.len * 0.3, 0);
+      const m = this.w2s(mid);
+      const a = this.w2s(w.a), b = this.w2s(w.b);
+      let rot = Math.atan2(b.y - a.y, b.x - a.x);
+      if (rot > Math.PI / 2) rot -= Math.PI;
+      if (rot < -Math.PI / 2) rot += Math.PI;
+      const off = 15;
+      ctx.save();
+      ctx.translate(m.x - w.normal.x * off, m.y + w.normal.y * off);
+      ctx.rotate(rot);
+      ctx.fillStyle = 'rgba(96,88,76,.92)';
+      ctx.font = '700 11px system-ui,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(w.name || `حيطة ${i + 1}`, 0, 0);
+      ctx.restore();
+    });
+  }
+
+  drawUnitPlan(u, wall) {
+    const ctx = this.ctx, s = this.view.scale;
+    const corners = unitCorners(wall, u);
+    const pts = corners.map(p => this.w2s(p));
+    const t = TYPES[u.type] || TYPES.base;
+    const selected = this.selection && this.selection.kind === 'unit' && this.selection.id === u.id;
+    const bad = this.flags.overlap && this.flags.overlap.has(u.id);
+
+    ctx.save();
+    ctx.beginPath();
+    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.closePath();
+    ctx.fillStyle = t.color;
+    if (u.type === 'wall') ctx.globalAlpha = 0.72;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = selected ? 2.6 : 1.2;
+    ctx.strokeStyle = selected ? '#b96a2c' : (bad ? '#b03a2e' : t.edge);
+    if (u.type === 'wall') ctx.setLineDash([5, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // مقبض صغير على الحافة الداخلية
+    if (selected) {
+      const mid = { x: (pts[2].x + pts[3].x) / 2, y: (pts[2].y + pts[3].y) / 2 };
+      ctx.beginPath();
+      ctx.arc(mid.x, mid.y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#b96a2c';
+      ctx.fill();
+    }
+
+    // عرض الوحدة
+    if (u.width * s > 34) {
+      const c = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      const inward = this.w2s(wallPoint(wall, u.offset + u.width / 2, u.depth / 2));
+      ctx.fillStyle = '#3b3227';
+      ctx.font = '600 11px system-ui,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(Math.round(u.width)), inward.x, inward.y);
+    }
+    ctx.restore();
+  }
+
+  drawWallDimension(w) {
+    const ctx = this.ctx, s = this.view.scale;
+    const off = 46; // px خارج الغرفة
+    const a = this.w2s(w.a), b = this.w2s(w.b);
+    const nx = w.normal.x, ny = w.normal.y;
+    // الاتجاه الخارجي = عكس الطبيعي الداخلي
+    const dx = -nx, dy = -ny;
+    const ax = a.x + dx * off, ay = a.y - dy * off;
+    const bx = b.x + dx * off, by = b.y - dy * off;
+    ctx.save();
+    ctx.strokeStyle = '#9a8f7f';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    // خطوط امتداد
+    ctx.moveTo(a.x, a.y); ctx.lineTo(ax, ay);
+    ctx.moveTo(b.x, b.y); ctx.lineTo(bx, by);
+    ctx.stroke();
+    // خط المقاس
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    // علامات
+    const ang = Math.atan2(by - ay, bx - ax);
+    const tick = 6;
+    [ [ax, ay], [bx, by] ].forEach(([x, y]) => {
+      ctx.beginPath();
+      ctx.moveTo(x - Math.sin(ang) * tick, y + Math.cos(ang) * tick);
+      ctx.lineTo(x + Math.sin(ang) * tick, y - Math.cos(ang) * tick);
+      ctx.stroke();
+    });
+    // النص
+    const mx = (ax + bx) / 2, my = (ay + by) / 2;
+    let rot = ang;
+    if (rot > Math.PI / 2) rot -= Math.PI;
+    if (rot < -Math.PI / 2) rot += Math.PI;
+    ctx.translate(mx, my);
+    ctx.rotate(rot);
+    const label = `${Math.round(w.len)} سم`;
+    ctx.font = '700 12px system-ui,sans-serif';
+    const wd = ctx.measureText(label).width + 10;
+    ctx.fillStyle = 'rgba(246,242,236,.92)';
+    ctx.fillRect(-wd / 2, -9, wd, 18);
+    ctx.fillStyle = '#5b5347';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, 0, 0);
+    ctx.restore();
+  }
+
+  renderElevation() {
+    const ctx = this.ctx, s = this.view.scale, project = this.project;
+    const wall = this.currentWall();
+    if (!wall) return;
+    const H = Number(project.room.height) || 280;
+    const a = this.w2s({ x: 0, y: 0 });
+    const b = this.w2s({ x: wall.len, y: H });
+
+    // خلفية الحيطة
+    ctx.save();
+    ctx.fillStyle = '#fffdf9';
+    ctx.strokeStyle = '#cfc4b4';
+    ctx.lineWidth = 1.5;
+    ctx.shadowColor = 'rgba(60,44,24,.10)';
+    ctx.shadowBlur = 18;
+    ctx.fillRect(a.x, b.y, b.x - a.x, a.y - b.y);
+    ctx.shadowColor = 'transparent';
+    ctx.strokeRect(a.x, b.y, b.x - a.x, a.y - b.y);
+    ctx.restore();
+
+    // خط الأرضية
+    ctx.save();
+    ctx.strokeStyle = '#3b4653';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, a.y);
+    ctx.stroke();
+    ctx.restore();
+
+    const units = project.units.filter(u => u.wallId === wall.id);
+    const baseUnits = units.filter(u => u.type === 'base');
+
+    units.forEach(u => {
+      const t = TYPES[u.type] || TYPES.base;
+      const yBottom = u.type === 'wall' ? WALL_UNIT_ALT : 0;
+      const yTop = yBottom + (u.type === 'wall' ? t.height : (Number(u.height) || t.height));
+      const p0 = this.w2s({ x: u.offset, y: yBottom });
+      const p1 = this.w2s({ x: u.offset + u.width, y: yTop });
+      const selected = this.selection && this.selection.kind === 'unit' && this.selection.id === u.id;
+      const bad = this.flags.overlap && this.flags.overlap.has(u.id);
+      const x = Math.min(p0.x, p1.x), y = Math.min(p0.y, p1.y);
+      const w = Math.abs(p1.x - p0.x), h = Math.abs(p1.y - p0.y);
+      ctx.save();
+      ctx.fillStyle = t.color;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = selected ? '#b96a2c' : (bad ? '#b03a2e' : t.edge);
+      ctx.lineWidth = selected ? 2.6 : 1.2;
+      ctx.strokeRect(x, y, w, h);
+      // خط منصف باب
+      ctx.strokeStyle = 'rgba(80,60,40,.25)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x + w / 2, y + 4); ctx.lineTo(x + w / 2, y + h - 4);
+      ctx.stroke();
+      if (w > 30) {
+        ctx.fillStyle = '#4a3b2b';
+        ctx.font = '600 11px system-ui,sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(Math.round(u.width)), x + w / 2, y + h / 2);
+      }
+      ctx.restore();
+    });
+
+    // سطح العمل فوق الوحدات الأرضية
+    if (baseUnits.length) {
+      const t = TYPES.base;
+      baseUnits.forEach(u => {
+        const x0 = this.w2s({ x: u.offset, y: 0 }).x;
+        const x1 = this.w2s({ x: u.offset + u.width, y: 0 }).x;
+        const y0 = this.w2s({ x: 0, y: t.height }).y;
+        const y1 = this.w2s({ x: 0, y: t.height + TOP_HEIGHT }).y;
+        ctx.save();
+        ctx.fillStyle = '#4a4038';
+        ctx.fillRect(Math.min(x0, x1), y0, Math.abs(x1 - x0), Math.abs(y1 - y0));
+        ctx.restore();
+      });
+    }
+
+    // مقاسات أفقية
+    ctx.save();
+    ctx.fillStyle = '#5b5347';
+    ctx.font = '700 12px system-ui,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const yDim = a.y + 26;
+    ctx.strokeStyle = '#9a8f7f';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(a.x, yDim); ctx.lineTo(b.x, yDim); ctx.stroke();
+    [a.x, b.x].forEach(x => {
+      ctx.beginPath(); ctx.moveTo(x, yDim - 5); ctx.lineTo(x, yDim + 5); ctx.stroke();
+    });
+    ctx.fillText(`${Math.round(wall.len)} سم`, (a.x + b.x) / 2, yDim + 14);
+
+    // مقاس الارتفاع
+    const xDim = a.x - 26;
+    ctx.beginPath(); ctx.moveTo(xDim, a.y); ctx.lineTo(xDim, b.y); ctx.stroke();
+    ctx.save();
+    ctx.translate(xDim - 12, (a.y + b.y) / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText(`${Math.round(H)} سم`, 0, 0);
+    ctx.restore();
+    ctx.restore();
+  }
+
+  // ---------- interaction ----------
+  _bind() {
+    const c = this.canvas;
+    c.addEventListener('pointerdown', e => this.onDown(e));
+    c.addEventListener('pointermove', e => this.onMove(e));
+    c.addEventListener('pointerup', e => this.onUp(e));
+    c.addEventListener('pointercancel', e => this.onUp(e));
+    c.addEventListener('wheel', e => {
+      e.preventDefault();
+      const r = c.getBoundingClientRect();
+      this.zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+  }
+
+  local(e) {
+    const r = this.canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  hitUnit(world) {
+    const list = this.project ? this.project.units.slice().reverse() : [];
+    for (const u of list) {
+      const wall = this.geo.walls.find(w => w.id === u.wallId);
+      if (!wall) continue;
+      if (pointInCorners(world, unitCorners(wall, u))) return u;
+    }
+    return null;
+  }
+
+  hitWall(world) {
+    let best = null;
+    const tol = Math.max(14 / this.view.scale, 12);
+    for (const w of this.geo.walls) {
+      const { dist } = distToSegment(world, w.a, w.b);
+      if (dist < tol && (!best || dist < best.dist)) best = { wall: w, dist };
+    }
+    return best ? best.wall : null;
+  }
+
+  onDown(e) {
+    if (!this.project) return;
+    this.canvas.setPointerCapture(e.pointerId);
+    const p = this.local(e);
+    this.pointers.set(e.pointerId, p);
+
+    if (this.pointers.size === 2) {
+      const [p1, p2] = [...this.pointers.values()];
+      this.pinch = {
+        dist: Math.hypot(p1.x - p2.x, p1.y - p2.y),
+        scale: this.view.scale,
+        mid: { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 },
+        tx: this.view.tx, ty: this.view.ty,
+      };
+      this.drag = null;
+      return;
+    }
+
+    const world = this.s2w(p.x, p.y);
+
+    if (this.mode === 'elevation') {
+      const wall = this.currentWall();
+      const u = this.project.units.slice().reverse().find(u => {
+        if (u.wallId !== wall.id) return false;
+        const t = TYPES[u.type] || TYPES.base;
+        const yB = u.type === 'wall' ? WALL_UNIT_ALT : 0;
+        const yT = yB + (u.type === 'wall' ? t.height : (Number(u.height) || t.height));
+        return world.x >= u.offset && world.x <= u.offset + u.width && world.y >= yB && world.y <= yT;
+      });
+      if (u) {
+        this.drag = { kind: 'unit', id: u.id, grab: world.x - u.offset };
+        this.hooks.onSelect && this.hooks.onSelect({ kind: 'unit', id: u.id });
+      } else {
+        this.drag = { kind: 'pan', sx: p.x, sy: p.y, tx: this.view.tx, ty: this.view.ty };
+        this.hooks.onSelect && this.hooks.onSelect(null);
+      }
+      return;
+    }
+
+    const unit = this.hitUnit(world);
+    if (unit) {
+      this.drag = { kind: 'unit', id: unit.id, grab: world.x * 0 + projectOnWall(this.geo.walls.find(w => w.id === unit.wallId), world) - unit.offset };
+      this.hooks.onSelect && this.hooks.onSelect({ kind: 'unit', id: unit.id });
+      return;
+    }
+    const wall = this.hitWall(world);
+    if (wall) {
+      this.hooks.onSelect && this.hooks.onSelect({ kind: 'wall', id: wall.id });
+      this.drag = { kind: 'pan', sx: p.x, sy: p.y, tx: this.view.tx, ty: this.view.ty, moved: false };
+      return;
+    }
+    this.hooks.onSelect && this.hooks.onSelect(null);
+    this.drag = { kind: 'pan', sx: p.x, sy: p.y, tx: this.view.tx, ty: this.view.ty, moved: false };
+  }
+
+  onMove(e) {
+    if (!this.project) return;
+    const p = this.local(e);
+    if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, p);
+
+    if (this.pinch && this.pointers.size === 2) {
+      const [p1, p2] = [...this.pointers.values()];
+      const d = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+      const mid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+      const factor = d / (this.pinch.dist || d);
+      const target = Math.max(MIN_SCALE, Math.min(MAX_SCALE, this.pinch.scale * factor));
+      const before = this.s2w(mid.x, mid.y);
+      this.view.scale = target;
+      this.view.tx = mid.x - before.x * target;
+      this.view.ty = mid.y + before.y * target;
+      this.render();
+      return;
+    }
+
+    if (!this.drag) return;
+    if (this.drag.kind === 'pan') {
+      this.view.tx = this.drag.tx + (p.x - this.drag.sx);
+      this.view.ty = this.drag.ty + (p.y - this.drag.sy);
+      this.drag.moved = true;
+      this.render();
+      return;
+    }
+    if (this.drag.kind === 'unit') {
+      const world = this.s2w(p.x, p.y);
+      const unit = this.project.units.find(u => u.id === this.drag.id);
+      if (!unit) return;
+
+      if (this.mode === 'elevation') {
+        const wall = this.currentWall();
+        let off = world.x - this.drag.grab;
+        off = this.snapOffset(unit, wall, off);
+        this.hooks.onUnitMove && this.hooks.onUnitMove(unit.id, { wallId: wall.id, offset: off });
+        return;
+      }
+
+      // اختيار أقرب حيطة (يسمح بسحب الوحدة من حيطة للتانية)
+      let best = null;
+      for (const w of this.geo.walls) {
+        const { dist } = distToSegment(world, w.a, w.b);
+        if (!best || dist < best.dist) best = { wall: w, dist };
+      }
+      if (!best) return;
+      const wall = best.wall;
+      let off = projectOnWall(wall, world) - this.drag.grab;
+      off = this.snapOffset(unit, wall, off);
+      this.hooks.onUnitMove && this.hooks.onUnitMove(unit.id, { wallId: wall.id, offset: off });
+    }
+  }
+
+  snapOffset(unit, wall, off) {
+    const max = Math.max(0, wall.len - unit.width);
+    let v = Math.max(0, Math.min(max, off));
+    // شبكة 5 سم
+    v = Math.round(v / 5) * 5;
+    // لزق على أطراف الحيطة والوحدات المجاورة
+    const edges = [0, max];
+    for (const o of this.project.units) {
+      if (o.id === unit.id || o.wallId !== wall.id) continue;
+      edges.push(o.offset, o.offset + o.width, o.offset - unit.width, o.offset + o.width - unit.width);
+    }
+    let best = v, bestD = 9;
+    for (const e of edges) {
+      if (e < -1 || e > max + 1) continue;
+      const d = Math.abs(e - v);
+      if (d < bestD) { bestD = d; best = e; }
+    }
+    return Math.max(0, Math.min(max, Math.round(best / 5) * 5));
+  }
+
+  onUp(e) {
+    this.pointers.delete(e.pointerId);
+    if (this.pointers.size < 2) this.pinch = null;
+    if (this.drag && this.drag.kind === 'pan' && !this.drag.moved && this.drag.onTap) this.drag.onTap();
+    this.drag = null;
+  }
+}
