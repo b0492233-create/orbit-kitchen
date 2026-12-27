@@ -191,6 +191,19 @@ export function open3D(container, project, geo, opts = {}) {
     sun.shadow.camera.top = 420; sun.shadow.camera.bottom = -420;
     sun.shadow.camera.near = 10; sun.shadow.camera.far = 3000;
     scene.add(sun);
+    // منظر خارجي: تدرّج سماوي ناعم ورا الشباك
+    const wW = Number(win.width) || 100, wH = Number(win.height) || 120, wSill = Number(win.sill) || 100;
+    const cv = document.createElement('canvas'); cv.width = 8; cv.height = 256;
+    const cx2 = cv.getContext('2d');
+    const gg = cx2.createLinearGradient(0, 0, 0, 256);
+    gg.addColorStop(0, '#9dc4e8'); gg.addColorStop(0.55, '#cfe2f2'); gg.addColorStop(0.82, '#eef4f8'); gg.addColorStop(1, '#dfe7e2');
+    cx2.fillStyle = gg; cx2.fillRect(0, 0, 8, 256);
+    const skyTex = new THREE.CanvasTexture(cv); skyTex.colorSpace = THREE.SRGBColorSpace;
+    const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, fog: false });
+    const sky = new THREE.Mesh(new THREE.PlaneGeometry(wW * 1.45, wH * 1.45), skyMat);
+    sky.position.set(wcx + outx * 22, wSill + wH / 2, -(wcy + outy * 22));
+    sky.lookAt(new THREE.Vector3(wcx, wSill + wH / 2, -wcy));
+    scene.add(sky);
   }
 
   // الوحدات
@@ -386,12 +399,17 @@ export function open3D(container, project, geo, opts = {}) {
       // ٤ شعلات
       for (let i = 0; i < 4; i++) {
         const r = 6 + (i % 2) * 2;
-        const burner = new THREE.Mesh(new THREE.TorusGeometry(r, 1.1, 8, 24), M.handle);
+        if (!M.__iron) M.__iron = new THREE.MeshStandardMaterial({ color: '#26262a', metalness: 0.75, roughness: 0.5 });
+        if (!M.__ironDark) M.__ironDark = new THREE.MeshStandardMaterial({ color: '#15151a', metalness: 0.5, roughness: 0.6 });
+        const burner = new THREE.Mesh(new THREE.TorusGeometry(r, 1.1, 8, 24), M.__iron);
         burner.rotation.x = Math.PI / 2;
         const bx = (i % 2 ? 1 : -1) * def.w * 0.22;
         const bz = (i < 2 ? 1 : -1) * def.d * 0.18;
         burner.position.set(m.position.x + bx, m.position.y + def.h + 0.8, m.position.z + bz);
         scene.add(burner);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.62, 0.9, 20), M.__ironDark);
+        cap.position.set(burner.position.x, burner.position.y + 0.3, burner.position.z);
+        scene.add(cap);
       }
     }
   }
@@ -545,7 +563,7 @@ export function open3D(container, project, geo, opts = {}) {
     ceilMat.needsUpdate = true;
     try {
       RectAreaLightUniformsLib.init();
-      const area = new THREE.RectAreaLight('#fff6ea', hi ? 0.5 : 0.45, Math.max(120, size.x * 0.6), Math.max(120, size.z * 0.6));
+      const area = new THREE.RectAreaLight('#fff6ea', hi ? 0.34 : 0.3, Math.max(120, size.x * 0.6), Math.max(120, size.z * 0.6));
       area.position.set(center.x, H - 6, center.z);
       area.lookAt(center.x, 0, center.z);
       scene.add(area);

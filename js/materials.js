@@ -218,9 +218,9 @@ export function pbrMaterials(quality = 'realistic') {
     return physical ? new THREE.MeshPhysicalMaterial(opts) : new THREE.MeshStandardMaterial(opts);
   };
   const M = {
-    wood: mk('wood_body', { repeat: 1, color: '#8d7a66', roughness: 0.7 }),
-    door: mk('wood_door', { repeat: 1, color: '#c9ab84', roughness: 0.58 }),
-    marble: mk('marble', { repeat: 1, color: '#8d8478', roughness: 0.62, physical: true }),
+    wood: mk('wood_body', { repeat: 2, color: '#b39a7e', roughness: 0.72 }),
+    door: mk('wood_door', { repeat: 2, color: '#efd6b2', roughness: 0.6 }),
+    marble: mk('marble', { repeat: 2, color: '#5f574a', roughness: 0.6, physical: true }),
     tiles: mk('tiles', { repeat: 1, color: '#efece5', roughness: 0.55 }),
     steel: mk('metal', { repeat: 1, color: '#dfe4ea', roughness: 0.45, metalness: 0.85 }),
     paint: new THREE.MeshStandardMaterial({ color: '#efe9df', roughness: 0.92, metalness: 0 }),
