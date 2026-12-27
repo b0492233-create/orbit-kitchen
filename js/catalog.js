@@ -27,12 +27,12 @@ export const LINEARS = {
 };
 
 export const DECOR = {
-  sink:    { key: 'sink',    label: 'حوض',        w: 80, d: 50, h: 8,  color: '#c9ced6' },
-  hob:     { key: 'hob',     label: 'بوتاجاز',    w: 60, d: 50, h: 6,  color: '#3b3f46' },
-  hood:    { key: 'hood',    label: 'شفاط',       w: 60, d: 45, h: 15, color: '#b9c0c9' },
-  fridge:  { key: 'fridge',  label: 'تلاجة',      w: 70, d: 65, h: 180,color: '#dfe3e8' },
-  table:   { key: 'table',   label: 'طربيزة',     w: 120,d: 80, h: 75, color: '#a9784f' },
-  chair:   { key: 'chair',   label: 'كرسي',       w: 45, d: 45, h: 45, color: '#8f6b47' },
+  sink:    { key: 'sink',    label: 'حوض',        w: 80, d: 50, h: 8,  color: '#c9ced6', price: 1400 },
+  hob:     { key: 'hob',     label: 'بوتاجاز',    w: 60, d: 50, h: 6,  color: '#3b3f46', price: 2600 },
+  hood:    { key: 'hood',    label: 'شفاط',       w: 60, d: 45, h: 15, color: '#b9c0c9', price: 1900 },
+  fridge:  { key: 'fridge',  label: 'تلاجة',      w: 70, d: 65, h: 180,color: '#dfe3e8', price: 14000 },
+  table:   { key: 'table',   label: 'طربيزة',     w: 120,d: 80, h: 75, color: '#a9784f', price: 2200 },
+  chair:   { key: 'chair',   label: 'كرسي',       w: 45, d: 45, h: 45, color: '#8f6b47', price: 450 },
 };
 
 export const DEFAULT_PRICES = {

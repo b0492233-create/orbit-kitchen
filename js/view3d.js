@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT } from './catalog.js';
+import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR } from './catalog.js';
 
 let S = null;
 
@@ -112,6 +112,25 @@ export function open3D(container, project, geo) {
       top.rotation.copy(mesh.rotation);
       group.add(top);
     }
+  }
+
+  // ديكور وأجهزة
+  for (const d of (project.decor || [])) {
+    const def = DECOR[d.type];
+    if (!def) continue;
+    const wall = geo.walls.find(w => w.id === d.wallId);
+    if (!wall) continue;
+    const cx = wall.a.x + wall.dir.x * (d.offset + def.w / 2) + wall.normal.x * (def.d / 2);
+    const cy = wall.a.y + wall.dir.y * (d.offset + def.w / 2) + wall.normal.y * (def.d / 2);
+    const g = new THREE.BoxGeometry(def.w, def.h, def.d);
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.55, metalness: 0.12 }));
+    m.position.set(cx, def.h / 2, -cy);
+    m.rotation.y = Math.atan2(wall.dir.y, wall.dir.x);
+    scene.add(m);
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: '#6f675c', transparent: true, opacity: 0.5 }));
+    e.position.copy(m.position);
+    e.rotation.copy(m.rotation);
+    scene.add(e);
   }
 
   const bb = new THREE.Box3();

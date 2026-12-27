@@ -1,5 +1,5 @@
 import { buildRoom, bbox, unitCorners, pointInCorners, distToSegment, projectOnWall, wallPoint } from './geometry.js';
-import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT } from './catalog.js';
+import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR } from './catalog.js';
 
 const WALL_T = 10;        // سماكة الحيطة في المسقط (سم)
 const MIN_SCALE = 0.04;
@@ -192,6 +192,36 @@ export class PlanView {
       const wall = geo.walls.find(w => w.id === u.wallId);
       if (!wall) continue;
       this.drawUnitPlan(u, wall);
+    }
+
+    // ديكور وأجهزة
+    for (const d of (this.project.decor || [])) {
+      const def = DECOR[d.type];
+      if (!def) continue;
+      const wall = geo.walls.find(w => w.id === d.wallId);
+      if (!wall) continue;
+      const t0 = d.offset, t1 = d.offset + def.w, dep = def.d;
+      const pts = [wallPoint(wall, t0, 0), wallPoint(wall, t1, 0), wallPoint(wall, t1, dep), wallPoint(wall, t0, dep)].map(q => this.w2s(q));
+      ctx.save();
+      ctx.beginPath();
+      pts.forEach((q, i) => (i === 0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y)));
+      ctx.closePath();
+      ctx.fillStyle = def.color;
+      ctx.globalAlpha = 0.9;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#6f675c';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      if (def.w * s > 40) {
+        const c = { x: (pts[0].x + pts[2].x) / 2, y: (pts[0].y + pts[2].y) / 2 };
+        ctx.fillStyle = '#3b3227';
+        ctx.font = '600 10px system-ui,sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(def.label, c.x, c.y);
+      }
+      ctx.restore();
     }
 
     // مقاسات الحيطان

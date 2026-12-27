@@ -4,7 +4,7 @@ import { TYPES, TYPE_ORDER, DEFAULT_PRICES, LINEARS, DECOR } from './catalog.js'
 export function computeQuote(project) {
   const prices = Object.assign({}, DEFAULT_PRICES, project.prices || {});
   const rows = TYPE_ORDER.map(t => {
-    const units = project.units.filter(u => u.type === t);
+    const units = project.units.filter(u => u.type === t && !(Number(u.price) > 0));
     const cm = units.reduce((s, u) => s + (Number(u.width) || 0), 0);
     const meters = cm / 100;
     const price = Number(prices[t]) || 0;
@@ -13,6 +13,12 @@ export function computeQuote(project) {
       cm, meters, price, total: Math.round(meters * price),
     };
   });
+  // وحدات بسعر خاص لكل وحدة
+  const specialRows = project.units.filter(u => Number(u.price) > 0).map(u => ({
+    key: u.id, label: `${TYPES[u.type].label} بسعر خاص`,
+    sub: `${Math.round(u.width)}×${Math.round(u.depth)} سم`,
+    count: 1, price: Number(u.price), total: Number(u.price),
+  }));
   const baseCm = project.units.filter(u => u.type === 'base').reduce((s, u) => s + (Number(u.width) || 0), 0);
   const topMeters = baseCm / 100;
   const topPrice = Number(prices.top) || 0;
@@ -43,12 +49,12 @@ export function computeQuote(project) {
   const extraRows = (project.extras || []).map(e => ({
     key: e.id, label: e.name || 'بند', count: Number(e.qty) || 1, price: Number(e.price) || 0, total: (Number(e.qty) || 1) * (Number(e.price) || 0),
   }));
-  const total = rows.reduce((s, r) => s + r.total, 0)
+  const total = rows.reduce((s, r) => s + r.total, 0) + specialRows.reduce((s, r) => s + r.total, 0)
     + linearRows.reduce((s, r) => s + r.total, 0)
     + decorRows.reduce((s, r) => s + r.total, 0)
     + extraRows.reduce((s, r) => s + r.total, 0);
   return {
-    rows, linearRows, decorRows, extraRows,
+    rows, specialRows, linearRows, decorRows, extraRows,
     top: { meters: topMeters, price: topPrice, total: topTotal },
     includeTop: enabledLinears.top,
     currency: prices.currency || 'ج.م',

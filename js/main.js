@@ -3,7 +3,7 @@ window.addEventListener('error', (e) => window.__errs.push(String(e.message || e
 window.addEventListener('unhandledrejection', (e) => window.__errs.push('rejection ' + String(e.reason)));
 
 import { buildRoom, money, fmtM, fmtArea } from './geometry.js';
-import { TYPES, TYPE_ORDER, DEFAULT_PRICES, typeLabel } from './catalog.js';
+import { TYPES, TYPE_ORDER, DEFAULT_PRICES, DECOR, typeLabel } from './catalog.js';
 import { computeQuote } from './quote.js';
 import * as store from './storage.js';
 import { PlanView } from './plan2d.js';
@@ -40,6 +40,7 @@ function blankProject(name = 'مشروع جديد') {
       height: 280,
     },
     units: [],
+    catalog: [],
     openings: [],
     decor: [],
     extras: [],
@@ -132,6 +133,12 @@ function normalize(p) {
     width: Math.max(30, Number(o.width) || 100),
     height: Math.max(30, Number(o.height) || (o.type === 'door' ? 210 : 120)),
     sill: Math.max(0, Number(o.sill) || (o.type === 'door' ? 0 : 110)),
+  }));
+  q.catalog = (q.catalog || []).map(c => ({
+    id: c.id || uid(), code: c.code || 'صنف', type: TYPES[c.type] ? c.type : 'base',
+    w: Math.max(20, Number(c.w) || 60), d: Math.max(20, Number(c.d) || 60),
+    h: Math.max(20, Number(c.h) || 85), price: Math.max(0, Number(c.price) || 0),
+    supplier: c.supplier || '',
   }));
   q.decor = (q.decor || []).map(d => ({ id: d.id || uid(), type: d.type, wallId: d.wallId || null, offset: Number(d.offset) || 0, qty: Number(d.qty) || 1, price: Number(d.price) || 0 }));
   q.extras = (q.extras || []).map(e => ({ id: e.id || uid(), name: e.name || 'بند', qty: Number(e.qty) || 1, price: Number(e.price) || 0 }));
@@ -418,6 +425,17 @@ function refreshCatalog() {
       </div>`).join('');
     wrap.dataset.built = '1';
   }
+  const mc = $('#myCatalog');
+  if (mc) {
+    mc.innerHTML = (p.catalog || []).length
+      ? p.catalog.map(c => `<button class="chip" data-myitem="${c.id}">${escapeHtml(c.code)} · ${Math.round(c.w)}×${Math.round(c.d)}</button>`).join('')
+      : '<span class="hintline">مفيش أصناف مخصصة — اضغط «+ صنف»</span>';
+  }
+  const dg = $('#decorGroup');
+  if (dg && !dg.dataset.built) {
+    dg.innerHTML = Object.values(DECOR).map(d => `<button class="chip" data-decor="${d.key}">${d.label}</button>`).join('');
+    dg.dataset.built = '1';
+  }
   const list = $('#unitList');
   const units = p.units.slice().sort((a, b) => {
     const wa = p.room.walls.findIndex(w => w.id === a.wallId);
@@ -470,6 +488,7 @@ function refreshEditor() {
       <label>الارتفاع (سم)<input type="number" inputmode="numeric" min="20" max="240" step="5" value="${Math.round(sel.height)}" data-u="height"></label>
       <label>المسافة من بداية الحيطة (سم)<input type="number" inputmode="numeric" min="0" max="${maxOff}" step="5" value="${Math.round(sel.offset)}" data-u="offset"></label>
       <label>الحيطة<select data-u="wallId">${p.room.walls.map(w => `<option value="${w.id}"${w.id === sel.wallId ? ' selected' : ''}>${escapeHtml(w.name)}</option>`).join('')}</select></label>
+      <label>سعر خاص للوحدة (اختياري)<input type="number" inputmode="numeric" min="0" step="50" value="${Number(sel.price) > 0 ? Math.round(sel.price) : ''}" data-u="price" placeholder="سعر المتر"></label>
     </div>
     <div class="row nudge">
       <button data-nudge="-10">◀ ١٠</button>
@@ -489,6 +508,12 @@ function refreshQuote() {
     <tr>
       <td><span class="nm">${r.label}</span><span class="sub">${r.count} وحدة · ${fmtM(r.cm)} م</span></td>
       <td class="num"><input type="number" inputmode="numeric" min="0" step="50" value="${Math.round(r.price)}" data-price="${r.type}"></td>
+      <td class="num">${money(r.total)}</td>
+    </tr>`).join('');
+  const specialRows = (q.specialRows || []).map(r => `
+    <tr>
+      <td><span class="nm">${r.label}</span><span class="sub">${r.sub || ''}</span></td>
+      <td class="num">${money(r.price)}</td>
       <td class="num">${money(r.total)}</td>
     </tr>`).join('');
   const linearRows = q.linearRows.map(r => `
@@ -514,6 +539,7 @@ function refreshQuote() {
       <thead><tr><th>البند</th><th>السعر</th><th>الإجمالي</th></tr></thead>
       <tbody>
         ${unitRows}
+        ${specialRows}
         ${linearRows}
         ${decorRows}
         ${extraRows}
@@ -709,6 +735,41 @@ function bindUI() {
     if (b) addUnit(b.dataset.add, Number(b.dataset.w), null, null);
   });
 
+  $('#btnAddCatalogItem').addEventListener('click', () => catalogItemModal(null));
+  $('#myCatalog').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-myitem]');
+    if (!b) return;
+    const c = state.project.catalog.find(x => x.id === b.dataset.myitem);
+    if (!c) return;
+    addUnit(c.type, c.w, c.d, c.h);
+    if (c.price > 0) {
+      const u = state.project.units[state.project.units.length - 1];
+      u.price = c.price;
+      state.dirty = true;
+      commit();
+    }
+    toast('تمت إضافة ' + c.code);
+  });
+  $('#myCatalog').addEventListener('contextmenu', (e) => {
+    const b = e.target.closest('[data-myitem]');
+    if (!b) return;
+    e.preventDefault();
+    const c = state.project.catalog.find(x => x.id === b.dataset.myitem);
+    if (c) catalogItemModal(c);
+  });
+
+  $('#decorGroup').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-decor]');
+    if (!b) return;
+    const d = DECOR[b.dataset.decor];
+    const wall = state.geo.walls.find(w => w.id === state.wallId) || state.geo.walls[0];
+    pushHistory();
+    state.project.decor.push({ id: uid(), type: d.key, wallId: wall ? wall.id : null, offset: 20, qty: 1, price: d.price || 0 });
+    state.dirty = true;
+    commit();
+    toast('تمت إضافة ' + d.label);
+  });
+
   $('#btnAddCustom').addEventListener('click', () => {
     addUnit($('#customType').value, Number($('#customW').value), Number($('#customD').value), Number($('#customH').value));
   });
@@ -753,9 +814,24 @@ function bindUI() {
           const max = Math.max(0, (wall ? wall.len : 0) - u.width);
           u.offset = Math.max(0, Math.min(max, Math.round(v / 5) * 5));
         }
+        if (f === 'price') {
+          u.price = v > 0 ? v : null;
+        }
       }
       state.dirty = true;
       commit();
+      return;
+    }
+    const dp = e.target.closest('[data-decorprice]');
+    if (dp) {
+      const d = state.project.decor.find(x => x.id === dp.dataset.decorprice);
+      if (d) { d.price = Math.max(0, Number(dp.value) || 0); state.dirty = true; refreshQuote(); }
+      return;
+    }
+    const ep = e.target.closest('[data-extraprice]');
+    if (ep) {
+      const x = state.project.extras.find(y => y.id === ep.dataset.extraprice);
+      if (x) { x.price = Math.max(0, Number(ep.value) || 0); state.dirty = true; refreshQuote(); }
       return;
     }
     const pr = e.target.closest('[data-price]');
@@ -789,6 +865,8 @@ function bindUI() {
       return;
     }
     if (e.target.id === 'btnPrintQuote') { printQuote(); return; }
+    if (e.target.id === 'btnAddExtra') { addExtraModal(); return; }
+    if (e.target.id === 'btnLinears') { linearsModal(); return; }
   });
 
   $('#zoomIn').addEventListener('click', () => plan.zoomAt(1.2));
@@ -1017,4 +1095,101 @@ function printQuote() {
     window.print();
     document.body.classList.remove('printing');
   }, 60);
+}
+
+
+function addExtraModal() {
+  openModal(`
+    <h3>بند إضافي</h3>
+    <p class="sub">بند بدون رسم — بيظهر في عرض السعر بس (زي جهاز أو تركيب).</p>
+    <label class="field"><span>الاسم</span><input type="text" id="exName" placeholder="مثال: تركيب وضبط"></label>
+    <label class="field"><span>العدد</span><input type="number" id="exQty" value="1" min="1" step="1"></label>
+    <label class="field"><span>السعر</span><input type="number" id="exPrice" value="0" min="0" step="50"></label>
+    <div class="modal-actions">
+      <button class="btn primary" id="exOk">إضافة</button>
+      <button class="btn ghost" id="exCancel">إلغاء</button>
+    </div>`);
+  $('#exCancel').addEventListener('click', closeModal);
+  $('#exOk').addEventListener('click', () => {
+    const name = ($('#exName').value || '').trim() || 'بند';
+    pushHistory();
+    state.project.extras.push({ id: uid(), name, qty: Math.max(1, Number($('#exQty').value) || 1), price: Math.max(0, Number($('#exPrice').value) || 0) });
+    state.dirty = true;
+    commit();
+    closeModal();
+  });
+}
+
+function linearsModal() {
+  const l = state.project.linears;
+  openModal(`
+    <h3>القطع الخطية</h3>
+    <p class="sub">بتتحسب أوتوماتيك من الوحدات: الرخامة والبلاك من الوحدات الأرضية، والإفريز والكورنيش من العلوية.</p>
+    ${[['top', 'سطح عمل (رخامة)'], ['plinth', 'بلاك (قاعدة)'], ['pelmet', 'إفريز علوي'], ['cornice', 'كورنيش']].map(([k, n]) => `
+      <label class="field"><span>${n}</span><input type="checkbox" id="lin_${k}" ${l[k] ? 'checked' : ''} style="width:auto"></label>`).join('')}
+    <div class="modal-actions"><button class="btn primary" id="linOk">تم</button></div>`);
+  $('#linOk').addEventListener('click', () => {
+    pushHistory();
+    for (const k of ['top', 'plinth', 'pelmet', 'cornice']) {
+      state.project.linears[k] = $('#lin_' + k).checked;
+    }
+    state.project.includeTop = state.project.linears.top;
+    state.dirty = true;
+    commit();
+    closeModal();
+  });
+}
+
+
+function catalogItemModal(item) {
+  const isNew = !item;
+  const c = item || { id: uid(), code: '', type: 'base', w: 60, d: 60, h: 85, price: 0, supplier: '' };
+  openModal(`
+    <h3>${isNew ? 'صنف جديد' : 'تعديل صنف'}</h3>
+    <p class="sub">الأصناف المخصصة بتظهر كأزرار جوه الكتالوج، وبتحمل أبعادها وسعرها.</p>
+    <label class="field"><span>الكود / الاسم</span><input type="text" id="ciCode" value="${escapeHtml(c.code)}" placeholder="مثال: BA60"></label>
+    <label class="field"><span>النوع</span>
+      <select id="ciType">${Object.values(TYPES).map(t => `<option value="${t.key}"${t.key === c.type ? ' selected' : ''}>${t.label}</option>`).join('')}</select>
+    </label>
+    <div class="editor" style="margin-top:0">
+      <div class="grid">
+        <label>العرض (سم)<input type="number" id="ciW" value="${Math.round(c.w)}" step="5"></label>
+        <label>العمق (سم)<input type="number" id="ciD" value="${Math.round(c.d)}" step="5"></label>
+        <label>الارتفاع (سم)<input type="number" id="ciH" value="${Math.round(c.h)}" step="5"></label>
+        <label>سعر الوحدة<input type="number" id="ciPrice" value="${Math.round(c.price)}" step="50"></label>
+      </div>
+    </div>
+    <label class="field" style="margin-top:10px"><span>المورد</span><input type="text" id="ciSupplier" value="${escapeHtml(c.supplier || '')}"></label>
+    <div class="modal-actions">
+      <button class="btn primary" id="ciOk">حفظ</button>
+      ${isNew ? '' : '<button class="btn danger" id="ciDel">حذف</button>'}
+      <button class="btn ghost" id="ciCancel">إلغاء</button>
+    </div>`);
+  $('#ciCancel').addEventListener('click', closeModal);
+  if (!isNew) {
+    $('#ciDel').addEventListener('click', () => {
+      state.project.catalog = state.project.catalog.filter(x => x.id !== c.id);
+      state.dirty = true;
+      commit();
+      closeModal();
+    });
+  }
+  $('#ciOk').addEventListener('click', () => {
+    const val = {
+      id: c.id,
+      code: ($('#ciCode').value || '').trim() || 'صنف',
+      type: $('#ciType').value,
+      w: Math.max(20, Number($('#ciW').value) || 60),
+      d: Math.max(20, Number($('#ciD').value) || 60),
+      h: Math.max(20, Number($('#ciH').value) || 85),
+      price: Math.max(0, Number($('#ciPrice').value) || 0),
+      supplier: ($('#ciSupplier').value || '').trim(),
+    };
+    pushHistory();
+    if (isNew) state.project.catalog.push(val);
+    else Object.assign(state.project.catalog.find(x => x.id === c.id), val);
+    state.dirty = true;
+    commit();
+    closeModal();
+  });
 }
