@@ -7,7 +7,7 @@ import { TYPES, TYPE_ORDER, DEFAULT_PRICES, DECOR, typeLabel } from './catalog.j
 import { computeQuote } from './quote.js';
 import * as store from './storage.js';
 import { PlanView } from './plan2d.js';
-import { open3D, close3D, isOpen, snapshot3D } from './view3d.js';
+import { open3D, close3D, isOpen, snapshot3D, panorama3D } from './view3d.js';
 
 const $ = (s) => document.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
@@ -61,7 +61,7 @@ function blankProject(name = 'مشروع جديد') {
     includeTop: true,
     linears: { top: true, plinth: true, pelmet: false, cornice: false },
     info: { client: '', company: '', phone: '', address: '', notes: '' },
-    settings: { currency: 'ج.م', units: 'cm', lang: 'ar' },
+    settings: { currency: 'ج.م', units: 'cm', lang: 'ar', lighting: 'day' },
   };
 }
 
@@ -153,6 +153,11 @@ function normalize(p) {
     h: Math.max(20, Number(c.h) || 85), price: Math.max(0, Number(c.price) || 0),
     supplier: c.supplier || '',
   }));
+  q.obstacles = (q.obstacles || []).map(o => ({
+    id: o.id || uid(), x: Number(o.x) || 0, y: Number(o.y) || 0,
+    w: Math.max(10, Number(o.w) || 40), d: Math.max(10, Number(o.d) || 40),
+  }));
+  q.settings = Object.assign({ lighting: 'day' }, q.settings || {});
   q.symbols = (q.symbols || []).filter(sy => q.room.walls.some(w => w.id === sy.wallId)).map(sy => ({
     id: sy.id || uid(), wallId: sy.wallId,
     type: ['socket', 'water', 'gas', 'switch'].includes(sy.type) ? sy.type : 'socket',
@@ -435,6 +440,21 @@ function refreshRoom() {
       </div>`;
     }).join('') : '<div class="empty">مفيش رموز — اضغط «+ رمز»</div>';
   }
+  const obList = $('#obstacleList');
+  if (obList) {
+    const obs = p.obstacles || [];
+    obList.innerHTML = obs.length ? obs.map(o => `
+      <div class="wall-row" data-obstacle="${o.id}">
+        <span class="wall-tag">عمود</span>
+        <div class="wall-inputs">
+          <label>س (سم)<input type="number" inputmode="numeric" step="5" value="${Math.round(o.x)}" data-ob="x"></label>
+          <label>ص (سم)<input type="number" inputmode="numeric" step="5" value="${Math.round(o.y)}" data-ob="y"></label>
+          <label>العرض<input type="number" inputmode="numeric" step="5" value="${Math.round(o.w)}" data-ob="w"></label>
+          <label>العمق<input type="number" inputmode="numeric" step="5" value="${Math.round(o.d)}" data-ob="d"></label>
+        </div>
+        <button class="wall-del" data-delobstacle="${o.id}">✕</button>
+      </div>`).join('') : '<div class="empty">مفيش أعمدة</div>';
+  }
   const fEl = $('#floorType'), cEl = $('#ceilingType');
   if (fEl && document.activeElement !== fEl) fEl.value = p.room.floorType || '';
   if (cEl && document.activeElement !== cEl) cEl.value = p.room.ceilingType || '';
@@ -687,16 +707,17 @@ function renderStage() {
     const b = $(sel);
     if (b) b.style.display = isThree ? 'none' : 'grid';
   });
-  const shot = $('#btnShot');
-  if (shot) {
-    shot.classList.remove('hidden');
-    shot.style.display = isThree ? 'grid' : 'none';
-  }
+  ['#btnShot', '#btnNight', '#btnPano'].forEach(sel => {
+    const b = $(sel);
+    if (!b) return;
+    b.classList.remove('hidden');
+    b.style.display = isThree ? 'grid' : 'none';
+  });
   document.querySelectorAll('.vtab').forEach(b => b.classList.toggle('active', b.dataset.view === state.mode));
   if (isThree) {
     if (isOpen()) close3D(threeWrap);
     threeWrap.innerHTML = '';
-    open3D(threeWrap, state.project, state.geo);
+    open3D(threeWrap, state.project, state.geo, { lighting: (state.project.settings && state.project.settings.lighting) || 'day' });
     if (!threeWrap.querySelector('.three-note')) {
       const n = document.createElement('div');
       n.className = 'three-note';
@@ -821,6 +842,37 @@ function bindUI() {
     plan.setProject(state.project, state.geo);
     plan.render();
     refreshRoom();
+  });
+
+  $('#btnAddObstacle').addEventListener('click', () => {
+    pushHistory();
+    state.project.obstacles.push({ id: uid(), x: 0, y: 0, w: 40, d: 40 });
+    state.dirty = true;
+    commit();
+  });
+
+  $('#obstacleList').addEventListener('input', (e) => {
+    const row = e.target.closest('[data-obstacle]');
+    if (!row || !e.target.dataset.ob) return;
+    const ob = state.project.obstacles.find(x => x.id === row.dataset.obstacle);
+    if (!ob) return;
+    const v = Number(e.target.value);
+    if (!isFinite(v)) return;
+    const f = e.target.dataset.ob;
+    if (f === 'w') ob.w = Math.max(10, Math.round(v / 5) * 5);
+    else if (f === 'd') ob.d = Math.max(10, Math.round(v / 5) * 5);
+    else ob[f] = Math.round(v / 5) * 5;
+    state.dirty = true;
+    plan.render();
+  });
+
+  $('#obstacleList').addEventListener('click', (e) => {
+    const del = e.target.closest('[data-delobstacle]');
+    if (!del) return;
+    pushHistory();
+    state.project.obstacles = state.project.obstacles.filter(x => x.id !== del.dataset.delobstacle);
+    state.dirty = true;
+    commit();
   });
 
   $('#btnAddSymbol').addEventListener('click', () => {
@@ -1033,6 +1085,44 @@ function bindUI() {
     a.click();
     a.remove();
     toast('تم تصدير الصورة');
+  });
+
+  $('#btnNight').addEventListener('click', () => {
+    state.project.settings.lighting = state.project.settings.lighting === 'night' ? 'day' : 'night';
+    state.dirty = true;
+    close3D($('#threeWrap'));
+    $('#threeWrap').innerHTML = '';
+    open3D($('#threeWrap'), state.project, state.geo, { lighting: state.project.settings.lighting });
+    toast(state.project.settings.lighting === 'night' ? 'إضاءة ليل' : 'إضاءة نهار');
+  });
+
+  $('#btnPano').addEventListener('click', () => {
+    const shots = panorama3D();
+    if (!shots || !shots.length) { toast('افتح المنظور الأول'); return; }
+    const img = new Image();
+    let done = 0;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const load = (i) => {
+      const im = new Image();
+      im.onload = () => {
+        if (i === 0) { canvas.width = im.width * shots.length; canvas.height = im.height; }
+        ctx.drawImage(im, i * im.width, 0);
+        done++;
+        if (done === shots.length) {
+          const a = document.createElement('a');
+          a.href = canvas.toDataURL('image/png');
+          a.download = (state.project.name || 'بانوراما').replace(/[\\/:*?"<>|]+/g, '-') + '-pano.png';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          toast('تم تصدير البانوراما');
+        }
+      };
+      im.src = shots[i];
+    };
+    for (let i = 0; i < shots.length; i++) load(i);
+    void img;
   });
 
   $('#btnDim').addEventListener('click', () => {

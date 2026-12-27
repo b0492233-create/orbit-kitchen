@@ -197,6 +197,19 @@ export class PlanView {
       this.drawUnitPlan(u, wall);
     }
 
+    // أعمدة وعوائق
+    for (const ob of (this.project.obstacles || [])) {
+      const p0 = this.w2s({ x: ob.x - ob.w / 2, y: ob.y - ob.d / 2 });
+      const p1 = this.w2s({ x: ob.x + ob.w / 2, y: ob.y + ob.d / 2 });
+      ctx.save();
+      ctx.fillStyle = '#8d8578';
+      ctx.strokeStyle = '#5f594f';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(Math.min(p0.x, p1.x), Math.min(p0.y, p1.y), Math.abs(p1.x - p0.x), Math.abs(p1.y - p0.y));
+      ctx.strokeRect(Math.min(p0.x, p1.x), Math.min(p0.y, p1.y), Math.abs(p1.x - p0.x), Math.abs(p1.y - p0.y));
+      ctx.restore();
+    }
+
     // ديكور وأجهزة
     for (const d of (this.project.decor || [])) {
       const def = DECOR[d.type];

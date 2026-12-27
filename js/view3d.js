@@ -6,7 +6,7 @@ let S = null;
 
 export function isOpen() { return !!S; }
 
-export function open3D(container, project, geo) {
+export function open3D(container, project, geo, opts = {}) {
   close3D(container);
   if (!container || !geo || !geo.walls.length) return;
 
@@ -28,9 +28,14 @@ export function open3D(container, project, geo) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   container.appendChild(renderer.domElement);
 
-  const hemi = new THREE.HemisphereLight('#ffffff', '#6b5b48', 1.05);
+  const night = opts.lighting === 'night';
+  if (night) {
+    scene.background = new THREE.Color('#0b0f14');
+    scene.fog = new THREE.Fog('#0b0f14', 1200, 4200);
+  }
+  const hemi = new THREE.HemisphereLight(night ? '#8fa8c8' : '#ffffff', night ? '#2a2118' : '#6b5b48', night ? 0.55 : 1.05);
   scene.add(hemi);
-  const dir = new THREE.DirectionalLight('#fff4e2', 1.55);
+  const dir = new THREE.DirectionalLight(night ? '#9fb6d6' : '#fff4e2', night ? 0.55 : 1.55);
   dir.position.set(420, 620, 260);
   dir.castShadow = true;
   dir.shadow.mapSize.set(1024, 1024);
@@ -194,6 +199,23 @@ export function open3D(container, project, geo) {
     renderer.render(scene, camera);
     return renderer.domElement.toDataURL('image/png');
   };
+
+  // بانوراما: ٤ زوايا أفقية من مركز الغرفة ثم دمجها في شريط واحد
+  S.panorama = () => {
+    const w = 640, h = 400;
+    const cam = new THREE.PerspectiveCamera(75, w / h, 2, 12000);
+    cam.position.set(center.x, 150, center.z);
+    const shots = [];
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      cam.lookAt(center.x + Math.sin(a) * 500, 150, center.z + Math.cos(a) * 500);
+      renderer.setSize(w, h, false);
+      renderer.render(scene, cam);
+      shots.push(renderer.domElement.toDataURL('image/png'));
+    }
+    renderer.setSize(width, height);
+    return shots;
+  };
 }
 
 export function close3D(container) {
@@ -217,4 +239,9 @@ export function close3D(container) {
 
 export function snapshot3D() {
   return S && S.snapshot ? S.snapshot() : null;
+}
+
+
+export function panorama3D() {
+  return S && S.panorama ? S.panorama() : null;
 }
