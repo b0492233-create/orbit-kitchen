@@ -226,7 +226,11 @@ input:focus,select:focus{outline:2px solid var(--accent-soft); border-color:var(
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
 /* ---------- mobile ---------- */
+@media (max-width:1200px){
+  #btnInfo, #btnDocs { display:none; }
+}
 @media (max-width:900px){
+  #btnUndo { display:none; }
   .app{
     grid-template-columns:1fr;
     grid-template-rows:52px minmax(0,1fr) 44dvh;

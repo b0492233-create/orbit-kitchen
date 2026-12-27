@@ -882,6 +882,10 @@ function bindUI() {
   });
 
   $('#projectName').addEventListener('click', renameModal);
+  $('#btnUndo').addEventListener('click', undo);
+  $('#btnInfo').addEventListener('click', infoModal);
+  $('#btnDocs').addEventListener('click', documentsModal);
+  $('#btnSettings').addEventListener('click', settingsModal);
   $('#btnNew').addEventListener('click', newProjectModal);
   $('#btnSave').addEventListener('click', () => saveCurrent(true));
   $('#btnOpen').addEventListener('click', openProjectsModal);
