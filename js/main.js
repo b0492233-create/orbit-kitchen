@@ -503,7 +503,7 @@ function refreshQuote() {
   const p = state.project;
   if (!p) return;
   const q = computeQuote(p);
-  const cur = q.currency;
+  const cur = (p.settings && p.settings.currency) || q.currency;
   const unitRows = q.rows.map(r => `
     <tr>
       <td><span class="nm">${r.label}</span><span class="sub">${r.count} وحدة · ${fmtM(r.cm)} م</span></td>
@@ -921,6 +921,30 @@ function bindUI() {
       e.preventDefault();
       saveCurrent(true);
     }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
+      e.preventDefault();
+      documentsModal();
+    }
+    if (e.key === 'F5') { e.preventDefault(); state.mode = 'plan'; renderStage(); plan.fit(); plan.render(); refreshWallChips(); }
+    if (e.key === 'F11') { e.preventDefault(); state.mode = 'elevation'; renderStage(); plan.fit(); plan.render(); refreshWallChips(); }
+    if (e.key === 'F3') { e.preventDefault(); state.mode = 'three'; renderStage(); }
+    if (e.key === '+' || e.key === '=') plan.zoomAt(1.15);
+    if (e.key === '-') plan.zoomAt(1 / 1.15);
+    if (state.selection && state.selection.kind === 'unit' && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      e.preventDefault();
+      const u = state.project.units.find(x => x.id === state.selection.id);
+      const wall = state.geo.walls.find(w => w.id === u.wallId);
+      const max = Math.max(0, (wall ? wall.len : 0) - u.width);
+      const step = (e.shiftKey ? 1 : 5) * (e.key === 'ArrowRight' ? 1 : -1);
+      pushHistory();
+      u.offset = Math.max(0, Math.min(max, u.offset + step));
+      state.dirty = true;
+      commit();
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && state.selection && state.selection.kind === 'unit') {
+      e.preventDefault();
+      duplicateUnit(state.selection.id);
+    }
   });
 
   setInterval(() => { if (state.dirty) saveCurrent(false); }, 30000);
@@ -1039,6 +1063,8 @@ function moreMenu() {
       <button id="mExport">تصدير المشروع كملف</button>
       <button id="mImport">استيراد مشروع من ملف</button>
       <button id="mDemo">فتح المثال الجاهز</button>
+      <button id="mInfo">بيانات المشروع والعميل</button>
+      <button id="mSettings">إعدادات (العملة)</button>
       <button id="mDocs">المستندات (فاتورة، أمر شراء، قوائم قطع، رسم رخامة)</button>
       <button id="mUndo">تراجع عن آخر تعديل</button>
       <button id="mAbout">عن البرنامج</button>
@@ -1056,6 +1082,8 @@ function moreMenu() {
     if (obj) { obj.id = obj.id || uid(); setProject(obj, true); toast('تم استيراد المشروع'); }
   });
   $('#mDemo').addEventListener('click', () => { setProject(demoProject(), true); saveCurrent(false); closeModal(); toast('تم فتح المثال'); });
+  $('#mInfo').addEventListener('click', () => { closeModal(); infoModal(); });
+  $('#mSettings').addEventListener('click', () => { closeModal(); settingsModal(); });
   $('#mDocs').addEventListener('click', () => { closeModal(); documentsModal(); });
   $('#mUndo').addEventListener('click', () => { closeModal(); undo(); });
   $('#mAbout').addEventListener('click', () => {
@@ -1363,5 +1391,60 @@ function documentsModal() {
     closeModal();
     if (b.dataset.doc === 'csv') cuttingCSV();
     else setTimeout(() => printDoc(b.dataset.doc), 120);
+  });
+}
+
+
+function infoModal() {
+  const i = state.project.info;
+  openModal(`
+    <h3>بيانات المشروع والعميل</h3>
+    <p class="sub">بتظهر في رأس كل المستندات المطبوعة.</p>
+    <label class="field"><span>العميل</span><input type="text" id="inClient" value="${escapeHtml(i.client || '')}"></label>
+    <label class="field"><span>الشركة</span><input type="text" id="inCompany" value="${escapeHtml(i.company || '')}"></label>
+    <label class="field"><span>الهاتف</span><input type="text" id="inPhone" value="${escapeHtml(i.phone || '')}"></label>
+    <label class="field"><span>العنوان</span><input type="text" id="inAddress" value="${escapeHtml(i.address || '')}"></label>
+    <label class="field"><span>ملاحظات</span><input type="text" id="inNotes" value="${escapeHtml(i.notes || '')}"></label>
+    <div class="modal-actions">
+      <button class="btn primary" id="inOk">حفظ</button>
+      <button class="btn ghost" id="inCancel">إلغاء</button>
+    </div>`);
+  $('#inCancel').addEventListener('click', closeModal);
+  $('#inOk').addEventListener('click', () => {
+    state.project.info = {
+      client: $('#inClient').value.trim(),
+      company: $('#inCompany').value.trim(),
+      phone: $('#inPhone').value.trim(),
+      address: $('#inAddress').value.trim(),
+      notes: $('#inNotes').value.trim(),
+    };
+    state.dirty = true;
+    saveCurrent(false);
+    closeModal();
+    toast('تم حفظ البيانات');
+  });
+}
+
+function settingsModal() {
+  const st = state.project.settings || { currency: 'ج.م' };
+  openModal(`
+    <h3>الإعدادات</h3>
+    <label class="field"><span>العملة</span>
+      <select id="setCur">
+        ${['ج.م', 'ر.س', 'د.ك', 'د.إ', '$', '€'].map(c => `<option value="${c}"${c === st.currency ? ' selected' : ''}>${c}</option>`).join('')}
+      </select>
+    </label>
+    <p class="hintline">العملة بتظهر في جدول الكميات وكل المستندات.</p>
+    <div class="modal-actions">
+      <button class="btn primary" id="setOk">حفظ</button>
+      <button class="btn ghost" id="setCancel">إلغاء</button>
+    </div>`);
+  $('#setCancel').addEventListener('click', closeModal);
+  $('#setOk').addEventListener('click', () => {
+    state.project.settings = Object.assign({}, state.project.settings, { currency: $('#setCur').value });
+    state.dirty = true;
+    commit();
+    saveCurrent(false);
+    closeModal();
   });
 }
