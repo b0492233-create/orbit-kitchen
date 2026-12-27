@@ -1039,6 +1039,7 @@ function moreMenu() {
       <button id="mExport">تصدير المشروع كملف</button>
       <button id="mImport">استيراد مشروع من ملف</button>
       <button id="mDemo">فتح المثال الجاهز</button>
+      <button id="mDocs">المستندات (فاتورة، أمر شراء، قوائم قطع، رسم رخامة)</button>
       <button id="mUndo">تراجع عن آخر تعديل</button>
       <button id="mAbout">عن البرنامج</button>
     </div>
@@ -1055,6 +1056,7 @@ function moreMenu() {
     if (obj) { obj.id = obj.id || uid(); setProject(obj, true); toast('تم استيراد المشروع'); }
   });
   $('#mDemo').addEventListener('click', () => { setProject(demoProject(), true); saveCurrent(false); closeModal(); toast('تم فتح المثال'); });
+  $('#mDocs').addEventListener('click', () => { closeModal(); documentsModal(); });
   $('#mUndo').addEventListener('click', () => { closeModal(); undo(); });
   $('#mAbout').addEventListener('click', () => {
     openModal(`
@@ -1191,5 +1193,175 @@ function catalogItemModal(item) {
     state.dirty = true;
     commit();
     closeModal();
+  });
+}
+
+/* ---------------- المستندات والتقارير ---------------- */
+function docHead(title) {
+  const p = state.project;
+  return `<div class="print-head">
+    <div>
+      <h1>${escapeHtml(title)}</h1>
+      <div class="print-sub">${escapeHtml(p.name)}${p.info.client ? ' · العميل: ' + escapeHtml(p.info.client) : ''}${p.info.phone ? ' · ' + escapeHtml(p.info.phone) : ''}</div>
+    </div>
+    <div class="print-date">${new Date().toLocaleDateString('ar-EG')}</div>
+  </div>`;
+}
+
+function quoteRowsHTML(q) {
+  const rows = [];
+  q.rows.forEach(r => { if (r.count) rows.push([r.label, r.count + ' وحدة', fmtM(r.cm) + ' م', money(r.price), money(r.total)]); });
+  (q.specialRows || []).forEach(r => rows.push([r.label, '1', '-', money(r.price), money(r.total)]));
+  q.linearRows.forEach(r => rows.push([r.label, '-', fmtM(r.cm) + ' م', money(r.price), money(r.total)]));
+  q.decorRows.forEach(r => rows.push([r.label, r.count + ' قطعة', '-', money(r.price), money(r.total)]));
+  q.extraRows.forEach(r => rows.push([r.label, r.count + ' ×', '-', money(r.price), money(r.total)]));
+  return rows;
+}
+
+function docQuote() {
+  const q = computeQuote(state.project);
+  const rows = quoteRowsHTML(q).map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+  return docHead('عرض سعر') + `<table class="print-table">
+    <thead><tr><th>البند</th><th>العدد</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+    <tbody>${rows}<tr class="ptotal"><td colspan="4">الإجمالي</td><td>${money(q.total)} ${q.currency}</td></tr></tbody>
+  </table>
+  <div class="print-foot">مساحة الغرفة: ${fmtArea(state.geo ? state.geo.area : 0)} م² · عدد الوحدات: ${q.unitCount}${state.project.info.notes ? '<br>' + escapeHtml(state.project.info.notes) : ''}</div>`;
+}
+
+function docInvoice() {
+  const q = computeQuote(state.project);
+  const rows = quoteRowsHTML(q).map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+  const vat = Math.round(q.total * 0.14);
+  return docHead('فاتورة') + `<table class="print-table">
+    <thead><tr><th>البند</th><th>العدد</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+    <tbody>${rows}
+      <tr><td colspan="4">الإجمالي قبل الضريبة</td><td>${money(q.total)}</td></tr>
+      <tr><td colspan="4">ضريبة القيمة المضافة ١٤٪</td><td>${money(vat)}</td></tr>
+      <tr class="ptotal"><td colspan="4">الإجمالي المستحق</td><td>${money(q.total + vat)} ${q.currency}</td></tr>
+    </tbody></table>
+    <div class="print-foot">الدفع: ٥٠٪ مقدم عند التعاقد، والباقي عند التسليم.</div>`;
+}
+
+function docPurchaseOrder() {
+  const p = state.project;
+  const groups = {};
+  for (const u of p.units) {
+    const ci = (p.catalog || []).find(c => Math.abs(c.w - u.width) < 0.6 && Math.abs(c.d - u.depth) < 0.6 && c.type === u.type);
+    const sup = (ci && ci.supplier) || 'بدون مورد محدد';
+    (groups[sup] = groups[sup] || []).push(u);
+  }
+  const blocks = Object.keys(groups).map(sup => {
+    const rows = groups[sup].map(u => `<tr><td>${TYPES[u.type].label}</td><td>${Math.round(u.width)}</td><td>${Math.round(u.depth)}</td><td>${Math.round(u.height)}</td><td>1</td></tr>`).join('');
+    return `<h2 style="font-size:12pt;margin:6mm 0 2mm">${escapeHtml(sup)}</h2>
+      <table class="print-table"><thead><tr><th>النوع</th><th>العرض</th><th>العمق</th><th>الارتفاع</th><th>العدد</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }).join('');
+  return docHead('أمر شراء') + (blocks || '<p>مفيش وحدات.</p>');
+}
+
+function docPartsList() {
+  const p = state.project;
+  const rows = p.units.map((u, i) => `<tr><td>${i + 1}</td><td>${TYPES[u.type].label}</td><td>${Math.round(u.width)}×${Math.round(u.depth)}×${Math.round(u.height)}</td><td>${escapeHtml((p.room.walls.find(w => w.id === u.wallId) || {}).name || '')}</td><td>${Math.round(u.offset)}</td></tr>`).join('');
+  return docHead('قائمة الوحدات للتركيب') + `<table class="print-table">
+    <thead><tr><th>#</th><th>النوع</th><th>المقاس (ع×ع×ا)</th><th>الحيطة</th><th>من بداية الحيطة</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+function docCuttingList() {
+  const p = state.project;
+  const rows = p.units.map((u, i) => {
+    const w = Math.round(u.width), d = Math.round(u.depth), h = Math.round(u.height);
+    return `<tr><td>${i + 1}</td><td>${TYPES[u.type].label}</td><td>${w}</td><td>${d}</td><td>${h}</td>
+      <td>${w - 3}</td><td>${h - 3}</td><td>${d}</td><td>${w - 3}</td><td>${h - 3}</td><td>${d}</td></tr>`;
+  }).join('');
+  return docHead('قائمة القطع') + `<table class="print-table">
+    <thead><tr><th>#</th><th>النوع</th><th>ع</th><th>ع</th><th>ا</th><th>باب ١</th><th>باب ١</th><th>جنب</th><th>باب ٢</th><th>باب ٢</th><th>جنب</th></tr></thead>
+    <tbody>${rows}</tbody></table>
+    <div class="print-foot">المقاسات تقريبية للتصنيع المبدئي (خصم ٣ مم للحواف).</div>`;
+}
+
+function docWorktop() {
+  const p = state.project;
+  const segs = p.units.filter(u => u.type === 'base');
+  const byWall = {};
+  segs.forEach(u => { (byWall[u.wallId] = byWall[u.wallId] || []).push(u); });
+  const blocks = Object.keys(byWall).map(wid => {
+    const wall = p.room.walls.find(w => w.id === wid) || {};
+    const units = byWall[wid].sort((a, b) => a.offset - b.offset);
+    const total = units.reduce((s, u) => s + u.width, 0);
+    const holes = (p.decor || []).filter(d => d.wallId === wid && (d.type === 'sink' || d.type === 'hob'));
+    const svgW = 600, svgH = 90;
+    const scale = svgW / Math.max(total, 1);
+    const rects = units.map(u => `<rect x="${u.offset * scale}" y="20" width="${u.width * scale}" height="50" fill="#efe7da" stroke="#8a7f70"/>`).join('');
+    const holesSvg = holes.map(d => {
+      const def = DECOR[d.type];
+      return `<rect x="${(d.offset) * scale}" y="30" width="${(def ? def.w : 60) * scale}" height="30" fill="#fff" stroke="#b03a2e" stroke-dasharray="4 3"/>`;
+    }).join('');
+    return `<h2 style="font-size:12pt;margin:6mm 0 2mm">${escapeHtml(wall.name || 'حيطة')} — طول ${Math.round(total)} سم</h2>
+      <svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%;max-width:600px">${rects}${holesSvg}</svg>`;
+  }).join('');
+  return docHead('رسم سطح العمل (الرخامة)') + (blocks || '<p>مفيش وحدات أرضية.</p>');
+}
+
+const DOCS = {
+  quote: { title: 'عرض سعر', build: docQuote },
+  invoice: { title: 'فاتورة', build: docInvoice },
+  po: { title: 'أمر شراء', build: docPurchaseOrder },
+  parts: { title: 'قائمة وحدات', build: docPartsList },
+  cutting: { title: 'قائمة قطع', build: docCuttingList },
+  worktop: { title: 'رسم رخامة', build: docWorktop },
+};
+
+function printDoc(kind) {
+  const doc = DOCS[kind];
+  if (!doc) return;
+  let area = document.getElementById('printArea');
+  if (!area) {
+    area = document.createElement('div');
+    area.id = 'printArea';
+    document.body.appendChild(area);
+  }
+  area.innerHTML = doc.build();
+  document.body.classList.add('printing');
+  setTimeout(() => {
+    window.print();
+    document.body.classList.remove('printing');
+  }, 60);
+}
+
+function cuttingCSV() {
+  const p = state.project;
+  const lines = [['#', 'النوع', 'العرض', 'العمق', 'الارتفاع', 'الحيطة', 'من بداية الحيطة'].join(',')];
+  p.units.forEach((u, i) => {
+    const wall = p.room.walls.find(w => w.id === u.wallId) || {};
+    lines.push([i + 1, TYPES[u.type].label, Math.round(u.width), Math.round(u.depth), Math.round(u.height), wall.name || '', Math.round(u.offset)].join(','));
+  });
+  const csv = '\ufeff' + lines.join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = (p.name || 'مشروع').replace(/[\\/:*?"<>|]+/g, '-') + '-cutting.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function documentsModal() {
+  openModal(`
+    <h3>المستندات</h3>
+    <p class="sub">كل مستند بيتولد من بيانات المشروع الحالية.</p>
+    <div class="menu-list">
+      ${Object.keys(DOCS).map(k => `<button data-doc="${k}">${DOCS[k].title}</button>`).join('')}
+      <button data-doc="csv">قائمة قطع CSV (تنزيل)</button>
+    </div>
+    <div class="modal-actions"><button class="btn ghost" id="docClose">إغلاق</button></div>`);
+  $('#docClose').addEventListener('click', closeModal);
+  $('#modalCard').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-doc]');
+    if (!b) return;
+    closeModal();
+    if (b.dataset.doc === 'csv') cuttingCSV();
+    else setTimeout(() => printDoc(b.dataset.doc), 120);
   });
 }
