@@ -5,6 +5,7 @@ window.addEventListener('unhandledrejection', (e) => window.__errs.push('rejecti
 import { buildRoom, money, fmtM, fmtArea, wallPoint } from './geometry.js';
 import { TYPES, TYPE_ORDER, DEFAULT_PRICES, DECOR, typeLabel } from './catalog.js';
 import { computeQuote } from './quote.js';
+import { toDisplay, toCm, fmtLen, fmtArea as fmtAreaU } from './units.js';
 import * as store from './storage.js';
 import { PlanView } from './plan2d.js';
 import { open3D, close3D, isOpen, snapshot3D, panorama3D } from './view3d.js';
@@ -388,17 +389,21 @@ function updateProjectName() {
 }
 
 /* ---------------- لوحة الغرفة ---------------- */
+function unitsOf() { return (state.project.settings || {}).units || 'cm'; }
+function dv(cm) { return Math.round(toDisplay(cm, unitsOf()) * (unitsOf() === 'cm' ? 1 : 100)) / (unitsOf() === 'cm' ? 1 : 100); }
+function cv(v) { return Math.round(toCm(v, unitsOf())); }
+
 function refreshRoom() {
   const p = state.project;
   if (!p) return;
   const hEl = $('#wallHeight');
-  if (document.activeElement !== hEl) hEl.value = Math.round(p.room.height);
+  if (document.activeElement !== hEl) hEl.value = dv(p.room.height);
   const rows = p.room.walls.map((w, i) => {
     const sel = state.selection && state.selection.kind === 'wall' && state.selection.id === w.id;
     return `<div class="wall-row${sel ? ' sel' : ''}" data-wall="${w.id}">
       <span class="wall-tag">${escapeHtml(w.name)}</span>
       <div class="wall-inputs">
-        <label>الطول (سم)<input type="number" inputmode="numeric" min="20" max="3000" step="5" value="${Math.round(w.len)}" data-field="len"></label>
+        <label>الطول (${unitsOf()})<input type="number" inputmode="numeric" min="1" step="5" value="${dv(w.len)}" data-field="len"></label>
         <label>الزاوية (°)<input type="number" inputmode="numeric" min="10" max="350" step="5" value="${Math.round(p.room.angles[i] || 90)}" data-field="angle"></label>
       </div>
       <button class="wall-del" data-del="${w.id}" title="حذف الحيطة">✕</button>
@@ -615,10 +620,10 @@ function refreshEditor() {
   box.innerHTML = `
     <h4><span>تعديل ${TYPES[sel.type].label}</span><button class="mini" data-del-unit="${sel.id}">حذف</button></h4>
     <div class="grid">
-      <label>العرض (سم)<input type="number" inputmode="numeric" min="20" max="200" step="5" value="${Math.round(sel.width)}" data-u="width"></label>
-      <label>العمق (سم)<input type="number" inputmode="numeric" min="20" max="90" step="5" value="${Math.round(sel.depth)}" data-u="depth"></label>
-      <label>الارتفاع (سم)<input type="number" inputmode="numeric" min="20" max="240" step="5" value="${Math.round(sel.height)}" data-u="height"></label>
-      <label>المسافة من بداية الحيطة (سم)<input type="number" inputmode="numeric" min="0" max="${maxOff}" step="5" value="${Math.round(sel.offset)}" data-u="offset"></label>
+      <label>العرض (${unitsOf()})<input type="number" inputmode="numeric" step="5" value="${dv(sel.width)}" data-u="width"></label>
+      <label>العمق (${unitsOf()})<input type="number" inputmode="numeric" step="5" value="${dv(sel.depth)}" data-u="depth"></label>
+      <label>الارتفاع (${unitsOf()})<input type="number" inputmode="numeric" step="5" value="${dv(sel.height)}" data-u="height"></label>
+      <label>المسافة من بداية الحيطة (${unitsOf()})<input type="number" inputmode="numeric" step="5" value="${dv(sel.offset)}" data-u="offset"></label>
       <label>الحيطة<select data-u="wallId">${p.room.walls.map(w => `<option value="${w.id}"${w.id === sel.wallId ? ' selected' : ''}>${escapeHtml(w.name)}</option>`).join('')}</select></label>
       <label>سعر خاص للوحدة (اختياري)<input type="number" inputmode="numeric" min="0" step="50" value="${Number(sel.price) > 0 ? Math.round(sel.price) : ''}" data-u="price" placeholder="سعر المتر"></label>
       <label>لون الوحدة<input type="color" value="${sel.color || TYPES[sel.type].color}" data-u="color" style="padding:2px;height:38px"></label>
@@ -797,7 +802,7 @@ function bindUI() {
 
   $('#wallHeight').addEventListener('change', (e) => {
     pushHistory();
-    state.project.room.height = Math.max(200, Math.min(400, Number(e.target.value) || 280));
+    state.project.room.height = Math.max(200, Math.min(400, cv(e.target.value) || 280));
     state.dirty = true;
     commit();
   });
@@ -818,7 +823,7 @@ function bindUI() {
     if (!w) return;
     const field = e.target.dataset.field;
     if (field === 'len') {
-      w.len = Math.max(20, Math.min(3000, Number(e.target.value) || 20));
+      w.len = Math.max(20, Math.min(3000, cv(e.target.value) || 20));
     } else {
       const idx = state.project.room.walls.indexOf(w);
       state.project.room.angles[idx] = Math.max(10, Math.min(350, Number(e.target.value) || 90));
@@ -1070,8 +1075,9 @@ function bindUI() {
         commit();
         return;
       } else {
-        const v = Number(e.target.value);
-        if (!isFinite(v)) return;
+        const raw = Number(e.target.value);
+        if (!isFinite(raw)) return;
+        const v = cv(raw);
         if (Date.now() - state.lastPush > 700) pushHistory();
         if (f === 'width') u.width = Math.max(20, Math.min(200, v));
         if (f === 'depth') u.depth = Math.max(20, Math.min(90, v));
@@ -1808,6 +1814,11 @@ function settingsModal() {
     </label>
     <label class="field"><span>لون الحيطان</span><input type="color" id="setWall" value="${state.project.wallColor || '#3b4653'}" style="padding:2px;height:38px"></label>
     <p class="hintline">العملة بتظهر في جدول الكميات وكل المستندات.</p>
+    <label class="field"><span>وحدة القياس</span>
+      <select id="setUnits">
+        ${[['cm', 'سنتيمتر'], ['m', 'متر'], ['inch', 'بوصة']].map(([k, n]) => `<option value="${k}"${(st.units || 'cm') === k ? ' selected' : ''}>${n}</option>`).join('')}
+      </select>
+    </label>
     <label class="field"><span>تعديل كل الأسعار</span><input type="number" id="setAdj" value="0" step="5" placeholder="٪"></label>
     <p class="hintline">اكتب مثلًا 10 لزيادة ١٠٪ على كل الأسعار، أو ‎-5 لخصم ٥٪ (بيتطبق مرة واحدة عند الحفظ).</p>
     <div class="modal-actions">
@@ -1818,6 +1829,7 @@ function settingsModal() {
   $('#setOk').addEventListener('click', () => {
     state.project.settings = Object.assign({}, state.project.settings, { currency: $('#setCur').value });
     state.project.wallColor = $('#setWall').value;
+    state.project.settings.units = $('#setUnits').value;
     const adj = Number($('#setAdj').value) || 0;
     if (adj !== 0) {
       const f = 1 + adj / 100;
