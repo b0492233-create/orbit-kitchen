@@ -20,6 +20,7 @@ const state = {
   mode: 'plan',
   wallId: null,
   history: [],
+  multi: new Set(),
   lastPush: 0,
   dirty: false,
 };
@@ -27,6 +28,8 @@ const state = {
 const plan = new PlanView($('#canvas2d'), {
   onSelect: (sel) => select(sel),
   onUnitMove: (id, patch) => moveUnit(id, patch),
+  onToggleUnit: (id) => toggleMulti(id),
+  onLasso: (ids) => { state.multi = new Set(ids); plan.setMulti(state.multi); refreshEditor(); refreshStatus(); },
   onDimension: (a, b) => {
     pushHistory();
     state.project.dims.push({ id: uid(), a, b });
@@ -476,6 +479,38 @@ function refreshCatalog() {
   refreshEditor();
 }
 
+function toggleMulti(id) {
+  if (state.multi.has(id)) state.multi.delete(id);
+  else state.multi.add(id);
+  plan.setMulti(state.multi);
+  refreshEditor();
+  refreshStatus();
+}
+
+function bulkDelete() {
+  if (!state.multi.size) return;
+  pushHistory();
+  state.project.units = state.project.units.filter(u => !state.multi.has(u.id));
+  state.multi.clear();
+  plan.setMulti(state.multi);
+  state.dirty = true;
+  commit();
+  toast('تم حذف المحدد');
+}
+
+function bulkShift(delta) {
+  if (!state.multi.size) return;
+  pushHistory();
+  for (const u of state.project.units) {
+    if (!state.multi.has(u.id)) continue;
+    const wall = state.geo.walls.find(w => w.id === u.wallId);
+    const max = Math.max(0, (wall ? wall.len : 0) - u.width);
+    u.offset = Math.max(0, Math.min(max, u.offset + delta));
+  }
+  state.dirty = true;
+  commit();
+}
+
 function refreshEditor() {
   const p = state.project;
   let box = document.getElementById('unitEditor');
@@ -485,6 +520,21 @@ function refreshEditor() {
     box.className = 'editor hidden';
     const tab = $('#tab-catalog');
     tab.appendChild(box);
+  }
+  if (state.multi && state.multi.size > 0) {
+    box.classList.remove('hidden');
+    box.innerHTML = `
+      <h4><span>${state.multi.size} وحدة محددة</span><button class="mini" id="bulkClear">إلغاء التحديد</button></h4>
+      <div class="row nudge">
+        <button data-bulk="-10">◀ ١٠</button>
+        <button data-bulk="-5">◀ ٥</button>
+        <button data-bulk="5">٥ ▶</button>
+        <button data-bulk="10">١٠ ▶</button>
+      </div>
+      <div class="row">
+        <button class="btn danger small block" id="bulkDel">حذف المحدد</button>
+      </div>`;
+    return;
   }
   const sel = state.selection && state.selection.kind === 'unit'
     ? p.units.find(u => u.id === state.selection.id) : null;
@@ -580,6 +630,7 @@ function refreshWallChips() {
 
 function refreshStatus() {
   const el = $('#status');
+  if (state.multi && state.multi.size) { el.textContent = `${state.multi.size} وحدة محددة · Shift+ضغط لإضافة/إزالة`; return; }
   const sel = state.selection;
   if (sel && sel.kind === 'unit') {
     const u = state.project.units.find(x => x.id === sel.id);
@@ -876,6 +927,10 @@ function bindUI() {
       commit();
       return;
     }
+    if (e.target.id === 'bulkClear') { state.multi.clear(); plan.setMulti(state.multi); refreshEditor(); refreshStatus(); return; }
+    if (e.target.id === 'bulkDel') { bulkDelete(); return; }
+    const bulk = e.target.closest('[data-bulk]');
+    if (bulk) { bulkShift(Number(bulk.dataset.bulk)); return; }
     if (e.target.id === 'toggleTop') {
       pushHistory();
       state.project.includeTop = !state.project.includeTop;

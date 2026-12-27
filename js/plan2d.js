@@ -16,6 +16,8 @@ export class PlanView {
     this.wallId = null;
     this.selection = null;
     this.flags = { overlap: new Set() };
+    this.multi = new Set();
+    this.lasso = null;
     this.view = { scale: 0.35, tx: 0, ty: 0 };
     this.drag = null;
     this.pointers = new Map();
@@ -26,6 +28,7 @@ export class PlanView {
 
   setProject(project, geo) { this.project = project; this.geo = geo; }
   setSelection(sel) { this.selection = sel; this.render(); }
+  setMulti(ids) { this.multi = new Set(ids || []); this.render(); }
   setFlags(flags) { this.flags = Object.assign({ overlap: new Set() }, flags); this.render(); }
   setMode(mode, wallId) { this.mode = mode; if (wallId !== undefined) this.wallId = wallId; this.render(); }
   setWall(wallId) { this.wallId = wallId; this.fit(); this.render(); }
@@ -239,6 +242,17 @@ export class PlanView {
     // مقاسات الحيطان
     geo.walls.forEach(w => this.drawWallDimension(w));
 
+    if (this.lasso) {
+      const a = this.w2s(this.lasso.a), b = this.w2s(this.lasso.b);
+      ctx.save();
+      ctx.fillStyle = 'rgba(185,106,44,.10)';
+      ctx.strokeStyle = '#b96a2c';
+      ctx.setLineDash([5, 4]);
+      ctx.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+      ctx.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+      ctx.restore();
+    }
+
     // مقاسات يدوية
     for (const dm of (this.project.dims || [])) {
       this.drawFreeDimension(dm.a, dm.b);
@@ -311,7 +325,7 @@ export class PlanView {
     const corners = unitCorners(wall, u);
     const pts = corners.map(p => this.w2s(p));
     const t = TYPES[u.type] || TYPES.base;
-    const selected = this.selection && this.selection.kind === 'unit' && this.selection.id === u.id;
+    const selected = (this.selection && this.selection.kind === 'unit' && this.selection.id === u.id) || this.multi.has(u.id);
     const bad = this.flags.overlap && this.flags.overlap.has(u.id);
 
     ctx.save();
@@ -648,6 +662,15 @@ export class PlanView {
     }
 
     const unit = this.hitUnit(world);
+    if (e.shiftKey) {
+      if (unit) {
+        this.hooks.onToggleUnit && this.hooks.onToggleUnit(unit.id);
+      } else {
+        this.lasso = { a: world, b: world };
+        this.drag = { kind: 'lasso' };
+      }
+      return;
+    }
     if (unit) {
       this.drag = { kind: 'unit', id: unit.id, grab: world.x * 0 + projectOnWall(this.geo.walls.find(w => w.id === unit.wallId), world) - unit.offset };
       this.hooks.onSelect && this.hooks.onSelect({ kind: 'unit', id: unit.id });
@@ -683,6 +706,11 @@ export class PlanView {
     }
 
     if (!this.drag) return;
+    if (this.drag.kind === 'lasso') {
+      this.lasso.b = this.s2w(p.x, p.y);
+      this.render();
+      return;
+    }
     if (this.drag.kind === 'pan') {
       this.view.tx = this.drag.tx + (p.x - this.drag.sx);
       this.view.ty = this.drag.ty + (p.y - this.drag.sy);
@@ -738,6 +766,20 @@ export class PlanView {
   }
 
   onUp(e) {
+    if (this.lasso) {
+      const a = this.lasso.a, b = this.lasso.b;
+      const rect = { minX: Math.min(a.x, b.x), maxX: Math.max(a.x, b.x), minY: Math.min(a.y, b.y), maxY: Math.max(a.y, b.y) };
+      const ids = [];
+      for (const u of this.project.units) {
+        const wall = this.geo.walls.find(w => w.id === u.wallId);
+        if (!wall) continue;
+        const c = wallPoint(wall, u.offset + u.width / 2, u.depth / 2);
+        if (c.x >= rect.minX && c.x <= rect.maxX && c.y >= rect.minY && c.y <= rect.maxY) ids.push(u.id);
+      }
+      this.lasso = null;
+      this.hooks.onLasso && this.hooks.onLasso(ids);
+      this.render();
+    }
     this.pointers.delete(e.pointerId);
     if (this.pointers.size < 2) this.pinch = null;
     if (this.drag && this.drag.kind === 'pan' && !this.drag.moved && this.drag.onTap) this.drag.onTap();
