@@ -206,7 +206,7 @@ function demoProject() {
   add('wall', w1, 180, 80);
   add('wall', w1, 260, 60);
   // الوحدة الطويلة (الثلاجة) على الحيطة الجانبية عند الركن
-  add('tall', w2, 60, 70);
+  add('tall', w1, 380, 70);
   // ديكور وأجهزة
   p.decor = p.decor || [];
   const dec = (type, wallId, offset) => p.decor.push({ id: uid(), type, wallId, offset, qty: 1, price: 0 });
@@ -215,7 +215,7 @@ function demoProject() {
   dec('hood', w1, 320);
   // شباك على الحيطة المقابلة + باب على الحيطة الجانبية
   p.openings = p.openings || [];
-  p.openings.push({ id: uid(), type: 'window', wallId: w3, offset: 150, width: 180, height: 130, sill: 95 });
+  p.openings.push({ id: uid(), type: 'window', wallId: w2, offset: 40, width: 170, height: 130, sill: 95 });
   p.openings.push({ id: uid(), type: 'door', wallId: w2, offset: 120, width: 90, height: 210, sill: 0 });
   return p;
 }

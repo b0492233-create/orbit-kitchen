@@ -54,7 +54,7 @@ export function open3D(container, project, geo, opts = {}) {
   }
   const hemi = new THREE.HemisphereLight(night ? '#8fa8c8' : '#ffffff', night ? '#2a2118' : '#6b5b48', night ? 0.45 : 0.72);
   scene.add(hemi);
-  const dir = new THREE.DirectionalLight(night ? '#9fb6d6' : '#fff4e2', night ? 0.5 : 1.25);
+  const dir = new THREE.DirectionalLight(night ? '#9fb6d6' : '#fff4e2', night ? 0.45 : 0.85);
   dir.position.set(420, 620, 260);
   dir.castShadow = true;
   dir.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024);
@@ -143,7 +143,7 @@ export function open3D(container, project, geo, opts = {}) {
     const midOff = (Number(win.offset) || 0) + (Number(win.width) || 100) / 2;
     const px = wWall.a.x + wWall.dir.x * midOff + wWall.normal.x * 430;
     const py = wWall.a.y + wWall.dir.y * midOff + wWall.normal.y * 430;
-    const sun = new THREE.DirectionalLight('#fff2dc', hi ? 2.6 : 1.9);
+    const sun = new THREE.DirectionalLight('#fff2dc', hi ? 1.55 : 1.3);
     sun.position.set(px, Math.max(190, (Number(win.sill) || 90) + 120), -py);
     sun.target.position.set(wWall.a.x + wWall.dir.x * midOff, 80, -(wWall.a.y + wWall.dir.y * midOff));
     scene.add(sun.target);
@@ -290,7 +290,7 @@ export function open3D(container, project, geo, opts = {}) {
     const counterY = 85 + TOP_HEIGHT;
     let dy = def.h / 2;
     if (d.type === 'sink') dy = counterY - def.h / 2 - 0.6;
-    else if (d.type === 'hob') dy = counterY + def.h / 2;
+    else if (d.type === 'hob') dy = counterY + def.h / 2 - 2.2;
     else if (d.type === 'hood') dy = 150 + def.h / 2;
     else if (d.type === 'fridge') dy = def.h / 2;
     m.position.set(cx, dy, -cy);
@@ -440,7 +440,7 @@ export function open3D(container, project, geo, opts = {}) {
   perp.x /= pl; perp.y /= pl;
   if (!inPoly(focusX + perp.x * 120, focusY + perp.y * 120)) { perp.x *= -1; perp.y *= -1; }
   let camPt = null;
-  for (let d = 265; d >= 150; d -= 25) {
+  for (let d = 330; d >= 150; d -= 25) {
     const px = focusX + perp.x * d, py = focusY + perp.y * d;
     if (inPoly(px, py) && !insideUnit(px, py) && wallGap(px, py) >= 25) { camPt = { x: px, y: py, d }; break; }
   }
@@ -489,14 +489,14 @@ export function open3D(container, project, geo, opts = {}) {
     ceilMat.needsUpdate = true;
     try {
       RectAreaLightUniformsLib.init();
-      const area = new THREE.RectAreaLight('#fff6ea', hi ? 3.2 : 2.0, Math.max(120, size.x * 0.6), Math.max(120, size.z * 0.6));
+      const area = new THREE.RectAreaLight('#fff6ea', hi ? 1.8 : 1.3, Math.max(120, size.x * 0.6), Math.max(120, size.z * 0.6));
       area.position.set(center.x, H - 6, center.z);
       area.lookAt(center.x, 0, center.z);
       scene.add(area);
     } catch (e) { /* لو الإضافة مش متاحة */ }
     const spotCount = hi ? 3 : 2;
     for (let i = 0; i < spotCount; i++) {
-      const sp = new THREE.SpotLight('#fff1d8', hi ? 26 : 16, Math.max(500, H * 2.2), Math.PI * 0.34, 0.55, 1.4);
+      const sp = new THREE.SpotLight('#fff1d8', hi ? 15 : 11, Math.max(500, H * 2.2), Math.PI * 0.34, 0.55, 1.4);
       const t = (i + 1) / (spotCount + 1);
       sp.position.set(center.x + (t - 0.5) * size.x * 0.5, H - 8, center.z + (t - 0.5) * size.z * 0.5);
       sp.target.position.set(sp.position.x, 0, sp.position.z);
