@@ -24,14 +24,15 @@ export function open3D(container, project, geo, opts = {}) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.0;
   renderer.setSize(width, height);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.xr.enabled = true;
   container.appendChild(renderer.domElement);
 
-  const quality = opts.quality || (project.settings && project.settings.quality) || 'realistic';
-  const hi = quality !== 'fast';
+  const mobile = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 760px)').matches;
+  const quality = opts.quality || (project.settings && project.settings.quality) || (mobile ? 'fast' : 'realistic');
+  const hi = quality !== 'fast' && !mobile;
   const M = materials(quality);
   if (hi) {
     try {
@@ -39,7 +40,7 @@ export function open3D(container, project, geo, opts = {}) {
       pmrem.compileEquirectangularShader();
       const envRT = pmrem.fromEquirectangular(envEquirect());
       scene.environment = envRT.texture;
-      scene.environmentIntensity = night ? 0.35 : 0.75;
+      scene.environmentIntensity = night ? 0.3 : 0.55;
       pmrem.dispose();
     } catch (e) { /* البيئة اختيارية */ }
   }
@@ -50,9 +51,9 @@ export function open3D(container, project, geo, opts = {}) {
     scene.background = new THREE.Color('#0b0f14');
     scene.fog = new THREE.Fog('#0b0f14', 1200, 4200);
   }
-  const hemi = new THREE.HemisphereLight(night ? '#8fa8c8' : '#ffffff', night ? '#2a2118' : '#6b5b48', night ? 0.55 : 1.05);
+  const hemi = new THREE.HemisphereLight(night ? '#8fa8c8' : '#ffffff', night ? '#2a2118' : '#6b5b48', night ? 0.45 : 0.72);
   scene.add(hemi);
-  const dir = new THREE.DirectionalLight(night ? '#9fb6d6' : '#fff4e2', night ? 0.55 : 1.55);
+  const dir = new THREE.DirectionalLight(night ? '#9fb6d6' : '#fff4e2', night ? 0.5 : 1.25);
   dir.position.set(420, 620, 260);
   dir.castShadow = true;
   dir.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024);
@@ -62,7 +63,7 @@ export function open3D(container, project, geo, opts = {}) {
   dir.shadow.camera.top = 600;
   dir.shadow.camera.bottom = -600;
   scene.add(dir);
-  const fill = new THREE.DirectionalLight('#cfe0ff', 0.45);
+  const fill = new THREE.DirectionalLight('#cfe0ff', 0.3);
   fill.position.set(-320, 300, -420);
   scene.add(fill);
 
@@ -76,6 +77,13 @@ export function open3D(container, project, geo, opts = {}) {
   const floorGeo = new THREE.ShapeGeometry(shape);
   const floorMat = M.ceramic.clone();
   floorMat.side = THREE.DoubleSide;
+  floorMat.color = new THREE.Color('#cfc8bd');
+  if (floorMat.map) {
+    const ft = floorMat.map.clone();
+    ft.repeat.set(1 / 60, 1 / 60); // بلاطة ٦٠ سم
+    ft.needsUpdate = true;
+    floorMat.map = ft;
+  }
   const floor = new THREE.Mesh(floorGeo, floorMat);
   floor.receiveShadow = true;
   floor.rotation.x = -Math.PI / 2;
@@ -91,7 +99,7 @@ export function open3D(container, project, geo, opts = {}) {
 
   // الحيطان (شفافة شوية عشان تشوف اللي جوّه)
   const wallMat = new THREE.MeshStandardMaterial({
-    color: '#efe8dc', roughness: 0.95, metalness: 0, transparent: true, opacity: 0.22,
+    color: '#efe8dc', roughness: 0.95, metalness: 0, transparent: true, opacity: 0.3,
     side: THREE.DoubleSide, depthWrite: false,
   });
   const wallEdgeMat = new THREE.LineBasicMaterial({ color: '#9aa7b4', transparent: true, opacity: 0.55 });
@@ -112,6 +120,7 @@ export function open3D(container, project, geo, opts = {}) {
   // الوحدات
   const group = new THREE.Group();
   scene.add(group);
+  let lights = 0;
   for (const u of project.units) {
     const wall = geo.walls.find(w => w.id === u.wallId);
     if (!wall) continue;
@@ -167,13 +176,20 @@ export function open3D(container, project, geo, opts = {}) {
 
     // شريط إضاءة تحت الوحدة العلوية
     if (u.type === 'wall') {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(Math.max(6, w - 10), 1.6, Math.max(6, d - 8)), M.lightStrip);
-      const sLocal = new THREE.Vector3(0, 0, 0);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(Math.max(6, w - 14), 1.2, 3), M.lightStrip);
+      const sLocal = new THREE.Vector3(0, 0, d / 2 - 2);
       sLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
       strip.position.copy(mesh.position).add(sLocal);
-      strip.position.y = yBase - 1.4;
+      strip.position.y = yBase - 2.2;
       strip.rotation.copy(mesh.rotation);
       group.add(strip);
+      if (hi && lights < 4) {
+        lights++;
+        const pl = new THREE.PointLight('#ffe6bd', 0.55, 140, 2);
+        pl.position.copy(strip.position);
+        pl.position.y -= 3;
+        scene.add(pl);
+      }
     }
 
     // سطح العمل فوق الوحدات الأرضية
@@ -188,6 +204,30 @@ export function open3D(container, project, geo, opts = {}) {
       top.rotation.copy(mesh.rotation);
       group.add(top);
     }
+  }
+
+  // ظهر سيراميك بين الرخامة والوحدات العلوية — ورا كل وحدة أرضية فقط
+  for (const u of (project.units || [])) {
+    if (u.type !== 'base') continue;
+    const w = geo.walls.find(x => x.id === u.wallId);
+    if (!w) continue;
+    const len = Number(u.width) || 60;
+    const g = new THREE.PlaneGeometry(len, 52);
+    const bsMat = M.ceramic.clone();
+    if (bsMat.map) {
+      const t2 = bsMat.map.clone();
+      t2.repeat.set(Math.max(1, len / 60), 1);
+      t2.needsUpdate = true;
+      bsMat.map = t2;
+    }
+    bsMat.color = new THREE.Color('#eae4d9');
+    const cx = w.a.x + w.dir.x * (u.offset + len / 2) - w.normal.x * 1.5;
+    const cy = w.a.y + w.dir.y * (u.offset + len / 2) - w.normal.y * 1.5;
+    const plane = new THREE.Mesh(g, bsMat);
+    plane.position.set(cx, 90 + 26, -cy);
+    plane.rotation.y = Math.atan2(-w.dir.y, w.dir.x) * -1;
+    plane.receiveShadow = true;
+    scene.add(plane);
   }
 
   // ديكور وأجهزة
@@ -251,8 +291,8 @@ export function open3D(container, project, geo, opts = {}) {
   const size = bb.isEmpty() ? new THREE.Vector3(320, 280, 260) : bb.getSize(new THREE.Vector3());
   const maxDim = Math.max(size.x, size.z, size.y * 1.4, 220);
   const fovRad = (camera.fov * Math.PI) / 180;
-  const dist = (maxDim / 2) / Math.tan(fovRad / 2) * 1.95;
-  const az = Math.PI * 0.22, el = Math.PI * 0.17;
+  const dist = (maxDim / 2) / Math.tan(fovRad / 2) * 1.72;
+  const az = Math.PI * 0.2, el = Math.PI * 0.105;
   const dirv = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
   camera.position.copy(center).add(dirv.multiplyScalar(dist));
   camera.near = Math.max(2, dist / 200);
