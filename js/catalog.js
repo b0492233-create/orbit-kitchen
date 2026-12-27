@@ -51,6 +51,23 @@ export const DEFAULT_PRICES = {
 export const TOP_HEIGHT = 4;      // سماكة سطح العمل
 export const WALL_UNIT_ALT = 145; // ارتفاع تركيب الوحدة العلوية من الأرض
 
+const EN_LABELS = {
+  base: 'Base', wall: 'Wall unit', tall: 'Tall unit',
+  top: 'Worktop (counter)', plinth: 'Plinth', pelmet: 'Pelmet', cornice: 'Cornice', edge: 'Edges',
+  sink: 'Sink', hob: 'Hob', hood: 'Extractor hood', fridge: 'Fridge', table: 'Table', chair: 'Chair',
+};
+let CAT_LANG = 'ar';
+export function setCatalogLang(lang) {
+  CAT_LANG = lang === 'en' ? 'en' : 'ar';
+  for (const group of [TYPES, LINEARS, DECOR]) {
+    for (const k of Object.keys(group)) {
+      const it = group[k];
+      if (!it.labelAr) it.labelAr = it.label;
+      it.label = CAT_LANG === 'en' ? (EN_LABELS[k] || it.labelAr) : it.labelAr;
+    }
+  }
+}
+
 export function typeLabel(t) {
   return (TYPES[t] && TYPES[t].label) || t;
 }

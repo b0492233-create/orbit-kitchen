@@ -1,5 +1,7 @@
 import { buildRoom, bbox, unitCorners, pointInCorners, distToSegment, projectOnWall, wallPoint } from './geometry.js';
 import { fmtLen, toDisplay } from './units.js';
+import { currentLanguage } from './i18n.js';
+const LANG = () => currentLanguage();
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR } from './catalog.js';
 
 const WALL_T = 10;        // سماكة الحيطة في المسقط (سم)
@@ -295,7 +297,7 @@ export class PlanView {
       ctx.font = '700 11px system-ui,sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(w.name || `حيطة ${i + 1}`, 0, 0);
+      ctx.fillText(w.name || (LANG() === 'en' ? `Wall ${i + 1}` : `حيطة ${i + 1}`), 0, 0);
       ctx.restore();
     });
   }
@@ -400,7 +402,7 @@ export class PlanView {
     const len = Math.hypot(b.x - a.x, b.y - a.y);
     ctx.translate(mx, my);
     ctx.rotate(rot);
-    const label = fmtLen(len, (this.project.settings || {}).units);
+    const label = fmtLen(len, (this.project.settings || {}).units, undefined, LANG());
     ctx.font = '700 11px system-ui,sans-serif';
     const wd = ctx.measureText(label).width + 10;
     ctx.fillStyle = 'rgba(246,242,236,.94)';
@@ -447,7 +449,7 @@ export class PlanView {
     if (rot < -Math.PI / 2) rot += Math.PI;
     ctx.translate(mx, my);
     ctx.rotate(rot);
-    const label = fmtLen(w.len, (this.project.settings || {}).units);
+    const label = fmtLen(w.len, (this.project.settings || {}).units, undefined, LANG());
     ctx.font = '700 12px system-ui,sans-serif';
     const wd = ctx.measureText(label).width + 10;
     ctx.fillStyle = 'rgba(246,242,236,.92)';
@@ -604,7 +606,7 @@ export class PlanView {
     [a.x, b.x].forEach(x => {
       ctx.beginPath(); ctx.moveTo(x, yDim - 5); ctx.lineTo(x, yDim + 5); ctx.stroke();
     });
-    ctx.fillText(fmtLen(wall.len, (project.settings || {}).units), (a.x + b.x) / 2, yDim + 14);
+    ctx.fillText(fmtLen(wall.len, (project.settings || {}).units, undefined, LANG()), (a.x + b.x) / 2, yDim + 14);
 
     // مقاس الارتفاع
     const xDim = a.x - 26;
@@ -612,7 +614,7 @@ export class PlanView {
     ctx.save();
     ctx.translate(xDim - 12, (a.y + b.y) / 2);
     ctx.rotate(-Math.PI / 2);
-    ctx.fillText(fmtLen(H, (project.settings || {}).units), 0, 0);
+    ctx.fillText(fmtLen(H, (project.settings || {}).units, undefined, LANG()), 0, 0);
     ctx.restore();
     ctx.restore();
   }

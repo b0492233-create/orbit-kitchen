@@ -3,12 +3,13 @@ window.addEventListener('error', (e) => window.__errs.push(String(e.message || e
 window.addEventListener('unhandledrejection', (e) => window.__errs.push('rejection ' + String(e.reason)));
 
 import { buildRoom, money, fmtM, fmtArea, wallPoint } from './geometry.js';
-import { TYPES, TYPE_ORDER, DEFAULT_PRICES, DECOR, typeLabel } from './catalog.js';
+import { TYPES, TYPE_ORDER, DEFAULT_PRICES, DECOR, typeLabel, setCatalogLang } from './catalog.js';
 import { computeQuote } from './quote.js';
 import { toDisplay, toCm, fmtLen, fmtArea as fmtAreaU } from './units.js';
+import { setLang, observeDom, currentLanguage } from './i18n.js';
 import * as store from './storage.js';
 import { PlanView } from './plan2d.js';
-import { open3D, close3D, isOpen, snapshot3D, panorama3D } from './view3d.js';
+import { open3D, close3D, isOpen, snapshot3D, panorama3D, vrStatus3D, startVR3D } from './view3d.js';
 
 const $ = (s) => document.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
@@ -354,6 +355,10 @@ function undo() {
 /* ---------------- تشغيل ---------------- */
 async function init() {
   bindUI();
+  const savedLang = localStorage.getItem('orbitKitchen.lang') || 'ar';
+  setLang(savedLang);
+  setCatalogLang(savedLang);
+  observeDom();
   const last = await store.lastProject();
   setProject(last ? normalize(last) : demoProject(), true);
   setTimeout(() => { plan.resize(); plan.fit(); plan.render(); }, 60);
@@ -389,6 +394,9 @@ function updateProjectName() {
 }
 
 /* ---------------- لوحة الغرفة ---------------- */
+function isEn() { return currentLanguage() === 'en'; }
+const CUR_EN = { 'ج.م': 'EGP', 'ر.س': 'SAR', 'د.ك': 'KWD', 'د.إ': 'AED' };
+function curLabel(c) { return isEn() ? (CUR_EN[c] || c) : c; }
 function unitsOf() { return (state.project.settings || {}).units || 'cm'; }
 function dv(cm) { return Math.round(toDisplay(cm, unitsOf()) * (unitsOf() === 'cm' ? 1 : 100)) / (unitsOf() === 'cm' ? 1 : 100); }
 function cv(v) { return Math.round(toCm(v, unitsOf())); }
@@ -403,8 +411,8 @@ function refreshRoom() {
     return `<div class="wall-row${sel ? ' sel' : ''}" data-wall="${w.id}">
       <span class="wall-tag">${escapeHtml(w.name)}</span>
       <div class="wall-inputs">
-        <label>الطول (${unitsOf()})<input type="number" inputmode="numeric" min="1" step="5" value="${dv(w.len)}" data-field="len"></label>
-        <label>الزاوية (°)<input type="number" inputmode="numeric" min="10" max="350" step="5" value="${Math.round(p.room.angles[i] || 90)}" data-field="angle"></label>
+        <label>${isEn() ? 'Length' : 'الطول'} (${unitsOf()})<input type="number" inputmode="numeric" min="1" step="5" value="${dv(w.len)}" data-field="len"></label>
+        <label>${isEn() ? 'Angle' : 'الزاوية'} (°)<input type="number" inputmode="numeric" min="10" max="350" step="5" value="${Math.round(p.room.angles[i] || 90)}" data-field="angle"></label>
       </div>
       <button class="wall-del" data-del="${w.id}" title="حذف الحيطة">✕</button>
     </div>`;
@@ -489,17 +497,19 @@ function refreshRoom() {
   const note = $('#roomNote');
   if (geo && geo.gap > 1) {
     note.className = 'note warn';
-    note.innerHTML = `الحيطان مش مقفولة: فيه فرق ${Math.round(geo.gap)} سم — <button class="mini" id="fixGap" style="margin-inline-start:6px">إغلاق تلقائي</button>`;
+    note.innerHTML = isEn()
+      ? `Walls are not closed: gap of ${Math.round(geo.gap)} cm — <button class="mini" id="fixGap" style="margin-inline-start:6px">Auto close</button>`
+      : `الحيطان مش مقفولة: فيه فرق ${Math.round(geo.gap)} سم — <button class="mini" id="fixGap" style="margin-inline-start:6px">إغلاق تلقائي</button>`;
   } else {
     note.className = 'note';
-    note.textContent = 'الزوايا والحيطان مقفولة صح.';
+    note.textContent = isEn() ? 'Walls and angles are closed.' : 'الزوايا والحيطان مقفولة صح.';
   }
   const perim = geo ? geo.walls.reduce((s, w) => s + w.len, 0) : 0;
   $('#roomStats').innerHTML = `
-    <span>المساحة</span><span class="v">${fmtArea(geo ? geo.area : 0)} م²</span>
-    <span>محيط الغرفة</span><span class="v">${fmtM(perim)} م</span>
-    <span>عدد الحيطان</span><span class="v">${p.room.walls.length}</span>
-    <span>ارتفاع الحيطة</span><span class="v">${Math.round(p.room.height)} سم</span>`;
+    <span>${isEn() ? 'Area' : 'المساحة'}</span><span class="v">${fmtArea(geo ? geo.area : 0)} ${isEn() ? 'm²' : 'م²'}</span>
+    <span>${isEn() ? 'Perimeter' : 'محيط الغرفة'}</span><span class="v">${fmtM(perim)} ${isEn() ? 'm' : 'م'}</span>
+    <span>${isEn() ? 'Walls' : 'عدد الحيطان'}</span><span class="v">${p.room.walls.length}</span>
+    <span>${isEn() ? 'Wall height' : 'ارتفاع الحيطة'}</span><span class="v">${Math.round(p.room.height)} ${isEn() ? 'cm' : 'سم'}</span>`;
 }
 
 /* ---------------- لوحة الكتالوج ---------------- */
@@ -510,7 +520,7 @@ function refreshCatalog() {
   if (!wrap.dataset.built) {
     wrap.innerHTML = TYPE_ORDER.map(t => `
       <div class="cat-group">
-        <div class="cat-head"><strong>${TYPES[t].label}</strong><span>عمق ${TYPES[t].depth} · ارتفاع ${TYPES[t].height}</span></div>
+        <div class="cat-head"><strong>${TYPES[t].label}</strong><span>${isEn() ? 'depth' : 'عمق'} ${TYPES[t].depth} · ${isEn() ? 'height' : 'ارتفاع'} ${TYPES[t].height}</span></div>
         <div class="widths">${TYPES[t].widths.map(w => `<button class="chip" data-add="${t}" data-w="${w}">${w}</button>`).join('')}</div>
       </div>`).join('');
     wrap.dataset.built = '1';
@@ -519,7 +529,7 @@ function refreshCatalog() {
   if (mc) {
     mc.innerHTML = (p.catalog || []).length
       ? p.catalog.map(c => `<button class="chip" data-myitem="${c.id}">${escapeHtml(c.code)} · ${Math.round(c.w)}×${Math.round(c.d)}</button>`).join('')
-      : '<span class="hintline">مفيش أصناف مخصصة — اضغط «+ صنف»</span>';
+      : `<span class="hintline">${isEn() ? 'No custom items yet - tap "+ Item"' : 'مفيش أصناف مخصصة — اضغط «+ صنف»'}</span>`;
   }
   const dg = $('#decorGroup');
   if (dg && !dg.dataset.built) {
@@ -534,7 +544,7 @@ function refreshCatalog() {
   });
   $('#unitCount').textContent = String(units.length);
   if (!units.length) {
-    list.innerHTML = '<div class="empty">مفيش وحدات لسه — اختار مقاس من فوق أو أضف مقاس مخصص</div>';
+    list.innerHTML = `<div class="empty">${isEn() ? 'No units yet - pick a width above or add a custom size' : 'مفيش وحدات لسه — اختار مقاس من فوق أو أضف مقاس مخصص'}</div>`;
   } else {
     list.innerHTML = units.map(u => {
       const t = TYPES[u.type];
@@ -543,7 +553,7 @@ function refreshCatalog() {
       return `<div class="unit-row${sel ? ' sel' : ''}" data-unit="${u.id}">
         <span class="dot" style="background:${t.color};border:1px solid ${t.edge}"></span>
         <span class="nm">${t.label}</span>
-        <span class="dim">${Math.round(u.width)}×${Math.round(u.depth)} سم · ${escapeHtml(wall ? wall.name : '')}</span>
+        <span class="dim">${Math.round(u.width)}×${Math.round(u.depth)} ${isEn() ? 'cm' : 'سم'} · ${escapeHtml(wall ? wall.name : '')}</span>
         <span class="sp">
           <button data-dup="${u.id}" title="نسخ">⧉</button>
           <button data-del-unit="${u.id}" title="حذف">✕</button>
@@ -621,7 +631,7 @@ function refreshEditor() {
     <h4><span>تعديل ${TYPES[sel.type].label}</span><button class="mini" data-del-unit="${sel.id}">حذف</button></h4>
     <div class="grid">
       <label>العرض (${unitsOf()})<input type="number" inputmode="numeric" step="5" value="${dv(sel.width)}" data-u="width"></label>
-      <label>العمق (${unitsOf()})<input type="number" inputmode="numeric" step="5" value="${dv(sel.depth)}" data-u="depth"></label>
+      <label>${isEn() ? 'Depth' : 'العمق'} (${unitsOf()})<input type="number" inputmode="numeric" step="5" value="${dv(sel.depth)}" data-u="depth"></label>
       <label>الارتفاع (${unitsOf()})<input type="number" inputmode="numeric" step="5" value="${dv(sel.height)}" data-u="height"></label>
       <label>المسافة من بداية الحيطة (${unitsOf()})<input type="number" inputmode="numeric" step="5" value="${dv(sel.offset)}" data-u="offset"></label>
       <label>الحيطة<select data-u="wallId">${p.room.walls.map(w => `<option value="${w.id}"${w.id === sel.wallId ? ' selected' : ''}>${escapeHtml(w.name)}</option>`).join('')}</select></label>
@@ -641,10 +651,10 @@ function refreshQuote() {
   const p = state.project;
   if (!p) return;
   const q = computeQuote(p);
-  const cur = (p.settings && p.settings.currency) || q.currency;
+  const cur = isEn() ? ((p.settings && p.settings.currency) === 'ج.م' ? 'EGP' : ((p.settings && p.settings.currency) || q.currency)) : ((p.settings && p.settings.currency) || q.currency);
   const unitRows = q.rows.map(r => `
     <tr>
-      <td><span class="nm">${r.label}</span><span class="sub">${r.count} وحدة · ${fmtM(r.cm)} م</span></td>
+      <td><span class="nm">${r.label}</span><span class="sub">${r.count} ${isEn() ? 'units' : 'وحدة'} · ${fmtM(r.cm)} ${isEn() ? 'm' : 'م'}</span></td>
       <td class="num"><input type="number" inputmode="numeric" min="0" step="50" value="${Math.round(r.price)}" data-price="${r.type}"></td>
       <td class="num">${money(r.total)}</td>
     </tr>`).join('');
@@ -656,13 +666,13 @@ function refreshQuote() {
     </tr>`).join('');
   const linearRows = q.linearRows.map(r => `
     <tr>
-      <td><span class="nm">${r.label}</span><span class="sub">${fmtM(r.cm)} م</span></td>
+      <td><span class="nm">${r.label}</span><span class="sub">${fmtM(r.cm)} ${isEn() ? 'm' : 'م'}</span></td>
       <td class="num"><input type="number" inputmode="numeric" min="0" step="50" value="${Math.round(r.price)}" data-price="${r.key}"></td>
       <td class="num">${money(r.total)}</td>
     </tr>`).join('');
   const decorRows = q.decorRows.map(r => `
     <tr>
-      <td><span class="nm">${r.label}</span><span class="sub">${r.count} قطعة</span></td>
+      <td><span class="nm">${r.label}</span><span class="sub">${r.count} ${isEn() ? 'pcs' : 'قطعة'}</span></td>
       <td class="num"><input type="number" inputmode="numeric" min="0" step="50" value="${Math.round(r.price)}" data-decorprice="${r.key}"></td>
       <td class="num">${money(r.total)}</td>
     </tr>`).join('');
@@ -689,7 +699,9 @@ function refreshQuote() {
       <button class="btn ghost small" id="btnAddExtra">+ بند إضافي</button>
       <button class="btn ghost small" id="btnPrintQuote">طباعة عرض السعر</button>
     </div>
-    <p class="hintline">الأسعار لكل متر طولي، وتقدر تعدّلها في أي وقت. عدد الوحدات: ${q.unitCount} · إجمالي الأمتار: ${fmtM(q.totalMeters * 100)} م</p>`;
+    <p class="hintline">${isEn()
+      ? `Prices are per linear metre and editable at any time. Units: ${q.unitCount} · Total metres: ${fmtM(q.totalMeters * 100)} m`
+      : `الأسعار لكل متر طولي، وتقدر تعدّلها في أي وقت. عدد الوحدات: ${q.unitCount} · إجمالي الأمتار: ${fmtM(q.totalMeters * 100)} م`}</p>`;
 }
 
 /* ---------------- شرائط الحيطان + الحالة ---------------- */
@@ -705,21 +717,25 @@ function refreshWallChips() {
 
 function refreshStatus() {
   const el = $('#status');
-  if (state.multi && state.multi.size) { el.textContent = `${state.multi.size} وحدة محددة · Shift+ضغط لإضافة/إزالة`; return; }
+  if (state.multi && state.multi.size) { el.textContent = isEn() ? `${state.multi.size} units selected · Shift+click to add/remove` : `${state.multi.size} وحدة محددة · Shift+ضغط لإضافة/إزالة`; return; }
   const sel = state.selection;
   if (sel && sel.kind === 'unit') {
     const u = state.project.units.find(x => x.id === sel.id);
     if (u) {
       const wall = state.project.room.walls.find(w => w.id === u.wallId);
-      el.textContent = `${TYPES[u.type].label} ${Math.round(u.width)}×${Math.round(u.depth)} سم على ${wall ? wall.name : ''} · اسحبها لتتحرك`;
+      el.textContent = isEn()
+        ? `${TYPES[u.type].label} ${Math.round(u.width)}×${Math.round(u.depth)} cm on ${wall ? wall.name : ''} · drag to move`
+        : `${TYPES[u.type].label} ${Math.round(u.width)}×${Math.round(u.depth)} سم على ${wall ? wall.name : ''} · اسحبها لتتحرك`;
       return;
     }
   }
   if (sel && sel.kind === 'wall') {
     const w = state.project.room.walls.find(x => x.id === sel.id);
-    if (w) { el.textContent = `${w.name} · طول ${Math.round(w.len)} سم`; return; }
+    if (w) { el.textContent = isEn() ? `${w.name} · length ${Math.round(w.len)} cm` : `${w.name} · طول ${Math.round(w.len)} سم`; return; }
   }
-  el.textContent = state.mode === 'elevation' ? 'اختر وحدة من الواجهة لتعديلها' : 'اضغط على حيطة أو وحدة لتحديدها';
+  el.textContent = isEn()
+    ? (state.mode === 'elevation' ? 'Pick a unit in the elevation to edit' : 'Tap a wall or unit to select')
+    : (state.mode === 'elevation' ? 'اختر وحدة من الواجهة لتعديلها' : 'اضغط على حيطة أو وحدة لتحديدها');
 }
 
 function renderStage() {
@@ -733,7 +749,7 @@ function renderStage() {
     const b = $(sel);
     if (b) b.style.display = isThree ? 'none' : 'grid';
   });
-  ['#btnShot', '#btnNight', '#btnPano'].forEach(sel => {
+  ['#btnShot', '#btnNight', '#btnPano', '#btnVR'].forEach(sel => {
     const b = $(sel);
     if (!b) return;
     b.classList.remove('hidden');
@@ -810,7 +826,7 @@ function bindUI() {
   $('#btnAddWall').addEventListener('click', () => {
     pushHistory();
     const i = state.project.room.walls.length + 1;
-    state.project.room.walls.push({ id: uid(), name: `حيطة ${i}`, len: 200 });
+    state.project.room.walls.push({ id: uid(), name: isEn() ? `Wall ${i}` : `حيطة ${i}`, len: 200 });
     state.project.room.angles.push(90);
     state.dirty = true;
     commit({ fit: true });
@@ -1168,32 +1184,38 @@ function bindUI() {
   });
 
   $('#btnPano').addEventListener('click', () => {
-    const shots = panorama3D();
-    if (!shots || !shots.length) { toast('افتح المنظور الأول'); return; }
-    const img = new Image();
-    let done = 0;
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-    const load = (i) => {
-      const im = new Image();
-      im.onload = () => {
-        if (i === 0) { canvas.width = im.width * shots.length; canvas.height = im.height; }
-        ctx.drawImage(im, i * im.width, 0);
-        done++;
-        if (done === shots.length) {
-          const a = document.createElement('a');
-          a.href = canvas.toDataURL('image/png');
-          a.download = (state.project.name || 'بانوراما').replace(/[\\/:*?"<>|]+/g, '-') + '-pano.png';
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          toast('تم تصدير البانوراما');
-        }
-      };
-      im.src = shots[i];
-    };
-    for (let i = 0; i < shots.length; i++) load(i);
-    void img;
+    const data = panorama3D();
+    if (!data) { toast(isEn() ? 'Open the 3D view first' : 'افتح المنظور الأول'); return; }
+    const a = document.createElement('a');
+    a.href = data;
+    a.download = (state.project.name || (isEn() ? 'panorama' : 'بانوراما')).replace(/[\\/:*?"<>|]+/g, '-') + '-360.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast(isEn() ? 'Panorama exported (2048x1024)' : 'تم تصدير البانوراما ٣٦٠');
+  });
+
+  $('#btnVR').addEventListener('click', async () => {
+    const st = await vrStatus3D();
+    if (!st.supported) {
+      const reason = st.reason === 'no-xr-api'
+        ? (isEn()
+          ? 'This browser has no WebXR support. VR needs a WebXR-capable browser over HTTPS and a connected headset (or the phone in a Cardboard-style viewer).'
+          : 'المتصفح ده مش بيدعم WebXR. الواقع الافتراضي محتاج متصفح يدعم WebXR على HTTPS وسماعة موصولة (أو الموبايل في حامل Cardboard).')
+        : st.reason === 'no-immersive-vr-device'
+          ? (isEn()
+            ? 'WebXR is available but no VR headset is connected, so an immersive-vr session cannot start here.'
+            : 'WebXR موجود لكن مفيش سماعة VR موصولة، فمش ممكن تبدأ جلسة immersive-vr هنا.')
+          : (isEn() ? 'VR check failed: ' : 'فحص الواقع الافتراضي فشل: ') + String(st.reason || '');
+      openModal(`<h3>${isEn() ? 'VR / WebXR' : 'الواقع الافتراضي / WebXR'}</h3>
+        <p class="hintline">${escapeHtml(reason)}</p>
+        <div class="modal-actions"><button class="btn ghost" id="vrClose">${isEn() ? 'Close' : 'إغلاق'}</button></div>`);
+      $('#vrClose').addEventListener('click', closeModal);
+      return;
+    }
+    const res = await startVR3D();
+    if (!res.started) toast(isEn() ? 'Could not start the VR session' : 'مش ممكن تبدأ جلسة الواقع الافتراضي');
+    else toast(isEn() ? 'VR session started - put the headset on' : 'جلسة الواقع الافتراضي بدأت — البس السماعة');
   });
 
   $('#btnDim').addEventListener('click', () => {
@@ -1223,6 +1245,7 @@ function bindUI() {
   $('#btnNew').addEventListener('click', newProjectModal);
   $('#btnSave').addEventListener('click', () => saveCurrent(true));
   $('#btnOpen').addEventListener('click', openProjectsModal);
+  $('#btnSuppliers').addEventListener('click', () => suppliersModal());
   $('#btnMore').addEventListener('click', moreMenu);
 
   $('#modal').addEventListener('click', (e) => {
@@ -1400,14 +1423,14 @@ function moreMenu() {
     <div class="menu-list">
       <button id="mExport">تصدير المشروع كملف</button>
       <button id="mImport">استيراد مشروع من ملف</button>
-      <button id="mDemo">فتح المثال الجاهز</button>
+      <button id="mDemo">${isEn() ? 'Open the sample project' : 'فتح المثال الجاهز'}</button>
       <button id="mInfo">بيانات المشروع والعميل</button>
       <button id="mSettings">إعدادات (العملة والأسعار)</button>
       <button id="mStats">إحصائيات المشروع</button>
       <button id="mDxf">استيراد غرفة من ملف DXF</button>
       <button id="mDocs">المستندات (فاتورة، أمر شراء، قوائم قطع، رسم رخامة)</button>
       <button id="mUndo">تراجع عن آخر تعديل</button>
-      <button id="mAbout">عن البرنامج</button>
+      <button id="mAbout">${isEn() ? 'About' : 'عن البرنامج'}</button>
     </div>
     <div class="modal-actions"><button class="btn ghost" id="mClose">إغلاق</button></div>`);
   $('#mClose').addEventListener('click', closeModal);
@@ -1459,9 +1482,9 @@ function printQuote() {
     </div>
     <table class="print-table">
       <thead><tr><th>البند</th><th>العدد</th><th>الأمتار</th><th>سعر المتر</th><th>الإجمالي</th></tr></thead>
-      <tbody>${rows}${top}<tr class="ptotal"><td colspan="4">الإجمالي</td><td>${money(q.total)} ${q.currency}</td></tr></tbody>
+      <tbody>${rows}${top}<tr class="ptotal"><td colspan="4">الإجمالي</td><td>${money(q.total)} ${curLabel(q.currency)}</td></tr></tbody>
     </table>
-    <div class="print-foot">مساحة الغرفة: ${fmtArea(state.geo ? state.geo.area : 0)} م² · عدد الوحدات: ${q.unitCount}</div>`;
+    <div class="print-foot">${isEn() ? 'Room area' : 'مساحة الغرفة'}: ${fmtArea(state.geo ? state.geo.area : 0)} ${isEn() ? 'm²' : 'م²'} · ${isEn() ? 'Units' : 'عدد الوحدات'}: ${q.unitCount}</div>`;
   document.body.classList.add('printing');
   setTimeout(() => {
     window.print();
@@ -1526,7 +1549,7 @@ function catalogItemModal(item) {
     <div class="editor" style="margin-top:0">
       <div class="grid">
         <label>العرض (سم)<input type="number" id="ciW" value="${Math.round(c.w)}" step="5"></label>
-        <label>العمق (سم)<input type="number" id="ciD" value="${Math.round(c.d)}" step="5"></label>
+        <label>${isEn() ? 'Depth (cm)' : 'العمق (سم)'}<input type="number" id="ciD" value="${Math.round(c.d)}" step="5"></label>
         <label>الارتفاع (سم)<input type="number" id="ciH" value="${Math.round(c.h)}" step="5"></label>
         <label>سعر الوحدة<input type="number" id="ciPrice" value="${Math.round(c.price)}" step="50"></label>
       </div>
@@ -1572,18 +1595,20 @@ function docHead(title) {
   return `<div class="print-head">
     <div>
       <h1>${escapeHtml(title)}</h1>
-      <div class="print-sub">${escapeHtml(p.name)}${p.info.client ? ' · العميل: ' + escapeHtml(p.info.client) : ''}${p.info.phone ? ' · ' + escapeHtml(p.info.phone) : ''}</div>
+      <div class="print-sub">${escapeHtml(p.name)}${p.info.client ? (isEn() ? ' · Client: ' : ' · العميل: ') + escapeHtml(p.info.client) : ''}${p.info.phone ? ' · ' + escapeHtml(p.info.phone) : ''}</div>
     </div>
-    <div class="print-date">${new Date().toLocaleDateString('ar-EG')}</div>
+    <div class="print-date">${new Date().toLocaleDateString(isEn() ? 'en-GB' : 'ar-EG')}</div>
   </div>`;
 }
 
 function quoteRowsHTML(q) {
   const rows = [];
-  q.rows.forEach(r => { if (r.count) rows.push([r.label, r.count + ' وحدة', fmtM(r.cm) + ' م', money(r.price), money(r.total)]); });
+  const unitWord = (n) => isEn() ? (n === 1 ? 'unit' : 'units') : 'وحدة';
+  const U = isEn() ? 'units' : 'وحدة', M = isEn() ? 'm' : 'م', PC = isEn() ? 'pcs' : 'قطعة';
+  q.rows.forEach(r => { if (r.count) rows.push([r.label, r.count + ' ' + unitWord(r.count), fmtM(r.cm) + ' ' + M, money(r.price), money(r.total)]); });
   (q.specialRows || []).forEach(r => rows.push([r.label, '1', '-', money(r.price), money(r.total)]));
-  q.linearRows.forEach(r => rows.push([r.label, '-', fmtM(r.cm) + ' م', money(r.price), money(r.total)]));
-  q.decorRows.forEach(r => rows.push([r.label, r.count + ' قطعة', '-', money(r.price), money(r.total)]));
+  q.linearRows.forEach(r => rows.push([r.label, '-', fmtM(r.cm) + ' ' + M, money(r.price), money(r.total)]));
+  q.decorRows.forEach(r => rows.push([r.label, r.count + ' ' + PC, '-', money(r.price), money(r.total)]));
   q.extraRows.forEach(r => rows.push([r.label, r.count + ' ×', '-', money(r.price), money(r.total)]));
   return rows;
 }
@@ -1591,25 +1616,25 @@ function quoteRowsHTML(q) {
 function docQuote() {
   const q = computeQuote(state.project);
   const rows = quoteRowsHTML(q).map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
-  return docHead('عرض سعر') + `<table class="print-table">
-    <thead><tr><th>البند</th><th>العدد</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
-    <tbody>${rows}<tr class="ptotal"><td colspan="4">الإجمالي</td><td>${money(q.total)} ${q.currency}</td></tr></tbody>
+  return docHead(isEn() ? 'Quotation' : 'عرض سعر') + `<table class="print-table">
+    <thead><tr><th>${isEn() ? 'Item' : 'البند'}</th><th>${isEn() ? 'Qty' : 'العدد'}</th><th>${isEn() ? 'Quantity' : 'الكمية'}</th><th>${isEn() ? 'Price' : 'السعر'}</th><th>${isEn() ? 'Total' : 'الإجمالي'}</th></tr></thead>
+    <tbody>${rows}<tr class="ptotal"><td colspan="4">${isEn() ? 'Total' : 'الإجمالي'}</td><td>${money(q.total)} ${curLabel(q.currency)}</td></tr></tbody>
   </table>
-  <div class="print-foot">مساحة الغرفة: ${fmtArea(state.geo ? state.geo.area : 0)} م² · عدد الوحدات: ${q.unitCount}${state.project.info.notes ? '<br>' + escapeHtml(state.project.info.notes) : ''}</div>`;
+  <div class="print-foot">${isEn() ? 'Room area' : 'مساحة الغرفة'}: ${fmtArea(state.geo ? state.geo.area : 0)} ${isEn() ? 'm²' : 'م²'} · ${isEn() ? 'Units' : 'عدد الوحدات'}: ${q.unitCount}${state.project.info.notes ? '<br>' + escapeHtml(state.project.info.notes) : ''}</div>`;
 }
 
 function docInvoice() {
   const q = computeQuote(state.project);
   const rows = quoteRowsHTML(q).map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
   const vat = Math.round(q.total * 0.14);
-  return docHead('فاتورة') + `<table class="print-table">
-    <thead><tr><th>البند</th><th>العدد</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+  return docHead(isEn() ? 'Invoice' : 'فاتورة') + `<table class="print-table">
+    <thead><tr><th>${isEn() ? 'Item' : 'البند'}</th><th>${isEn() ? 'Qty' : 'العدد'}</th><th>${isEn() ? 'Quantity' : 'الكمية'}</th><th>${isEn() ? 'Price' : 'السعر'}</th><th>${isEn() ? 'Total' : 'الإجمالي'}</th></tr></thead>
     <tbody>${rows}
-      <tr><td colspan="4">الإجمالي قبل الضريبة</td><td>${money(q.total)}</td></tr>
-      <tr><td colspan="4">ضريبة القيمة المضافة ١٤٪</td><td>${money(vat)}</td></tr>
-      <tr class="ptotal"><td colspan="4">الإجمالي المستحق</td><td>${money(q.total + vat)} ${q.currency}</td></tr>
+      <tr><td colspan="4">${isEn() ? 'Subtotal before VAT' : 'الإجمالي قبل الضريبة'}</td><td>${money(q.total)}</td></tr>
+      <tr><td colspan="4">${isEn() ? 'VAT 14%' : 'ضريبة القيمة المضافة ١٤٪'}</td><td>${money(vat)}</td></tr>
+      <tr class="ptotal"><td colspan="4">${isEn() ? 'Total due' : 'الإجمالي المستحق'}</td><td>${money(q.total + vat)} ${curLabel(q.currency)}</td></tr>
     </tbody></table>
-    <div class="print-foot">الدفع: ٥٠٪ مقدم عند التعاقد، والباقي عند التسليم.</div>`;
+    <div class="print-foot">${isEn() ? 'Payment: 50% on signing, the balance on delivery.' : 'الدفع: ٥٠٪ مقدم عند التعاقد، والباقي عند التسليم.'}</div>`;
 }
 
 function docPurchaseOrder() {
@@ -1617,22 +1642,26 @@ function docPurchaseOrder() {
   const groups = {};
   for (const u of p.units) {
     const ci = (p.catalog || []).find(c => Math.abs(c.w - u.width) < 0.6 && Math.abs(c.d - u.depth) < 0.6 && c.type === u.type);
-    const sup = (ci && ci.supplier) || 'بدون مورد محدد';
+    const sup = (ci && ci.supplier) || (isEn() ? 'No supplier set' : 'بدون مورد محدد');
     (groups[sup] = groups[sup] || []).push(u);
   }
   const blocks = Object.keys(groups).map(sup => {
     const rows = groups[sup].map(u => `<tr><td>${TYPES[u.type].label}</td><td>${Math.round(u.width)}</td><td>${Math.round(u.depth)}</td><td>${Math.round(u.height)}</td><td>1</td></tr>`).join('');
     return `<h2 style="font-size:12pt;margin:6mm 0 2mm">${escapeHtml(sup)}</h2>
-      <table class="print-table"><thead><tr><th>النوع</th><th>العرض</th><th>العمق</th><th>الارتفاع</th><th>العدد</th></tr></thead><tbody>${rows}</tbody></table>`;
+      <table class="print-table"><thead><tr><th>${isEn() ? 'Type' : 'النوع'}</th><th>${isEn() ? 'Width' : 'العرض'}</th><th>${isEn() ? 'Depth' : 'العمق'}</th><th>${isEn() ? 'Height' : 'الارتفاع'}</th><th>${isEn() ? 'Qty' : 'العدد'}</th></tr></thead><tbody>${rows}</tbody></table>`;
   }).join('');
-  return docHead('أمر شراء') + (blocks || '<p>مفيش وحدات.</p>');
+  const sups = (p.settings && p.settings.suppliers) || [];
+  const coefTable = sups.length ? `<h2 style="font-size:12pt;margin:8mm 0 2mm">${isEn() ? 'Supplier coefficients' : 'معاملات الموردين'}</h2>
+    <table class="print-table"><thead><tr><th>${isEn() ? 'Supplier' : 'المورد'}</th><th>${isEn() ? 'Point value' : 'قيمة النقطة'}</th><th>${isEn() ? 'Purchase coef.' : 'معامل الشراء'}</th><th>${isEn() ? 'Sale coef.' : 'معامل البيع'}</th></tr></thead>
+    <tbody>${sups.map(x => `<tr><td>${escapeHtml(x.name || '')}</td><td>${Number(x.pointValue) || 0}</td><td>${Number(x.purchase) || 1}</td><td>${Number(x.sale) || 1}</td></tr>`).join('')}</tbody></table>` : '';
+  return docHead(isEn() ? 'Purchase order' : 'أمر شراء') + (blocks || `<p>${isEn() ? 'No units yet.' : 'مفيش وحدات.'}</p>`) + coefTable;
 }
 
 function docPartsList() {
   const p = state.project;
   const rows = p.units.map((u, i) => `<tr><td>${i + 1}</td><td>${TYPES[u.type].label}</td><td>${Math.round(u.width)}×${Math.round(u.depth)}×${Math.round(u.height)}</td><td>${escapeHtml((p.room.walls.find(w => w.id === u.wallId) || {}).name || '')}</td><td>${Math.round(u.offset)}</td></tr>`).join('');
-  return docHead('قائمة الوحدات للتركيب') + `<table class="print-table">
-    <thead><tr><th>#</th><th>النوع</th><th>المقاس (ع×ع×ا)</th><th>الحيطة</th><th>من بداية الحيطة</th></tr></thead>
+  return docHead(isEn() ? 'Parts list (installation)' : 'قائمة الوحدات للتركيب') + `<table class="print-table">
+    <thead><tr><th>#</th><th>${isEn() ? 'Type' : 'النوع'}</th><th>${isEn() ? 'Size (W×D×H)' : 'المقاس (ع×ع×ا)'}</th><th>${isEn() ? 'Wall' : 'الحيطة'}</th><th>${isEn() ? 'From wall start' : 'من بداية الحيطة'}</th></tr></thead>
     <tbody>${rows}</tbody></table>`;
 }
 
@@ -1643,10 +1672,12 @@ function docCuttingList() {
     return `<tr><td>${i + 1}</td><td>${TYPES[u.type].label}</td><td>${w}</td><td>${d}</td><td>${h}</td>
       <td>${w - 3}</td><td>${h - 3}</td><td>${d}</td><td>${w - 3}</td><td>${h - 3}</td><td>${d}</td></tr>`;
   }).join('');
-  return docHead('قائمة القطع') + `<table class="print-table">
-    <thead><tr><th>#</th><th>النوع</th><th>ع</th><th>ع</th><th>ا</th><th>باب ١</th><th>باب ١</th><th>جنب</th><th>باب ٢</th><th>باب ٢</th><th>جنب</th></tr></thead>
+  const c = isEn() ? ['Type', 'W', 'D', 'H', 'Door 1', 'Door 1', 'Side', 'Door 2', 'Door 2', 'Side']
+                   : ['النوع', 'ع', 'ع', 'ا', 'باب ١', 'باب ١', 'جنب', 'باب ٢', 'باب ٢', 'جنب'];
+  return docHead(isEn() ? 'Cutting list' : 'قائمة القطع') + `<table class="print-table">
+    <thead><tr><th>#</th>${c.map(x => `<th>${x}</th>`).join('')}</tr></thead>
     <tbody>${rows}</tbody></table>
-    <div class="print-foot">المقاسات تقريبية للتصنيع المبدئي (خصم ٣ مم للحواف).</div>`;
+    <div class="print-foot">${isEn() ? 'Sizes are nominal for initial fabrication (3 mm edge allowance).' : 'المقاسات تقريبية للتصنيع المبدئي (خصم ٣ مم للحواف).'}</div>`;
 }
 
 function docWorktop() {
@@ -1666,10 +1697,10 @@ function docWorktop() {
       const def = DECOR[d.type];
       return `<rect x="${(d.offset) * scale}" y="30" width="${(def ? def.w : 60) * scale}" height="30" fill="#fff" stroke="#b03a2e" stroke-dasharray="4 3"/>`;
     }).join('');
-    return `<h2 style="font-size:12pt;margin:6mm 0 2mm">${escapeHtml(wall.name || 'حيطة')} — طول ${Math.round(total)} سم</h2>
+    return `<h2 style="font-size:12pt;margin:6mm 0 2mm">${escapeHtml(wall.name || (isEn() ? 'Wall' : 'حيطة'))} — ${isEn() ? 'length' : 'طول'} ${Math.round(total)} ${isEn() ? 'cm' : 'سم'}</h2>
       <svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%;max-width:600px">${rects}${holesSvg}</svg>`;
   }).join('');
-  return docHead('رسم سطح العمل (الرخامة)') + (blocks || '<p>مفيش وحدات أرضية.</p>');
+  return docHead(isEn() ? 'Worktop drawing' : 'رسم سطح العمل (الرخامة)') + (blocks || `<p>${isEn() ? 'No base units yet.' : 'مفيش وحدات أرضية.'}</p>`);
 }
 
 function canvasDoc(kind) {
@@ -1700,7 +1731,7 @@ function canvasDoc(kind) {
       <div><strong>المشروع:</strong> ${escapeHtml(p.name)}</div>
       <div><strong>المقياس:</strong> ${label}</div>
       <div><strong>التاريخ:</strong> ${new Date().toLocaleDateString('ar-EG')}</div>
-      <div><strong>المساحة:</strong> ${fmtArea(state.geo ? state.geo.area : 0)} م²</div>
+      <div><strong>${isEn() ? 'Area:' : 'المساحة:'}</strong> ${fmtArea(state.geo ? state.geo.area : 0)} ${isEn() ? 'm²' : 'م²'}</div>
     </div>`;
 }
 
@@ -1755,7 +1786,7 @@ function cuttingCSV() {
 function documentsModal() {
   openModal(`
     <h3>المستندات</h3>
-    <p class="sub">كل مستند بيتولد من بيانات المشروع الحالية.</p>
+    <p class="sub">${isEn() ? 'Every document is built from the current project data.' : 'كل مستند بيتولد من بيانات المشروع الحالية.'}</p>
     <div class="menu-list">
       ${Object.keys(DOCS).map(k => `<button data-doc="${k}">${DOCS[k].title}</button>`).join('')}
       <button data-doc="csv">قائمة قطع CSV (تنزيل)</button>
@@ -1809,14 +1840,20 @@ function settingsModal() {
     <h3>الإعدادات</h3>
     <label class="field"><span>العملة</span>
       <select id="setCur">
-        ${['ج.م', 'ر.س', 'د.ك', 'د.إ', '$', '€'].map(c => `<option value="${c}"${c === st.currency ? ' selected' : ''}>${c}</option>`).join('')}
+        ${['ج.م', 'ر.س', 'د.ك', 'د.إ', '$', '€'].map(c => `<option value="${c}"${c === st.currency ? ' selected' : ''}>${curLabel(c)}</option>`).join('')}
       </select>
     </label>
     <label class="field"><span>لون الحيطان</span><input type="color" id="setWall" value="${state.project.wallColor || '#3b4653'}" style="padding:2px;height:38px"></label>
     <p class="hintline">العملة بتظهر في جدول الكميات وكل المستندات.</p>
+    <label class="field"><span>اللغة</span>
+      <select id="setLang">
+        <option value="ar"${(localStorage.getItem('orbitKitchen.lang') || 'ar') === 'ar' ? ' selected' : ''}>العربية</option>
+        <option value="en"${localStorage.getItem('orbitKitchen.lang') === 'en' ? ' selected' : ''}>English</option>
+      </select>
+    </label>
     <label class="field"><span>وحدة القياس</span>
       <select id="setUnits">
-        ${[['cm', 'سنتيمتر'], ['m', 'متر'], ['inch', 'بوصة']].map(([k, n]) => `<option value="${k}"${(st.units || 'cm') === k ? ' selected' : ''}>${n}</option>`).join('')}
+        ${[['cm', isEn() ? 'Centimetre' : 'سنتيمتر'], ['m', isEn() ? 'Metre' : 'متر'], ['inch', isEn() ? 'Inch' : 'بوصة']].map(([k, n]) => `<option value="${k}"${(st.units || 'cm') === k ? ' selected' : ''}>${n}</option>`).join('')}
       </select>
     </label>
     <label class="field"><span>تعديل كل الأسعار</span><input type="number" id="setAdj" value="0" step="5" placeholder="٪"></label>
@@ -1830,6 +1867,26 @@ function settingsModal() {
     state.project.settings = Object.assign({}, state.project.settings, { currency: $('#setCur').value });
     state.project.wallColor = $('#setWall').value;
     state.project.settings.units = $('#setUnits').value;
+    const newLang = $('#setLang').value;
+    localStorage.setItem('orbitKitchen.lang', newLang);
+    // اسم المشروع الافتراضي يتبع اللغة (اسم المستخدم نفسه لا يتغير)
+    const AR_DEF = 'مثال — مطبخ على شكل L', EN_DEF = 'Sample - L-shaped kitchen';
+    if (state.project && Array.isArray(state.project.room.walls)) {
+      state.project.room.walls.forEach(w => {
+        const m1 = /^حيطة\s*(\d+)$/.exec(w.name || '');
+        const m2 = /^Wall\s*(\d+)$/.exec(w.name || '');
+        if (newLang === 'en' && m1) w.name = 'Wall ' + m1[1];
+        else if (newLang === 'ar' && m2) w.name = 'حيطة ' + m2[1];
+      });
+    }
+    if (state.project && state.project.name === AR_DEF && newLang === 'en') { state.project.name = EN_DEF; updateProjectName(); }
+    else if (state.project && state.project.name === EN_DEF && newLang === 'ar') { state.project.name = AR_DEF; updateProjectName(); }
+    setLang(newLang);
+    setCatalogLang(newLang);
+    state.project.settings.lang = newLang;
+    ['#catalogGroups', '#decorGroup'].forEach(sel => { const el = $(sel); if (el) delete el.dataset.built; });
+    const dg = $('#decorGroup'); if (dg) dg.dataset.built = '';
+    const cg = $('#catalogGroups'); if (cg) cg.dataset.built = '';
     const adj = Number($('#setAdj').value) || 0;
     if (adj !== 0) {
       const f = 1 + adj / 100;
@@ -1845,24 +1902,82 @@ function settingsModal() {
 }
 
 
+function suppliersModal() {
+  const st = state.project.settings = state.project.settings || {};
+  st.suppliers = st.suppliers || [];
+  const render = () => {
+    const rows = st.suppliers.map((x, i) => `
+      <tr>
+        <td><input type="text" data-sup="name" data-i="${i}" value="${escapeHtml(x.name || '')}"></td>
+        <td><input type="number" step="0.01" data-sup="pointValue" data-i="${i}" value="${Number(x.pointValue) || 0}"></td>
+        <td><input type="number" step="0.01" data-sup="purchase" data-i="${i}" value="${Number(x.purchase) || 1}"></td>
+        <td><input type="number" step="0.01" data-sup="sale" data-i="${i}" value="${Number(x.sale) || 1}"></td>
+        <td><button class="mini" data-del="${i}">✕</button></td>
+      </tr>`).join('');
+    openModal(`
+      <h3>${isEn() ? 'Suppliers and coefficients' : 'الموردون ومعاملاتهم'}</h3>
+      <p class="hintline">${isEn()
+        ? 'Point value turns catalog points into money, the purchase coefficient gives your cost, and the sale coefficient gives the customer price.'
+        : 'قيمة النقطة بتحوّل نقاط الكتالوج لفلوس، ومعامل الشراء بيدي تكلفتك، ومعامل البيع بيدي سعر العميل.'}</p>
+      <label class="sup-use"><input type="checkbox" id="supUse" ${st.useSupplierCoef ? 'checked' : ''}> <span>${isEn() ? 'Apply supplier coefficients to prices' : 'طبّق معاملات الموردين على الأسعار'}</span></label>
+      <table class="sup-table"><thead><tr>
+        <th>${isEn() ? 'Supplier' : 'المورد'}</th><th>${isEn() ? 'Point value' : 'قيمة النقطة'}</th>
+        <th>${isEn() ? 'Purchase coef.' : 'معامل الشراء'}</th><th>${isEn() ? 'Sale coef.' : 'معامل البيع'}</th><th></th>
+      </tr></thead><tbody>${rows || `<tr><td colspan="5" class="hintline">${isEn() ? 'No suppliers yet' : 'مفيش موردين لسه'}</td></tr>`}</tbody></table>
+      <div class="modal-actions">
+        <button class="btn ghost" id="supAdd">${isEn() ? '+ Supplier' : '+ مورد'}</button>
+        <button class="btn ghost" id="supClose">${isEn() ? 'Close' : 'إغلاق'}</button>
+        <button class="btn primary" id="supSave">${isEn() ? 'Save' : 'حفظ'}</button>
+      </div>`);
+    document.querySelectorAll('[data-sup]').forEach(inp => {
+      inp.addEventListener('change', () => {
+        const i = Number(inp.dataset.i);
+        const f = inp.dataset.sup;
+        if (!st.suppliers[i]) return;
+        st.suppliers[i][f] = f === 'name' ? inp.value.trim() : (Number(inp.value) || (f === 'purchase' || f === 'sale' ? 1 : 0));
+      });
+    });
+    document.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => {
+      st.suppliers.splice(Number(b.dataset.del), 1);
+      render();
+    }));
+    $('#supUse').addEventListener('change', e => { st.useSupplierCoef = e.target.checked; });
+    $('#supAdd').addEventListener('click', () => {
+      st.suppliers.push({ name: isEn() ? 'Supplier ' + (st.suppliers.length + 1) : 'مورد ' + (st.suppliers.length + 1), pointValue: 0, purchase: 1, sale: 1 });
+      render();
+    });
+    $('#supClose').addEventListener('click', closeModal);
+    $('#supSave').addEventListener('click', () => {
+      state.dirty = true;
+      saveCurrent(false);
+      closeModal();
+      commit();
+      toast(isEn() ? 'Suppliers saved' : 'اتحفظ الموردون');
+    });
+  };
+  render();
+}
+
 function statsModal() {
   const p = state.project;
   const q = computeQuote(p);
   const geo = state.geo;
-  const byType = q.rows.map(r => `${r.label}: ${r.count} وحدة · ${fmtM(r.cm)} م`).join('<br>');
+  const byType = q.rows.map(r => `${r.label}: ${r.count} ${isEn() ? (r.count === 1 ? 'unit' : 'units') : 'وحدة'} · ${fmtM(r.cm)} ${isEn() ? 'm' : 'م'}`).join('<br>');
   const avgM = q.totalMeters > 0 ? Math.round(q.total / (q.totalMeters)) : 0;
   openModal(`
-    <h3>إحصائيات المشروع</h3>
+    <h3>${isEn() ? 'Project statistics' : 'إحصائيات المشروع'}</h3>
     <div class="kv" style="margin-top:8px">
-      <span>المساحة</span><span class="v">${fmtArea(geo ? geo.area : 0)} م²</span>
-      <span>عدد الحيطان</span><span class="v">${p.room.walls.length}</span>
-      <span>عدد الوحدات</span><span class="v">${q.unitCount}</span>
-      <span>إجمالي الأمتار</span><span class="v">${fmtM(q.totalMeters * 100)} م</span>
-      <span>إجمالي السعر</span><span class="v">${money(q.total)} ${q.currency}</span>
-      <span>متوسط سعر المتر</span><span class="v">${money(avgM)} ${q.currency}</span>
-      <span>سعر المتر المسطح</span><span class="v">${money(geo && geo.area ? Math.round(q.total / (geo.area / 10000)) : 0)} ${q.currency}</span>
-      <span>عدد الأبواب/الشبابيك</span><span class="v">${(p.openings || []).length}</span>
-      <span>عدد الرموز الفنية</span><span class="v">${(p.symbols || []).length}</span>
+      <span>${isEn() ? 'Area' : 'المساحة'}</span><span class="v">${fmtArea(geo ? geo.area : 0)} ${isEn() ? 'm²' : 'م²'}</span>
+      <span>${isEn() ? 'Walls' : 'عدد الحيطان'}</span><span class="v">${p.room.walls.length}</span>
+      <span>${isEn() ? 'Units' : 'عدد الوحدات'}</span><span class="v">${q.unitCount}</span>
+      <span>${isEn() ? 'Total metres' : 'إجمالي الأمتار'}</span><span class="v">${fmtM(q.totalMeters * 100)} ${isEn() ? 'm' : 'م'}</span>
+      <span>${isEn() ? 'Total price' : 'إجمالي السعر'}</span><span class="v">${money(q.total)} ${curLabel(q.currency)}</span>
+      <span>${isEn() ? 'Average price per metre' : 'متوسط سعر المتر'}</span><span class="v">${money(avgM)} ${curLabel(q.currency)}</span>
+      <span>${isEn() ? 'Price per floor m²' : 'سعر المتر المسطح'}</span><span class="v">${money(geo && geo.area ? Math.round(q.total / (geo.area / 10000)) : 0)} ${curLabel(q.currency)}</span>
+      ${q.useCoef ? `<span>${isEn() ? 'Purchase cost (supplier coefficients)' : 'تكلفة الشراء (معامل الموردين)'}</span><span class="v">${money(q.cost)} ${curLabel(q.currency)}</span>
+      <span>${isEn() ? 'Margin' : 'هامش الربح'}</span><span class="v">${money(q.margin)} ${curLabel(q.currency)}</span>` : ''}
+      <span>${isEn() ? 'Doors / windows' : 'عدد الأبواب/الشبابيك'}</span><span class="v">${(p.openings || []).length}</span>
+      <span>${isEn() ? 'Technical symbols' : 'عدد الرموز الفنية'}</span><span class="v">${(p.symbols || []).length}</span>
     </div>
     <p class="hintline" style="margin-top:10px">${byType}</p>
     <div class="modal-actions"><button class="btn ghost" id="stClose">إغلاق</button></div>`);
@@ -2038,7 +2153,7 @@ function renderPlanPrint(paperKey, scaleN, kind) {
     const d0 = w2p({ x: 0, y: -25 }), d1 = w2p({ x: wall.len, y: -25 });
     ctx.beginPath(); ctx.moveTo(d0.x, d0.y); ctx.lineTo(d1.x, d1.y); ctx.stroke();
     ctx.fillStyle = '#3b3227'; ctx.font = '700 12px system-ui,sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(`${Math.round(wall.len)} سم`, (d0.x + d1.x) / 2, d0.y - 6);
+    ctx.fillText(`${Math.round(wall.len)} ${isEn() ? 'cm' : 'سم'}`, (d0.x + d1.x) / 2, d0.y - 6);
   } else {
     // المسقط
     ctx.save();
@@ -2085,7 +2200,7 @@ function renderPlanPrint(paperKey, scaleN, kind) {
       ctx.translate((ax + bx) / 2, (ay + by) / 2);
       ctx.rotate(rot);
       ctx.fillStyle = '#4a4238'; ctx.font = '700 11px system-ui,sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(`${Math.round(w.len)} سم`, 0, -4);
+      ctx.fillText(`${Math.round(w.len)} ${isEn() ? 'cm' : 'سم'}`, 0, -4);
       ctx.restore();
     });
   }
@@ -2097,9 +2212,17 @@ function renderPlanPrint(paperKey, scaleN, kind) {
   ctx.fillStyle = '#1e2530';
   ctx.textAlign = 'right';
   ctx.font = '700 15px system-ui,sans-serif';
-  ctx.fillText(`أوربت كيتشن — ${kind === 'elevation' ? 'واجهة حيطة' : 'مسقط علوي'}`, areaX + areaW - 8, tbY + 22);
+  ctx.fillText(isEn()
+    ? `Orbit Kitchen — ${kind === 'elevation' ? 'Wall elevation' : 'Top view'}`
+    : `أوربت كيتشن — ${kind === 'elevation' ? 'واجهة حيطة' : 'مسقط علوي'}`, areaX + areaW - 8, tbY + 22);
   ctx.font = '600 12px system-ui,sans-serif';
-  const info = [
+  const info = isEn() ? [
+    `Project: ${project.name}`,
+    `Client: ${project.info.client || '—'}`,
+    `Scale: 1:${scaleN} on ${paperKey}`,
+    `Date: ${new Date().toLocaleDateString('en-GB')}`,
+    `Area: ${fmtArea(geo ? geo.area : 0)} m²`,
+  ] : [
     `المشروع: ${project.name}`,
     `العميل: ${project.info.client || '—'}`,
     `المقياس: 1:${scaleN} على ${paperKey}`,

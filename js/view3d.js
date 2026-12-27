@@ -26,6 +26,7 @@ export function open3D(container, project, geo, opts = {}) {
   renderer.toneMappingExposure = 1.05;
   renderer.setSize(width, height);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.xr.enabled = true;
   container.appendChild(renderer.domElement);
 
   const night = opts.lighting === 'night';
@@ -175,13 +176,13 @@ export function open3D(container, project, geo, opts = {}) {
   controls.maxDistance = 4000;
   controls.update();
 
-  let raf = 0;
   const tick = () => {
-    raf = requestAnimationFrame(tick);
+    if (renderer.xr.isPresenting) { renderer.render(scene, camera); return; }
     controls.update();
     renderer.render(scene, camera);
   };
-  tick();
+  renderer.setAnimationLoop(tick);
+  const raf = 0;
 
   const onResize = () => {
     const w2 = container.clientWidth, h2 = container.clientHeight;
@@ -200,28 +201,102 @@ export function open3D(container, project, geo, opts = {}) {
     return renderer.domElement.toDataURL('image/png');
   };
 
-  // بانوراما: ٤ زوايا أفقية من مركز الغرفة ثم دمجها في شريط واحد
+  // بانوراما ٣٦٠ حقيقية: ٦ أوجه CubeCamera ثم إعادة إسقاط لتكوين equirectangular 2:1
   S.panorama = () => {
-    const w = 640, h = 400;
-    const cam = new THREE.PerspectiveCamera(75, w / h, 2, 12000);
-    cam.position.set(center.x, 150, center.z);
-    const shots = [];
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2;
-      cam.lookAt(center.x + Math.sin(a) * 500, 150, center.z + Math.cos(a) * 500);
-      renderer.setSize(w, h, false);
-      renderer.render(scene, cam);
-      shots.push(renderer.domElement.toDataURL('image/png'));
+    const size = 512;
+    const rt = new THREE.WebGLCubeRenderTarget(size, {
+      generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+    });
+    const cubeCam = new THREE.CubeCamera(1, 30000, rt);
+    cubeCam.position.set(center.x, 150, center.z);
+    const prevExposure = renderer.toneMappingExposure;
+    renderer.toneMappingExposure = Math.min(2.4, prevExposure * 1.7); // البانوراما أوضح شوية من المعاينة
+    cubeCam.update(renderer, scene);
+    renderer.toneMappingExposure = prevExposure;
+
+    const buf = new Uint8Array(size * size * 4);
+    const faces = [];
+    for (let f = 0; f < 6; f++) {
+      renderer.readRenderTargetPixels(rt, 0, 0, size, size, buf, f);
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = size;
+      const c2 = cv.getContext('2d');
+      const img = c2.createImageData(size, size);
+      // readPixels يبدأ من أسفل، فنقلب الصفوف لترتيب من أعلى
+      for (let y = 0; y < size; y++) {
+        const src = (size - 1 - y) * size * 4;
+        img.data.set(buf.subarray(src, src + size * 4), y * size * 4);
+      }
+      c2.putImageData(img, 0, 0);
+      faces.push(img.data);
     }
-    renderer.setSize(width, height);
-    return shots;
+
+    const W = 2048, H = 1024;
+    const out = new ImageData(W, H);
+    for (let y = 0; y < H; y++) {
+      const lat = Math.PI / 2 - ((y + 0.5) / H) * Math.PI;
+      const cl = Math.cos(lat), sl = Math.sin(lat);
+      for (let x = 0; x < W; x++) {
+        const lon = ((x + 0.5) / W) * Math.PI * 2 - Math.PI;
+        const dx = cl * Math.sin(lon), dy = sl, dz = cl * Math.cos(lon);
+        const ax = Math.abs(dx), ay = Math.abs(dy), az = Math.abs(dz);
+        let f, sc, tc, ma;
+        if (ax >= ay && ax >= az) {
+          if (dx > 0) { f = 0; sc = -dz; tc = -dy; ma = dx; } else { f = 1; sc = dz; tc = -dy; ma = -dx; }
+        } else if (ay >= ax && ay >= az) {
+          if (dy > 0) { f = 2; sc = dx; tc = dz; ma = dy; } else { f = 3; sc = dx; tc = -dz; ma = -dy; }
+        } else {
+          if (dz > 0) { f = 4; sc = dx; tc = -dy; ma = dz; } else { f = 5; sc = -dx; tc = -dy; ma = -dz; }
+        }
+        const u = 0.5 * (sc / ma + 1), v = 0.5 * (tc / ma + 1);
+        const px = Math.min(size - 1, Math.max(0, Math.floor(u * size)));
+        const py = Math.min(size - 1, Math.max(0, Math.floor((1 - v) * size)));
+        const si = (py * size + px) * 4, di = (y * W + x) * 4;
+        const src = faces[f];
+        out.data[di] = src[si];
+        out.data[di + 1] = src[si + 1];
+        out.data[di + 2] = src[si + 2];
+        out.data[di + 3] = 255;
+      }
+    }
+    const cv2 = document.createElement('canvas');
+    cv2.width = W; cv2.height = H;
+    cv2.getContext('2d').putImageData(out, 0, 0);
+    rt.dispose();
+    return cv2.toDataURL('image/png');
+  };
+
+  // الواقع الافتراضي: WebXR immersive-vr لو المتصفح والجهاز بيدعموه
+  S.vrStatus = async () => {
+    if (!navigator.xr) return { supported: false, reason: 'no-xr-api' };
+    try {
+      const ok = await navigator.xr.isSessionSupported('immersive-vr');
+      return { supported: !!ok, reason: ok ? '' : 'no-immersive-vr-device' };
+    } catch (e) {
+      return { supported: false, reason: 'error:' + (e && e.message ? e.message : 'unknown') };
+    }
+  };
+
+  S.startVR = async () => {
+    const st = await S.vrStatus();
+    if (!st.supported) return st;
+    const session = await navigator.xr.requestSession('immersive-vr', {
+      optionalFeatures: ['local-floor', 'bounded-floor'],
+    });
+    renderer.xr.setReferenceSpaceType('local-floor');
+    await renderer.xr.setSession(session);
+    session.addEventListener('end', () => {
+      try { renderer.setAnimationLoop(tick); } catch (e) { /* ignore */ }
+    });
+    return { supported: true, started: true };
   };
 }
 
 export function close3D(container) {
   if (!S) return;
   const { renderer, raf, container: c, onResize, scene } = S;
-  cancelAnimationFrame(raf);
+  try { renderer.setAnimationLoop(null); } catch (e) { /* ignore */ }
+  if (raf) cancelAnimationFrame(raf);
   window.removeEventListener('resize', onResize);
   scene.traverse(o => {
     if (o.geometry) o.geometry.dispose();
@@ -244,4 +319,12 @@ export function snapshot3D() {
 
 export function panorama3D() {
   return S && S.panorama ? S.panorama() : null;
+}
+
+export async function vrStatus3D() {
+  return S && S.vrStatus ? S.vrStatus() : { supported: false, reason: 'no-scene' };
+}
+
+export async function startVR3D() {
+  return S && S.startVR ? S.startVR() : { supported: false, reason: 'no-scene' };
 }

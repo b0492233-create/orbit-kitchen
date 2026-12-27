@@ -272,3 +272,10 @@ input:focus,select:focus{outline:2px solid var(--accent-soft); border-color:var(
   .print-canvas img{width:100%;border:1px solid #bbb}
   .print-titleblock{display:flex;flex-wrap:wrap;gap:6mm;margin-top:4mm;border-top:1px solid #999;padding-top:3mm;font-size:9.5pt}
 }
+
+/* جدول الموردين ومعاملاتهم */
+.sup-table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
+.sup-table th,.sup-table td{border-bottom:1px solid #e3d9cb;padding:4px;text-align:right}
+.sup-table input{width:100%;padding:6px;border:1px solid #ded3c4;border-radius:8px;background:#fffdf9;font:inherit}
+.sup-use{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px}
+.btn.wide{width:100%;margin-bottom:10px}

@@ -79,6 +79,69 @@ export function t(lang, key) {
   return d[key] !== undefined ? d[key] : (DICT.ar[key] !== undefined ? DICT.ar[key] : key);
 }
 
+import { EN_MAP } from './i18n-map.js';
+
+let currentLang = 'ar';
+let writing = false;
+const originals = new WeakMap();
+
+function translateTextNode(node) {
+  if (!originals.has(node)) originals.set(node, node.nodeValue);
+  const orig = originals.get(node);
+  const trimmed = orig.trim();
+  if (!trimmed) return;
+  const next = currentLang === 'en' ? (EN_MAP[trimmed] || trimmed) : trimmed;
+  if (node.nodeValue !== orig.replace(trimmed, next)) {
+    writing = true;
+    node.nodeValue = orig.replace(trimmed, next);
+    writing = false;
+  }
+}
+
+export function translateTree(root) {
+  if (!root) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+  const nodes = [];
+  let n;
+  while ((n = walker.nextNode())) nodes.push(n);
+  nodes.forEach(translateTextNode);
+  (root.querySelectorAll ? root.querySelectorAll('input[placeholder], [title]') : []).forEach(el => {
+    if (el.placeholder) {
+      if (!el.dataset.ph) el.dataset.ph = el.placeholder;
+      const ph = currentLang === 'en' ? (EN_MAP[el.dataset.ph] || el.dataset.ph) : el.dataset.ph;
+      if (el.placeholder !== ph) { el.placeholder = ph; }
+    }
+    if (el.title) {
+      if (!el.dataset.tt) el.dataset.tt = el.title;
+      const tt = currentLang === 'en' ? (EN_MAP[el.dataset.tt] || el.dataset.tt) : el.dataset.tt;
+      if (el.title !== tt) el.title = tt;
+    }
+  });
+}
+
+export function currentLanguage() { return currentLang; }
+
+export function setLang(lang, root) {
+  currentLang = lang === 'en' ? 'en' : 'ar';
+  document.documentElement.lang = currentLang;
+  document.documentElement.dir = currentLang === 'en' ? 'ltr' : 'rtl';
+  translateTree(root || document.body);
+}
+
+export function observeDom() {
+  const mo = new MutationObserver((muts) => {
+    if (writing) return;
+    for (const m of muts) {
+      if (m.type === 'characterData') translateTextNode(m.target);
+      else m.addedNodes && m.addedNodes.forEach(node => {
+        if (node.nodeType === 3) translateTextNode(node);
+        else if (node.nodeType === 1) translateTree(node);
+      });
+    }
+  });
+  mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+}
+
 export function applyLang(lang) {
   const d = DICT[lang] || DICT.ar;
   document.documentElement.lang = lang;

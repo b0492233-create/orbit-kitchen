@@ -18,11 +18,12 @@ export function toCm(value, units) {
   return f ? (Number(value) || 0) / f : 0;
 }
 
-export function fmtLen(cm, units, digits) {
+export function fmtLen(cm, units, digits, lang) {
   const u = unitDef(units);
   const v = toDisplay(cm, units);
   const d = digits !== undefined ? digits : (u.key === 'cm' ? 0 : u.key === 'm' ? 2 : 1);
-  return `${v.toFixed(d)} ${u.labelAr}`;
+  const label = lang === 'en' ? u.labelEn : u.labelAr;
+  return `${v.toFixed(d)} ${label}`;
 }
 
 export function fmtLenShort(cm, units) {
