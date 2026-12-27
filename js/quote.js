@@ -25,13 +25,13 @@ export function computeQuote(project) {
   const topTotal = Math.round(topMeters * topPrice);
   // قطع خطية: الرخامة + البلاك + الإفريز + الكورنيش (أمتار محسوبة من الوحدات)
   const linearRows = [];
-  const enabledLinears = project.linears || { top: true, plinth: true, pelmet: false, cornice: false };
+  const enabledLinears = project.linears || { top: true, plinth: true, pelmet: false, cornice: false, edge: false };
   const topLen = baseCm;
   const wallCm = project.units.filter(u => u.type === 'wall').reduce((s, u) => s + (Number(u.width) || 0), 0);
   const tallCm = project.units.filter(u => u.type === 'tall').reduce((s, u) => s + (Number(u.width) || 0), 0);
   for (const key of Object.keys(LINEARS)) {
     if (!enabledLinears[key]) continue;
-    const len = key === 'top' ? topLen : (key === 'plinth' ? baseCm : wallCm);
+    const len = (key === 'top' || key === 'edge') ? topLen : (key === 'plinth' ? baseCm : wallCm);
     const meters = len / 100;
     const price = Number(prices[key]) || 0;
     linearRows.push({

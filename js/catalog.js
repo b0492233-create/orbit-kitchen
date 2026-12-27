@@ -24,6 +24,7 @@ export const LINEARS = {
   plinth: { key: 'plinth', label: 'بلاك (قاعدة)',    priceKey: 'plinth', color: '#8a7358' },
   pelmet: { key: 'pelmet', label: 'إفريز علوي',      priceKey: 'pelmet', color: '#cbb79a' },
   cornice:{ key: 'cornice',label: 'كورنيش',          priceKey: 'cornice',color: '#c2ad8f' },
+  edge:   { key: 'edge',   label: 'حواف',            priceKey: 'edge',   color: '#6b6257' },
 };
 
 export const DECOR = {
@@ -43,6 +44,7 @@ export const DEFAULT_PRICES = {
   plinth: 180,  // سعر المتر الطولي للبلاك
   pelmet: 220,  // سعر المتر الطولي للإفريز
   cornice: 260, // سعر المتر الطولي للكورنيش
+  edge: 140,    // سعر المتر الطولي للحواف
   currency: 'ج.م',
 };
 

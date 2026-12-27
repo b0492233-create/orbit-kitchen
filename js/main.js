@@ -59,7 +59,7 @@ function blankProject(name = 'مشروع جديد') {
     extras: [],
     prices: { ...DEFAULT_PRICES },
     includeTop: true,
-    linears: { top: true, plinth: true, pelmet: false, cornice: false },
+    linears: { top: true, plinth: true, pelmet: false, cornice: false, edge: false },
     info: { client: '', company: '', phone: '', address: '', notes: '' },
     settings: { currency: 'ج.م', units: 'cm', lang: 'ar', lighting: 'day' },
   };
@@ -137,14 +137,14 @@ function normalize(p) {
   }));
   q.prices = Object.assign({}, DEFAULT_PRICES, q.prices || {});
   q.includeTop = q.includeTop !== false;
-  q.linears = Object.assign({ top: q.includeTop !== false, plinth: true, pelmet: false, cornice: false }, q.linears || {});
+  q.linears = Object.assign({ top: q.includeTop !== false, plinth: true, pelmet: false, cornice: false, edge: false }, q.linears || {});
   q.openings = (q.openings || []).filter(o => q.room.walls.some(w => w.id === o.wallId)).map(o => ({
     id: o.id || uid(),
     wallId: o.wallId,
-    type: o.type === 'door' ? 'door' : 'window',
+    type: ['door', 'window', 'radiator'].includes(o.type) ? o.type : 'window',
     offset: Math.max(0, Number(o.offset) || 0),
     width: Math.max(30, Number(o.width) || 100),
-    height: Math.max(30, Number(o.height) || (o.type === 'door' ? 210 : 120)),
+    height: Math.max(30, Number(o.height) || (o.type === 'door' ? 210 : o.type === 'radiator' ? 60 : 120)),
     sill: Math.max(0, Number(o.sill) || (o.type === 'door' ? 0 : 110)),
   }));
   q.catalog = (q.catalog || []).map(c => ({
@@ -411,13 +411,19 @@ function refreshRoom() {
   if (oList) {
     oList.innerHTML = openings.length ? openings.map(o => {
       const wall = p.room.walls.find(w => w.id === o.wallId) || {};
+      const typeLabel = o.type === 'door' ? 'باب' : o.type === 'radiator' ? 'مشعاع' : 'شباك';
       return `<div class="wall-row" data-opening="${o.id}">
-        <span class="wall-tag">${o.type === 'door' ? 'باب' : 'شباك'}</span>
+        <span class="wall-tag">${typeLabel}</span>
         <div class="wall-inputs">
           <label>من بداية ${escapeHtml(wall.name || 'الحيطة')}<input type="number" inputmode="numeric" step="5" value="${Math.round(o.offset)}" data-of="offset"></label>
           <label>العرض<input type="number" inputmode="numeric" step="5" value="${Math.round(o.width)}" data-of="width"></label>
           <label>الارتفاع<input type="number" inputmode="numeric" step="5" value="${Math.round(o.height)}" data-of="height"></label>
           <label>عتبة<input type="number" inputmode="numeric" step="5" value="${Math.round(o.sill)}" data-of="sill"></label>
+          <label>النوع<select data-of="type">
+            <option value="window"${o.type === 'window' ? ' selected' : ''}>شباك</option>
+            <option value="door"${o.type === 'door' ? ' selected' : ''}>باب</option>
+            <option value="radiator"${o.type === 'radiator' ? ' selected' : ''}>مشعاع</option>
+          </select></label>
         </div>
         <button class="wall-del" data-delopening="${o.id}" title="حذف">✕</button>
       </div>`;
@@ -439,6 +445,21 @@ function refreshRoom() {
         <button class="wall-del" data-delsymbol="${sy.id}" title="حذف">✕</button>
       </div>`;
     }).join('') : '<div class="empty">مفيش رموز — اضغط «+ رمز»</div>';
+  }
+  const dList = $('#decorList');
+  if (dList) {
+    const items = p.decor || [];
+    dList.innerHTML = items.length ? items.map(d => {
+      const def = DECOR[d.type] || { label: d.type };
+      return `<div class="wall-row" data-decoritem="${d.id}">
+        <span class="wall-tag">${escapeHtml(def.label)}</span>
+        <div class="wall-inputs">
+          <label>المسافة<input type="number" inputmode="numeric" step="5" value="${Math.round(d.offset)}" data-dc="offset"></label>
+          <label>الدوران (°)<input type="number" inputmode="numeric" step="45" value="${Math.round(d.rot || 0)}" data-dc="rot"></label>
+        </div>
+        <button class="wall-del" data-deldecor="${d.id}">✕</button>
+      </div>`;
+    }).join('') : '<div class="empty">مفيش ديكور</div>';
   }
   const obList = $('#obstacleList');
   if (obList) {
@@ -854,11 +875,38 @@ function bindUI() {
     if (f === 'width') o.width = Math.max(30, Math.round(v / 5) * 5);
     if (f === 'height') o.height = Math.max(30, Math.round(v / 5) * 5);
     if (f === 'sill') o.sill = Math.max(0, Math.round(v / 5) * 5);
+    if (f === 'type') {
+      o.type = ['window', 'door', 'radiator'].includes(e.target.value) ? e.target.value : 'window';
+      if (o.type === 'door') { o.sill = 0; o.height = 210; }
+      if (o.type === 'radiator') { o.sill = 15; o.height = 60; }
+    }
     state.dirty = true;
     state.geo = buildRoom(state.project.room);
     plan.setProject(state.project, state.geo);
     plan.render();
     refreshRoom();
+  });
+
+  $('#decorList').addEventListener('input', (e) => {
+    const row = e.target.closest('[data-decoritem]');
+    if (!row || !e.target.dataset.dc) return;
+    const d = state.project.decor.find(x => x.id === row.dataset.decoritem);
+    if (!d) return;
+    const v = Number(e.target.value);
+    if (!isFinite(v)) return;
+    if (e.target.dataset.dc === 'offset') d.offset = Math.max(0, Math.round(v / 5) * 5);
+    if (e.target.dataset.dc === 'rot') d.rot = Math.round(v / 45) * 45;
+    state.dirty = true;
+    plan.render();
+  });
+
+  $('#decorList').addEventListener('click', (e) => {
+    const del = e.target.closest('[data-deldecor]');
+    if (!del) return;
+    pushHistory();
+    state.project.decor = state.project.decor.filter(x => x.id !== del.dataset.deldecor);
+    state.dirty = true;
+    commit();
   });
 
   $('#btnAddObstacle').addEventListener('click', () => {
@@ -1443,12 +1491,12 @@ function linearsModal() {
   openModal(`
     <h3>القطع الخطية</h3>
     <p class="sub">بتتحسب أوتوماتيك من الوحدات: الرخامة والبلاك من الوحدات الأرضية، والإفريز والكورنيش من العلوية.</p>
-    ${[['top', 'سطح عمل (رخامة)'], ['plinth', 'بلاك (قاعدة)'], ['pelmet', 'إفريز علوي'], ['cornice', 'كورنيش']].map(([k, n]) => `
+    ${[['top', 'سطح عمل (رخامة)'], ['plinth', 'بلاك (قاعدة)'], ['pelmet', 'إفريز علوي'], ['cornice', 'كورنيش'], ['edge', 'حواف']].map(([k, n]) => `
       <label class="field"><span>${n}</span><input type="checkbox" id="lin_${k}" ${l[k] ? 'checked' : ''} style="width:auto"></label>`).join('')}
     <div class="modal-actions"><button class="btn primary" id="linOk">تم</button></div>`);
   $('#linOk').addEventListener('click', () => {
     pushHistory();
-    for (const k of ['top', 'plinth', 'pelmet', 'cornice']) {
+    for (const k of ['top', 'plinth', 'pelmet', 'cornice', 'edge']) {
       state.project.linears[k] = $('#lin_' + k).checked;
     }
     state.project.includeTop = state.project.linears.top;
