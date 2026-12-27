@@ -49,7 +49,7 @@ export function woodTexture(base = '#b98a5f', dark = '#8a5f3c', light = '#d2a878
 }
 
 // رخام: أرضية فاتحة + عروق بيضاء/رمادية
-export function marbleTexture(base = '#e8e3da', vein = '#a49e94', vein2 = '#6b675f') {
+export function marbleTexture(base = '#ddd5c7', vein = '#9a9285', vein2 = '#5f5b53') {
   return memo('marble' + base + vein + vein2, () => {
     const { c, x } = canvas2d(512, 512);
     const g = x.createLinearGradient(0, 0, 512, 512);
@@ -164,11 +164,11 @@ export function materials(quality = 'realistic') {
     wood: new THREE.MeshStandardMaterial({ map: woodMap, color: '#ffffff', roughness: hi ? 0.55 : 0.75, metalness: 0.03 }),
     door: new THREE.MeshStandardMaterial({ map: doorMap, color: '#ffffff', roughness: hi ? 0.42 : 0.7, metalness: 0.04 }),
     marble: new THREE.MeshPhysicalMaterial({
-      map: marbleMap, color: '#f2eee7', roughness: hi ? 0.12 : 0.32, metalness: 0.0,
+      map: marbleMap, color: '#c9bfae', roughness: hi ? 0.16 : 0.34, metalness: 0.0,
       clearcoat: hi ? 1 : 0, clearcoatRoughness: 0.08, envMapIntensity: hi ? 0.75 : 0.3,
     }),
     quartz: new THREE.MeshPhysicalMaterial({
-      map: quartzMap, color: '#ffffff', roughness: hi ? 0.16 : 0.35, metalness: 0.0,
+      map: quartzMap, color: '#d9d1c2', roughness: hi ? 0.18 : 0.35, metalness: 0.0,
       clearcoat: hi ? 0.8 : 0, clearcoatRoughness: 0.12, envMapIntensity: hi ? 0.9 : 0.35,
     }),
     steel: new THREE.MeshStandardMaterial({ map: steelMap, color: '#dfe4ea', roughness: hi ? 0.22 : 0.4, metalness: 0.95, envMapIntensity: hi ? 1.2 : 0.5 }),
@@ -220,7 +220,7 @@ export function pbrMaterials(quality = 'realistic') {
   const M = {
     wood: mk('wood_body', { repeat: 1, color: '#8d7a66', roughness: 0.7 }),
     door: mk('wood_door', { repeat: 1, color: '#c9ab84', roughness: 0.58 }),
-    marble: mk('marble', { repeat: 1, color: '#ddd6cb', roughness: 0.26, physical: true }),
+    marble: mk('marble', { repeat: 1, color: '#9d9382', roughness: 0.45, physical: true }),
     tiles: mk('tiles', { repeat: 1, color: '#efece5', roughness: 0.55 }),
     steel: mk('metal', { repeat: 1, color: '#dfe4ea', roughness: 0.45, metalness: 0.85 }),
     paint: new THREE.MeshStandardMaterial({ color: '#efe9df', roughness: 0.92, metalness: 0 }),
@@ -234,9 +234,28 @@ export function pbrMaterials(quality = 'realistic') {
     lightStrip: new THREE.MeshStandardMaterial({ color: '#fff6e2', emissive: '#ffe9c4', emissiveIntensity: hi ? 2.2 : 1.2, roughness: 1 }),
   };
   if (hi) {
-    M.marble.clearcoat = 1;
-    M.marble.clearcoatRoughness = 0.06;
-    M.marble.envMapIntensity = 0.9;
+    M.marble.clearcoat = 0;
+    M.marble.clearcoatRoughness = 0.2;
+    M.marble.envMapIntensity = 0.25;
   }
   return M;
+}
+
+
+// بلاط مترو (٣٠×١٠ سم) للظهر — خطوط فواصل واضحة
+export function subwayTileTexture() {
+  return memo('subway', () => {
+    const { c, x } = canvas2d(512, 512);
+    x.fillStyle = '#c9c2b6'; x.fillRect(0, 0, 512, 512);
+    const tw = 128, th = 42;
+    for (let row = 0, y = 0; y < 512; y += th, row++) {
+      const offset = row % 2 ? tw / 2 : 0;
+      for (let tx = -tw; tx < 512 + tw; tx += tw) {
+        const shade = 0.97 + Math.random() * 0.03;
+        x.fillStyle = `rgba(255,255,255,${shade})`;
+        x.fillRect(tx + offset + 2, y + 2, tw - 4, th - 4);
+      }
+    }
+    return finishTex(c, 1);
+  });
 }

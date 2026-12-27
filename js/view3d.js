@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR } from './catalog.js';
-import { materials, pbrMaterials, envEquirect } from './materials.js';
+import { materials, pbrMaterials, envEquirect, subwayTileTexture } from './materials.js';
 
 let S = null;
 
@@ -25,7 +25,7 @@ export function open3D(container, project, geo, opts = {}) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = 0.86;
   renderer.setSize(width, height);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.xr.enabled = true;
@@ -132,15 +132,19 @@ export function open3D(container, project, geo, opts = {}) {
   ceil.position.y = H;
   scene.add(ceil);
 
+  // عين سبوت مدمجة في السقف (شكل ظاهر من تحت)
+  const spotFixtures = new THREE.Group();
+  scene.add(spotFixtures);
+
   // ضوء نهاري من الشباك (لو فيه شباك في المشروع)
   const win = (project.openings || []).find(o => (o.type || '').toLowerCase().indexOf('window') >= 0 || o.kind === 'window');
   if (win) {
     const wWall = geo.walls.find(x => x.id === win.wallId) || geo.walls[0];
     const midOff = (Number(win.offset) || 0) + (Number(win.width) || 100) / 2;
-    const px = wWall.a.x + wWall.dir.x * midOff + wWall.normal.x * 220;
-    const py = wWall.a.y + wWall.dir.y * midOff + wWall.normal.y * 220;
+    const px = wWall.a.x + wWall.dir.x * midOff + wWall.normal.x * 430;
+    const py = wWall.a.y + wWall.dir.y * midOff + wWall.normal.y * 430;
     const sun = new THREE.DirectionalLight('#fff2dc', hi ? 2.6 : 1.9);
-    sun.position.set(px, Math.max(220, (Number(win.sill) || 90) + 160), -py);
+    sun.position.set(px, Math.max(190, (Number(win.sill) || 90) + 120), -py);
     sun.target.position.set(wWall.a.x + wWall.dir.x * midOff, 80, -(wWall.a.y + wWall.dir.y * midOff));
     scene.add(sun.target);
     sun.castShadow = true;
@@ -250,15 +254,16 @@ export function open3D(container, project, geo, opts = {}) {
     const len = Number(u.width) || 60;
     const g = new THREE.PlaneGeometry(len, 52);
     const bsMat = M.tiles.clone();
-    if (bsMat.map) {
-      const t2 = bsMat.map.clone();
-      t2.repeat.set(Math.max(1, len / 120), 0.45);
-      t2.needsUpdate = true;
-      bsMat.map = t2;
-    }
-    bsMat.color = new THREE.Color('#eae4d9');
-    const cx = w.a.x + w.dir.x * (u.offset + len / 2) + w.normal.x * 1.2;
-    const cy = w.a.y + w.dir.y * (u.offset + len / 2) + w.normal.y * 1.2;
+    const sub = subwayTileTexture().clone();
+    sub.repeat.set(Math.max(1, len / 90), 1);
+    sub.needsUpdate = true;
+    bsMat.map = sub;
+    bsMat.roughnessMap = null;
+    bsMat.color = new THREE.Color('#d8d0c2');
+    bsMat.roughness = 0.25;
+    bsMat.side = THREE.DoubleSide;
+    const cx = w.a.x + w.dir.x * (u.offset + len / 2) + w.normal.x * 6.5;
+    const cy = w.a.y + w.dir.y * (u.offset + len / 2) + w.normal.y * 6.5;
     const plane = new THREE.Mesh(g, bsMat);
     plane.position.set(cx, 90 + 26, -cy);
     plane.rotation.y = Math.atan2(-w.dir.y, w.dir.x) * -1;
@@ -278,14 +283,15 @@ export function open3D(container, project, geo, opts = {}) {
     let dmat;
     if (d.type === 'sink') dmat = M.steel;
     else if (d.type === 'hob') dmat = M.blackGlass;
-    else if (d.type === 'hood') dmat = M.steel;
+    else if (d.type === 'hood') dmat = new THREE.MeshStandardMaterial({ color: '#c8ced6', metalness: 0.85, roughness: 0.32 });
     else if (d.type === 'fridge') dmat = M.steel;
     else dmat = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.5, metalness: 0.1 });
     const m = new THREE.Mesh(g, dmat);
     const counterY = 85 + TOP_HEIGHT;
     let dy = def.h / 2;
-    if (d.type === 'sink' || d.type === 'hob') dy = counterY + def.h / 2;
-    else if (d.type === 'hood') dy = WALL_UNIT_ALT + 2 + def.h / 2;
+    if (d.type === 'sink') dy = counterY - def.h / 2 - 0.6;
+    else if (d.type === 'hob') dy = counterY + def.h / 2;
+    else if (d.type === 'hood') dy = 150 + def.h / 2;
     else if (d.type === 'fridge') dy = def.h / 2;
     m.position.set(cx, dy, -cy);
     m.rotation.y = Math.atan2(wall.dir.y, wall.dir.x);
@@ -294,6 +300,15 @@ export function open3D(container, project, geo, opts = {}) {
     e.position.copy(m.position);
     e.rotation.copy(m.rotation);
     scene.add(e);
+
+    if (d.type === 'hood') {
+      const chH = Math.max(10, H - (150 + def.h));
+      const ch = new THREE.Mesh(new THREE.BoxGeometry(def.w * 0.5, chH, def.d * 0.5), new THREE.MeshStandardMaterial({ color: '#c8ced6', metalness: 0.85, roughness: 0.32 }));
+      ch.position.set(cx, 150 + def.h + chH / 2, -cy);
+      ch.rotation.y = m.rotation.y;
+      ch.castShadow = true;
+      scene.add(ch);
+    }
 
     if (d.type === 'sink') {
       // حوض غاطس + حنفية
@@ -419,23 +434,19 @@ export function open3D(container, project, geo, opts = {}) {
   const uCenter = ub.isEmpty() ? new THREE.Vector3(focusX, 100, -focusY) : ub.getCenter(new THREE.Vector3());
   const kc = { x: uCenter.x, y: -uCenter.z };
 
-  // نجمع كل نقط الشبكة اللي جوّه الغرفة ومش جوّه وحدة، ونقيّمها
-  const cands = [];
-  for (let gx = minXp + 20; gx <= maxXp - 20; gx += 20) {
-    for (let gy = minYp + 20; gy <= maxYp - 20; gy += 20) {
-      if (!inPoly(gx, gy)) continue;
-      if (insideUnit(gx, gy)) continue;
-      const gap = wallGap(gx, gy);
-      if (gap < 70) continue;
-      const d = Math.hypot(gx - kc.x, gy - kc.y);
-      if (d < 200) continue;
-      const score = Math.min(gap, 160) * 1.2 - Math.abs(d - 300) * 0.9;
-      cands.push({ x: gx, y: gy, d, gap, score });
-    }
+  // كاميرا على بعد ~٣ م من صف الرخامة، في الفراغ، ومش جوّه أي وحدة
+  const perp = { x: mainWall.normal.x, y: mainWall.normal.y };
+  const pl = Math.hypot(perp.x, perp.y) || 1;
+  perp.x /= pl; perp.y /= pl;
+  if (!inPoly(focusX + perp.x * 120, focusY + perp.y * 120)) { perp.x *= -1; perp.y *= -1; }
+  let camPt = null;
+  for (let d = 265; d >= 150; d -= 25) {
+    const px = focusX + perp.x * d, py = focusY + perp.y * d;
+    if (inPoly(px, py) && !insideUnit(px, py) && wallGap(px, py) >= 25) { camPt = { x: px, y: py, d }; break; }
   }
-  cands.sort((a, b) => b.score - a.score);
-  const scored = cands;
-  const dbg = { cands: cands.length, best: cands[0] || null };
+  const cands = [];
+  const scored = camPt ? [camPt] : [];
+  const dbg = { perp, camPt };
   const interior = opts.mode !== 'dollhouse' && scored.length > 0;
 
   let camPos, look, dist;
@@ -445,11 +456,13 @@ export function open3D(container, project, geo, opts = {}) {
     camPos = new THREE.Vector3(pick.x, 160, -pick.y);
     const farOff = mainWall.len * 0.18;
     look = new THREE.Vector3(
-      kc.x + mainWall.dir.x * farOff * 0.6,
-      132,
+      kc.x + mainWall.dir.x * farOff * 0.0,
+      156,
       -(kc.y + mainWall.dir.y * farOff * 0.6)
     );
-    camera.fov = 72;
+    // ٧٨° زاوية أفقية (زاوية عدسة معمارية) — مش رأسية
+    const aspect = Math.max(0.6, (camera.aspect || 1.6));
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan((78 * Math.PI / 180) / 2) / aspect));
     camera.near = 5;
     camera.far = 6000;
   } else {
@@ -490,6 +503,21 @@ export function open3D(container, project, geo, opts = {}) {
       scene.add(sp.target);
       if (hi && i < 2) { sp.castShadow = true; sp.shadow.mapSize.set(1024, 1024); sp.shadow.bias = -0.001; }
       scene.add(sp);
+    }
+    // أقراص السبوت الظاهرة في السقف
+    const discMat = new THREE.MeshStandardMaterial({ color: '#f6f1e6', roughness: 0.35, metalness: 0.1, emissive: new THREE.Color('#ffe9c4'), emissiveIntensity: 0.55 });
+    const ringMat = new THREE.MeshStandardMaterial({ color: '#cfc7b8', roughness: 0.5, metalness: 0.35 });
+    for (let i = 0; i < 3; i++) {
+      const off = (i - 1) * 115;
+      const fx = focusX + mainWall.dir.x * off + perp.x * 100;
+      const fy = focusY + mainWall.dir.y * off + perp.y * 100;
+      const px = fx, pz = -fy;
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(9.5, 9.5, 1.2, 28), ringMat);
+      ring.position.set(px, H - 0.8, pz);
+      spotFixtures.add(ring);
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(7.4, 7.4, 0.8, 28), discMat);
+      disc.position.set(px, H - 1.5, pz);
+      spotFixtures.add(disc);
     }
   }
 
@@ -534,24 +562,38 @@ export function open3D(container, project, geo, opts = {}) {
   S = { scene, camera, renderer, controls, raf, container, onResize };
 
   // لقطة عالية الجودة من المنظور الحالي
-  S.snapshot = (scale = 1) => {
+  S.snapshot = (scale = 1, samples = 4) => {
     const k = Math.max(1, Math.min(4, Number(scale) || 1));
-    if (k === 1) {
-      renderer.render(scene, camera);
-      return renderer.domElement.toDataURL('image/png');
-    }
+    const n = Math.max(1, Math.min(8, Number(samples) || 1));
     const ow = width, oh = height;
     renderer.setPixelRatio(1);
     renderer.setSize(ow * k, oh * k, false);
     camera.aspect = ow / oh;
     camera.updateProjectionMatrix();
-    renderer.render(scene, camera);
-    const data = renderer.domElement.toDataURL('image/png');
+    const W = ow * k, Hh = oh * k;
+    const out = document.createElement('canvas');
+    out.width = W; out.height = Hh;
+    const ctx = out.getContext('2d');
+    for (let i = 0; i < n; i++) {
+      const jx = n > 1 ? ((i % 2) * 0.5 + 0.25) : 0;
+      const jy = n > 1 ? ((Math.floor(i / 2) % 2) * 0.5 + 0.25) : 0;
+      camera.setViewOffset(W, Hh, jx, jy, W, Hh);
+      camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+      ctx.globalAlpha = 1 / (i + 1);
+      ctx.drawImage(renderer.domElement, 0, 0, W, Hh);
+    }
+    ctx.globalAlpha = 1;
+    camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+    const data = out.toDataURL('image/png');
     renderer.setSize(ow, oh);
     renderer.setPixelRatio(hi ? Math.min(window.devicePixelRatio || 1, 2) : 1);
     renderer.setSize(ow, oh);
     return data;
   };
+
+  if (typeof window !== 'undefined') { window.__okS = S; window.__okShot = S.snapshot; }
 
   // بانوراما ٣٦٠ حقيقية: ٦ أوجه CubeCamera ثم إعادة إسقاط لتكوين equirectangular 2:1
   S.panorama = () => {

@@ -180,37 +180,43 @@ function normalize(p) {
 
 function demoProject() {
   const p = blankProject('مثال — مطبخ على شكل L');
-  const { walls, angles } = wallsFromPoints(presetPoints('l'));
-  // غرفة أوسع شوية عشان المنظور الداخلي يبان مريح
-  walls.forEach(w => { w.len = Math.round(w.len * 1.32 / 5) * 5; });
+  p.room.height = 270;
+  // غرفة مستطيلة واسعة (٤٨٠×٣٦٠) عشان المنظور الداخلي يبان زي صورة معمارية
+  const { walls, angles } = wallsFromPoints([[0, 0], [480, 0], [480, 360], [0, 360]]);
   p.room.walls = walls;
   p.room.angles = angles;
-  const w1 = walls[0].id, w2 = walls[1].id;
+  const w1 = walls[0].id;   // الحيطة الرئيسية (٤٨٠)
+  const w2 = walls[1].id;   // الحيطة اليمين (٣٦٠)
+  const w3 = walls[2].id;   // الحيطة المقابلة (٤٨٠)
   const add = (type, wallId, offset, width) => p.units.push({
     id: uid(), type, wallId, offset, width,
     depth: TYPES[type].depth, height: TYPES[type].height,
   });
-  add('tall', w1, 0, 60);
+  // صف أرضي: ثلاجة في الأول + وحدات + حوض + بوتاجاز
+  add('base', w1, 0, 60);
   add('base', w1, 60, 60);
   add('base', w1, 120, 60);
   add('base', w1, 180, 80);
-  add('base', w2, 0, 90);
-  add('base', w2, 90, 60);
+  add('base', w1, 260, 60);
+  add('base', w1, 320, 60);
+  // وحدات علوية فوق نفس الصف (ما عدا فوق الشفاط)
+  add('wall', w1, 0, 60);
   add('wall', w1, 60, 60);
   add('wall', w1, 120, 60);
   add('wall', w1, 180, 80);
-  add('wall', w2, 0, 90);
-  // ديكور وأجهزة: حوض + بوتاجاز + شفاط + تلاجة (عشان المشهد يبان مطبخ حقيقي)
-  const w3 = walls[2] ? walls[2].id : w2;
+  add('wall', w1, 260, 60);
+  // الوحدة الطويلة (الثلاجة) على الحيطة الجانبية عند الركن
+  add('tall', w2, 60, 70);
+  // ديكور وأجهزة
   p.decor = p.decor || [];
-  p.decor.push({ id: uid(), type: 'sink', wallId: w1, offset: 70, qty: 1, price: 0 });
-  p.decor.push({ id: uid(), type: 'hob', wallId: w1, offset: 130, qty: 1, price: 0 });
-  p.decor.push({ id: uid(), type: 'hood', wallId: w1, offset: 130, qty: 1, price: 0 });
-  p.decor.push({ id: uid(), type: 'fridge', wallId: w2, offset: 150, qty: 1, price: 0 });
-  // شباك + باب
+  const dec = (type, wallId, offset) => p.decor.push({ id: uid(), type, wallId, offset, qty: 1, price: 0 });
+  dec('sink', w1, 90);    // فوق الوحدة ٧٠–١٣٠
+  dec('hob', w1, 320);    // فوق الوحدة ٢٧٠–٣٣٠
+  dec('hood', w1, 320);
+  // شباك على الحيطة المقابلة + باب على الحيطة الجانبية
   p.openings = p.openings || [];
-  p.openings.push({ id: uid(), type: 'window', wallId: w3, offset: 40, width: 120, height: 120, sill: 100 });
-  p.openings.push({ id: uid(), type: 'door', wallId: w2, offset: 250, width: 90, height: 210, sill: 0 });
+  p.openings.push({ id: uid(), type: 'window', wallId: w3, offset: 150, width: 180, height: 130, sill: 95 });
+  p.openings.push({ id: uid(), type: 'door', wallId: w2, offset: 120, width: 90, height: 210, sill: 0 });
   return p;
 }
 
