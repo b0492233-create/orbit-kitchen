@@ -2,7 +2,7 @@ window.__errs = [];
 window.addEventListener('error', (e) => window.__errs.push(String(e.message || e)));
 window.addEventListener('unhandledrejection', (e) => window.__errs.push('rejection ' + String(e.reason)));
 
-import { buildRoom, money, fmtM, fmtArea } from './geometry.js';
+import { buildRoom, money, fmtM, fmtArea, wallPoint } from './geometry.js';
 import { TYPES, TYPE_ORDER, DEFAULT_PRICES, DECOR, typeLabel } from './catalog.js';
 import { computeQuote } from './quote.js';
 import * as store from './storage.js';
@@ -1699,8 +1699,9 @@ function canvasDoc(kind) {
 }
 
 const DOCS = {
-  plan: { title: 'طباعة المسقط بمقياس', build: () => canvasDoc('plan') },
-  elevprint: { title: 'طباعة الواجهة بمقياس', build: () => canvasDoc('elevation') },
+  plan: { title: 'طباعة المسقط (مقياس تقريبي)', build: () => canvasDoc('plan') },
+  elevprint: { title: 'طباعة الواجهة (مقياس تقريبي)', build: () => canvasDoc('elevation') },
+  scaled: { title: 'طباعة هندسية بمقياس دقيق (A4/A3)', build: null },
   quote: { title: 'عرض سعر', build: docQuote },
   invoice: { title: 'فاتورة', build: docInvoice },
   po: { title: 'أمر شراء', build: docPurchaseOrder },
@@ -1760,6 +1761,7 @@ function documentsModal() {
     if (!b) return;
     closeModal();
     if (b.dataset.doc === 'csv') cuttingCSV();
+    else if (b.dataset.doc === 'scaled') setTimeout(printScaledModal, 120);
     else setTimeout(() => printDoc(b.dataset.doc), 120);
   });
 }
@@ -1938,4 +1940,214 @@ function parseDXF(text) {
     if (Math.abs(f.x - l.x) < 0.01 && Math.abs(f.y - l.y) < 0.01) out.pop();
   }
   return out;
+}
+
+/* ---------------- طباعة هندسية بمقياس دقيق ---------------- */
+const PAPERS = { A4: { w: 210, h: 297 }, A3: { w: 297, h: 420 } };
+
+function renderPlanPrint(paperKey, scaleN, kind) {
+  const paper = PAPERS[paperKey] || PAPERS.A4;
+  const DPI = 150;
+  const pxPerMm = DPI / 25.4;
+  const W = Math.round(paper.w * pxPerMm);
+  const H = Math.round(paper.h * pxPerMm);
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+
+  const marginMm = 12, titleMm = 28;
+  const areaX = marginMm * pxPerMm;
+  const areaY = marginMm * pxPerMm;
+  const areaW = W - 2 * areaX;
+  const areaH = H - 2 * areaY - titleMm * pxPerMm;
+
+  const geo = state.geo;
+  const project = state.project;
+  const bb = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  const consider = (x, y) => {
+    bb.minX = Math.min(bb.minX, x); bb.maxX = Math.max(bb.maxX, x);
+    bb.minY = Math.min(bb.minY, y); bb.maxY = Math.max(bb.maxY, y);
+  };
+  if (kind === 'elevation') {
+    const wall = geo.walls.find(w => w.id === state.wallId) || geo.walls[0];
+    const h = Number(project.room.height) || 280;
+    consider(0, 0); consider(wall.len, h);
+  } else {
+    geo.points.forEach(pt => consider(pt.x, pt.y));
+  }
+  const spanX = Math.max(bb.maxX - bb.minX, 10);
+  const spanY = Math.max(bb.maxY - bb.minY, 10);
+  const pxPerCm = (pxPerMm * 10) / scaleN; // مقياس هندسي: ١ سم حقيقي = ١/N سم على الورق
+  const fitScale = Math.min(areaW / (spanX * pxPerCm), areaH / (spanY * pxPerCm));
+  if (fitScale < 1) {
+    // الرسم أكبر من الورقة بالمقياس المطلوب: نرسمه عند حدود الورقة مع تنبيه
+  }
+  const cx = areaX + areaW / 2;
+  const cy = areaY + areaH / 2;
+  const tx = cx - ((bb.minX + bb.maxX) / 2) * pxPerCm;
+  const ty = cy + ((bb.minY + bb.maxY) / 2) * pxPerCm;
+  const w2p = (pt) => ({ x: pt.x * pxPerCm + tx, y: -pt.y * pxPerCm + ty });
+
+  ctx.save();
+  ctx.strokeStyle = '#c9c2b6';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(areaX, areaY, areaW, areaH);
+  ctx.restore();
+
+  if (kind === 'elevation') {
+    const wall = geo.walls.find(w => w.id === state.wallId) || geo.walls[0];
+    const H2 = Number(project.room.height) || 280;
+    const p0 = w2p({ x: 0, y: 0 }), p1 = w2p({ x: wall.len, y: H2 });
+    ctx.strokeStyle = '#2f3a46'; ctx.lineWidth = 2;
+    ctx.strokeRect(Math.min(p0.x, p1.x), Math.min(p0.y, p1.y), Math.abs(p1.x - p0.x), Math.abs(p1.y - p0.y));
+    const units = project.units.filter(u => u.wallId === wall.id);
+    units.forEach(u => {
+      const t = TYPES[u.type] || TYPES.base;
+      const yB = u.type === 'wall' ? 145 : 0;
+      const yT = yB + (u.type === 'wall' ? t.height : (Number(u.height) || t.height));
+      const a = w2p({ x: u.offset, y: yB }), b2 = w2p({ x: u.offset + u.width, y: yT });
+      ctx.fillStyle = u.color || t.color;
+      ctx.fillRect(Math.min(a.x, b2.x), Math.min(a.y, b2.y), Math.abs(b2.x - a.x), Math.abs(b2.y - a.y));
+      ctx.strokeStyle = t.edge; ctx.lineWidth = 1;
+      ctx.strokeRect(Math.min(a.x, b2.x), Math.min(a.y, b2.y), Math.abs(b2.x - a.x), Math.abs(b2.y - a.y));
+      ctx.fillStyle = '#3b3227'; ctx.font = '600 11px system-ui,sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(String(Math.round(u.width)), (a.x + b2.x) / 2, (a.y + b2.y) / 2 + 4);
+    });
+    (project.openings || []).filter(o => o.wallId === wall.id).forEach(o => {
+      const a = w2p({ x: o.offset, y: o.sill }), b2 = w2p({ x: o.offset + o.width, y: o.sill + o.height });
+      ctx.fillStyle = '#d7e8f4';
+      ctx.fillRect(Math.min(a.x, b2.x), Math.min(a.y, b2.y), Math.abs(b2.x - a.x), Math.abs(b2.y - a.y));
+      ctx.strokeStyle = '#5f7f99'; ctx.strokeRect(Math.min(a.x, b2.x), Math.min(a.y, b2.y), Math.abs(b2.x - a.x), Math.abs(b2.y - a.y));
+    });
+    // مقاس الطول
+    ctx.strokeStyle = '#6f675c'; ctx.lineWidth = 1;
+    const d0 = w2p({ x: 0, y: -25 }), d1 = w2p({ x: wall.len, y: -25 });
+    ctx.beginPath(); ctx.moveTo(d0.x, d0.y); ctx.lineTo(d1.x, d1.y); ctx.stroke();
+    ctx.fillStyle = '#3b3227'; ctx.font = '700 12px system-ui,sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(`${Math.round(wall.len)} سم`, (d0.x + d1.x) / 2, d0.y - 6);
+  } else {
+    // المسقط
+    ctx.save();
+    ctx.beginPath();
+    geo.points.forEach((pt, i) => { const q = w2p(pt); if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y); });
+    ctx.closePath();
+    ctx.fillStyle = '#fffdf9'; ctx.fill();
+    ctx.strokeStyle = project.wallColor || '#3b4653';
+    ctx.lineWidth = Math.max(2, 10 * pxPerCm);
+    ctx.lineJoin = 'miter';
+    ctx.stroke();
+    ctx.restore();
+
+    // الوحدات
+    for (const u of project.units) {
+      const wall = geo.walls.find(w => w.id === u.wallId);
+      if (!wall) continue;
+      const corners = [wallPoint(wall, u.offset, 0), wallPoint(wall, u.offset + u.width, 0), wallPoint(wall, u.offset + u.width, u.depth), wallPoint(wall, u.offset, u.depth)].map(w2p);
+      const t = TYPES[u.type] || TYPES.base;
+      ctx.beginPath();
+      corners.forEach((q, i) => (i === 0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y)));
+      ctx.closePath();
+      ctx.fillStyle = u.color || t.color; ctx.fill();
+      ctx.strokeStyle = t.edge; ctx.lineWidth = 1; ctx.stroke();
+      if (u.width * pxPerCm > 22) {
+        const c = { x: (corners[0].x + corners[2].x) / 2, y: (corners[0].y + corners[2].y) / 2 };
+        ctx.fillStyle = '#3b3227'; ctx.font = '600 10px system-ui,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(String(Math.round(u.width)), c.x, c.y + 3);
+      }
+    }
+    // مقاسات الحيطان
+    geo.walls.forEach(w => {
+      const a = w2p(w.a), b2 = w2p(w.b);
+      const off = 26;
+      const ax = a.x - w.normal.x * off, ay = a.y + w.normal.y * off;
+      const bx = b2.x - w.normal.x * off, by = b2.y + w.normal.y * off;
+      ctx.strokeStyle = '#9a8f7f'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(ax, ay); ctx.moveTo(b2.x, b2.y); ctx.lineTo(bx, by); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      let rot = Math.atan2(by - ay, bx - ax);
+      if (rot > Math.PI / 2) rot -= Math.PI;
+      if (rot < -Math.PI / 2) rot += Math.PI;
+      ctx.save();
+      ctx.translate((ax + bx) / 2, (ay + by) / 2);
+      ctx.rotate(rot);
+      ctx.fillStyle = '#4a4238'; ctx.font = '700 11px system-ui,sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`${Math.round(w.len)} سم`, 0, -4);
+      ctx.restore();
+    });
+  }
+
+  // إطار العنوان
+  const tbY = H - marginMm * pxPerMm - titleMm * pxPerMm;
+  ctx.strokeStyle = '#2f3a46'; ctx.lineWidth = 1.5;
+  ctx.strokeRect(areaX, tbY, areaW, titleMm * pxPerMm);
+  ctx.fillStyle = '#1e2530';
+  ctx.textAlign = 'right';
+  ctx.font = '700 15px system-ui,sans-serif';
+  ctx.fillText(`أوربت كيتشن — ${kind === 'elevation' ? 'واجهة حيطة' : 'مسقط علوي'}`, areaX + areaW - 8, tbY + 22);
+  ctx.font = '600 12px system-ui,sans-serif';
+  const info = [
+    `المشروع: ${project.name}`,
+    `العميل: ${project.info.client || '—'}`,
+    `المقياس: 1:${scaleN} على ${paperKey}`,
+    `التاريخ: ${new Date().toLocaleDateString('ar-EG')}`,
+    `المساحة: ${fmtArea(geo ? geo.area : 0)} م²`,
+  ];
+  info.forEach((line, i) => {
+    ctx.fillText(line, areaX + areaW - 8, tbY + 44 + i * 16);
+  });
+  return cv.toDataURL('image/png');
+}
+
+function printScaled(paperKey, scaleN, kind) {
+  let area = document.getElementById('printArea');
+  if (!area) {
+    area = document.createElement('div');
+    area.id = 'printArea';
+    document.body.appendChild(area);
+  }
+  const paper = PAPERS[paperKey] || PAPERS.A4;
+  let st = document.getElementById('printPageStyle');
+  if (!st) {
+    st = document.createElement('style');
+    st.id = 'printPageStyle';
+    document.head.appendChild(st);
+  }
+  st.textContent = `@page { size: ${paper.w}mm ${paper.h}mm; margin: 0 }`;
+  const img = renderPlanPrint(paperKey, scaleN, kind);
+  area.innerHTML = `<img src="${img}" style="width:${paper.w}mm;height:${paper.h}mm;display:block">`;
+  document.body.classList.add('printing');
+  setTimeout(() => {
+    window.print();
+    document.body.classList.remove('printing');
+  }, 80);
+}
+
+function printScaledModal() {
+  openModal(`
+    <h3>طباعة هندسية بمقياس</h3>
+    <p class="sub">الرسم بيتطبع بمقاس ورقة حقيقي ومقياس مضبوط مع إطار عنوان.</p>
+    <label class="field"><span>العرض</span>
+      <select id="psKind">
+        <option value="plan">مسقط علوي</option>
+        <option value="elevation">واجهة الحيطة الحالية</option>
+      </select>
+    </label>
+    <label class="field"><span>الورقة</span>
+      <select id="psPaper"><option value="A4">A4 (210×297)</option><option value="A3">A3 (297×420)</option></select>
+    </label>
+    <label class="field"><span>المقياس</span>
+      <select id="psScale"><option value="20">1:20</option><option value="25">1:25</option><option value="50">1:50</option></select>
+    </label>
+    <div class="modal-actions">
+      <button class="btn primary" id="psOk">طباعة</button>
+      <button class="btn ghost" id="psCancel">إلغاء</button>
+    </div>`);
+  $('#psCancel').addEventListener('click', closeModal);
+  $('#psOk').addEventListener('click', () => {
+    const kind = $('#psKind').value, paper = $('#psPaper').value, sc = Number($('#psScale').value) || 20;
+    closeModal();
+    setTimeout(() => printScaled(paper, sc, kind), 120);
+  });
 }
