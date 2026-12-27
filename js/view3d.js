@@ -16,7 +16,7 @@ export function open3D(container, project, geo, opts = {}) {
   const height = container.clientHeight || 400;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#1b222a');
+  scene.background = new THREE.Color('#e8f0f8');
   scene.fog = new THREE.Fog('#1b222a', 1800, 5200);
 
   const camera = new THREE.PerspectiveCamera(42, width / height, 2, 12000);
@@ -52,9 +52,9 @@ export function open3D(container, project, geo, opts = {}) {
     scene.background = new THREE.Color('#0b0f14');
     scene.fog = new THREE.Fog('#0b0f14', 1200, 4200);
   }
-  const hemi = new THREE.HemisphereLight(night ? '#8fa8c8' : '#ffffff', night ? '#2a2118' : '#6b5b48', night ? 0.45 : 0.72);
+  const hemi = new THREE.HemisphereLight(night ? '#8fa8c8' : '#ffffff', night ? '#2a2118' : '#6b5b48', night ? 0.45 : 0.34);
   scene.add(hemi);
-  const dir = new THREE.DirectionalLight(night ? '#9fb6d6' : '#fff4e2', night ? 0.45 : 0.85);
+  const dir = new THREE.DirectionalLight(night ? '#9fb6d6' : '#fff4e2', night ? 0.22 : 0.16);
   dir.position.set(420, 620, 260);
   dir.castShadow = true;
   dir.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024);
@@ -64,7 +64,7 @@ export function open3D(container, project, geo, opts = {}) {
   dir.shadow.camera.top = 600;
   dir.shadow.camera.bottom = -600;
   scene.add(dir);
-  const fill = new THREE.DirectionalLight('#cfe0ff', 0.3);
+  const fill = new THREE.DirectionalLight('#cfe0ff', 0.14);
   fill.position.set(-320, 300, -420);
   scene.add(fill);
 
@@ -107,19 +107,51 @@ export function open3D(container, project, geo, opts = {}) {
   for (const w of geo.walls) {
     const a = to3(w.a), b = to3(w.b);
     const len = Math.hypot(b.x - a.x, b.z - a.z);
-    const g = new THREE.BoxGeometry(len, H, 10);
-    const wm = wallMat.clone();
-    wm.transparent = true;
-    wm.opacity = 0.96;
-    const m = new THREE.Mesh(g, wm);
-    wallMeshes.push({ mesh: m, normal: { x: w.normal.x, y: w.normal.y }, cx: (a.x + b.x) / 2, cz: (a.z + b.z) / 2 });
-    m.position.set((a.x + b.x) / 2, H / 2, (a.z + b.z) / 2);
-    m.rotation.y = Math.atan2(-(b.z - a.z), b.x - a.x);
-    scene.add(m);
-    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(g), wallEdgeMat);
-    edges.position.copy(m.position);
-    edges.rotation.copy(m.rotation);
-    scene.add(edges);
+    const rotY = Math.atan2(-(b.z - a.z), b.x - a.x);
+    // الحيطة بتتقطع حوالين فتحاتها (شباك/باب) عشان النور يدخل من الفتحة فعلاً
+    const ops = (project.openings || [])
+      .filter(o => o.wallId === w.id)
+      .map(o => {
+        const s0 = Math.max(0, Math.min(len, Number(o.offset) || 0));
+        const s1 = Math.max(s0, Math.min(len, s0 + (Number(o.width) || 100)));
+        const sill = Math.max(0, Number(o.sill) || 0);
+        const top = Math.min(H, sill + (Number(o.height) || 120));
+        return { s0, s1, sill, top };
+      })
+      .sort((p1, p2) => p1.s0 - p2.s0);
+    const segs = [];
+    let cursor = 0;
+    for (const o of ops) {
+      if (o.s0 > cursor) segs.push({ f: cursor, t: o.s0, y0: 0, y1: H });
+      if (o.sill > 0) segs.push({ f: o.s0, t: o.s1, y0: 0, y1: o.sill });
+      if (o.top < H) segs.push({ f: o.s0, t: o.s1, y0: o.top, y1: H });
+      cursor = Math.max(cursor, o.s1);
+    }
+    if (cursor < len) segs.push({ f: cursor, t: len, y0: 0, y1: H });
+    if (!segs.length) segs.push({ f: 0, t: len, y0: 0, y1: H });
+
+    for (const sg of segs) {
+      const sl = Math.max(1, sg.t - sg.f);
+      const sh = Math.max(1, sg.y1 - sg.y0);
+      const g = new THREE.BoxGeometry(sl, sh, 10);
+      const wm = wallMat.clone();
+      wm.transparent = true;
+      wm.opacity = 0.96;
+      const m = new THREE.Mesh(g, wm);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      const mx = a.x + (b.x - a.x) * ((sg.f + sg.t) / 2 / len);
+      const mz = a.z + (b.z - a.z) * ((sg.f + sg.t) / 2 / len);
+      const my = (sg.y0 + sg.y1) / 2;
+      wallMeshes.push({ mesh: m, normal: { x: w.normal.x, y: w.normal.y }, cx: mx, cz: mz });
+      m.position.set(mx, my, mz);
+      m.rotation.y = rotY;
+      scene.add(m);
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(g), wallEdgeMat);
+      edges.position.copy(m.position);
+      edges.rotation.copy(m.rotation);
+      scene.add(edges);
+    }
   }
 
   // السقف
@@ -141,18 +173,22 @@ export function open3D(container, project, geo, opts = {}) {
   if (win) {
     const wWall = geo.walls.find(x => x.id === win.wallId) || geo.walls[0];
     const midOff = (Number(win.offset) || 0) + (Number(win.width) || 100) / 2;
-    const px = wWall.a.x + wWall.dir.x * midOff + wWall.normal.x * 430;
-    const py = wWall.a.y + wWall.dir.y * midOff + wWall.normal.y * 430;
-    const sun = new THREE.DirectionalLight('#fff2dc', hi ? 1.55 : 1.3);
-    sun.position.set(px, Math.max(190, (Number(win.sill) || 90) + 120), -py);
-    sun.target.position.set(wWall.a.x + wWall.dir.x * midOff, 80, -(wWall.a.y + wWall.dir.y * midOff));
+    // الشمس بره الحيطة (عكس اتجاه النورمال الداخلي) عشان تدخل من فتحة الشباك
+    const outx = -wWall.normal.x, outy = -wWall.normal.y;
+    const wcx = wWall.a.x + wWall.dir.x * midOff;
+    const wcy = wWall.a.y + wWall.dir.y * midOff;
+    const px = wcx + outx * 500;
+    const py = wcy + outy * 500;
+    const sun = new THREE.DirectionalLight('#fff2dc', hi ? 7 : 5.5);
+    sun.position.set(px, 430, -py);
+    sun.target.position.set(wcx - outx * 300, 0, -(wcy - outy * 300));
     scene.add(sun.target);
     sun.castShadow = true;
     sun.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024);
-    sun.shadow.radius = hi ? 5 : 1;
+    sun.shadow.radius = hi ? 2 : 1;
     sun.shadow.bias = -0.0008;
-    sun.shadow.camera.left = -700; sun.shadow.camera.right = 700;
-    sun.shadow.camera.top = 700; sun.shadow.camera.bottom = -700;
+    sun.shadow.camera.left = -420; sun.shadow.camera.right = 420;
+    sun.shadow.camera.top = 420; sun.shadow.camera.bottom = -420;
     sun.shadow.camera.near = 10; sun.shadow.camera.far = 3000;
     scene.add(sun);
   }
@@ -214,6 +250,25 @@ export function open3D(container, project, geo, opts = {}) {
     handle.rotation.copy(mesh.rotation);
     group.add(handle);
 
+    // ظل تماس تحت الوحدة (خط رفيع غامق ملتصق بالحيطة/الأرضية)
+    if (!M.__aoMat) M.__aoMat = new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.22, depthWrite: false });
+    if (u.type === 'wall') {
+      const aoG = new THREE.PlaneGeometry(w, Math.min(14, h * 0.3));
+      const ao = new THREE.Mesh(aoG, M.__aoMat);
+      const aoLocal = new THREE.Vector3(0, 0, -d / 2 + 0.6);
+      aoLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
+      ao.position.copy(mesh.position).add(aoLocal);
+      ao.position.y = yBase + h / 2 + Math.min(14, h * 0.3) / 2 + 0.4;
+      ao.rotation.copy(mesh.rotation);
+      group.add(ao);
+    } else {
+      const aoG = new THREE.PlaneGeometry(w, 10);
+      const ao = new THREE.Mesh(aoG, M.__aoMat);
+      ao.rotation.x = -Math.PI / 2;
+      ao.position.set(cx, 0.5, -cy);
+      ao.rotation.z = mesh.rotation.y;
+      group.add(ao);
+    }
     // شريط إضاءة تحت الوحدة العلوية
     if (u.type === 'wall') {
       const strip = new THREE.Mesh(new THREE.BoxGeometry(Math.max(6, w - 14), 1.2, 3), M.lightStrip);
@@ -240,6 +295,7 @@ export function open3D(container, project, geo, opts = {}) {
       tm.map = topMat.map ? topMat.map.clone() : null;
       if (tm.map) { tm.map.repeat.set(Math.max(1, w / 120), 1); tm.map.needsUpdate = true; }
       const top = new THREE.Mesh(tg, tm);
+      top.name = 'worktop';
       top.position.set(cx, (Number(u.height) || t.height) + TOP_HEIGHT / 2, -cy);
       top.rotation.copy(mesh.rotation);
       group.add(top);
@@ -456,13 +512,13 @@ export function open3D(container, project, geo, opts = {}) {
     camPos = new THREE.Vector3(pick.x, 160, -pick.y);
     const farOff = mainWall.len * 0.18;
     look = new THREE.Vector3(
-      kc.x + mainWall.dir.x * farOff * 0.0,
+      kc.x + mainWall.dir.x * 40,
       156,
       -(kc.y + mainWall.dir.y * farOff * 0.6)
     );
     // ٧٨° زاوية أفقية (زاوية عدسة معمارية) — مش رأسية
     const aspect = Math.max(0.6, (camera.aspect || 1.6));
-    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan((78 * Math.PI / 180) / 2) / aspect));
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan((80 * Math.PI / 180) / 2) / aspect));
     camera.near = 5;
     camera.far = 6000;
   } else {
@@ -489,14 +545,14 @@ export function open3D(container, project, geo, opts = {}) {
     ceilMat.needsUpdate = true;
     try {
       RectAreaLightUniformsLib.init();
-      const area = new THREE.RectAreaLight('#fff6ea', hi ? 1.8 : 1.3, Math.max(120, size.x * 0.6), Math.max(120, size.z * 0.6));
+      const area = new THREE.RectAreaLight('#fff6ea', hi ? 0.5 : 0.45, Math.max(120, size.x * 0.6), Math.max(120, size.z * 0.6));
       area.position.set(center.x, H - 6, center.z);
       area.lookAt(center.x, 0, center.z);
       scene.add(area);
     } catch (e) { /* لو الإضافة مش متاحة */ }
     const spotCount = hi ? 3 : 2;
     for (let i = 0; i < spotCount; i++) {
-      const sp = new THREE.SpotLight('#fff1d8', hi ? 15 : 11, Math.max(500, H * 2.2), Math.PI * 0.34, 0.55, 1.4);
+      const sp = new THREE.SpotLight('#fff1d8', hi ? 7 : 5.5, Math.max(500, H * 2.2), Math.PI * 0.34, 0.55, 1.4);
       const t = (i + 1) / (spotCount + 1);
       sp.position.set(center.x + (t - 0.5) * size.x * 0.5, H - 8, center.z + (t - 0.5) * size.z * 0.5);
       sp.target.position.set(sp.position.x, 0, sp.position.z);
@@ -593,7 +649,7 @@ export function open3D(container, project, geo, opts = {}) {
     return data;
   };
 
-  if (typeof window !== 'undefined') { window.__okS = S; window.__okShot = S.snapshot; }
+  if (typeof window !== 'undefined') { window.__okS = S; window.__okShot = S.snapshot; window.__okScene = scene; }
 
   // بانوراما ٣٦٠ حقيقية: ٦ أوجه CubeCamera ثم إعادة إسقاط لتكوين equirectangular 2:1
   S.panorama = () => {

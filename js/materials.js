@@ -164,11 +164,11 @@ export function materials(quality = 'realistic') {
     wood: new THREE.MeshStandardMaterial({ map: woodMap, color: '#ffffff', roughness: hi ? 0.55 : 0.75, metalness: 0.03 }),
     door: new THREE.MeshStandardMaterial({ map: doorMap, color: '#ffffff', roughness: hi ? 0.42 : 0.7, metalness: 0.04 }),
     marble: new THREE.MeshPhysicalMaterial({
-      map: marbleMap, color: '#c9bfae', roughness: hi ? 0.16 : 0.34, metalness: 0.0,
-      clearcoat: hi ? 1 : 0, clearcoatRoughness: 0.08, envMapIntensity: hi ? 0.75 : 0.3,
+      map: marbleMap, color: '#6f675c', roughness: hi ? 0.34 : 0.5, metalness: 0.0,
+      clearcoat: hi ? 0.4 : 0, clearcoatRoughness: 0.2, envMapIntensity: hi ? 0.45 : 0.25,
     }),
     quartz: new THREE.MeshPhysicalMaterial({
-      map: quartzMap, color: '#d9d1c2', roughness: hi ? 0.18 : 0.35, metalness: 0.0,
+      map: quartzMap, color: '#ada392', roughness: hi ? 0.26 : 0.42, metalness: 0.0,
       clearcoat: hi ? 0.8 : 0, clearcoatRoughness: 0.12, envMapIntensity: hi ? 0.9 : 0.35,
     }),
     steel: new THREE.MeshStandardMaterial({ map: steelMap, color: '#dfe4ea', roughness: hi ? 0.22 : 0.4, metalness: 0.95, envMapIntensity: hi ? 1.2 : 0.5 }),
@@ -220,7 +220,7 @@ export function pbrMaterials(quality = 'realistic') {
   const M = {
     wood: mk('wood_body', { repeat: 1, color: '#8d7a66', roughness: 0.7 }),
     door: mk('wood_door', { repeat: 1, color: '#c9ab84', roughness: 0.58 }),
-    marble: mk('marble', { repeat: 1, color: '#7d7365', roughness: 0.62, physical: true }),
+    marble: mk('marble', { repeat: 1, color: '#8d8478', roughness: 0.62, physical: true }),
     tiles: mk('tiles', { repeat: 1, color: '#efece5', roughness: 0.55 }),
     steel: mk('metal', { repeat: 1, color: '#dfe4ea', roughness: 0.45, metalness: 0.85 }),
     paint: new THREE.MeshStandardMaterial({ color: '#efe9df', roughness: 0.92, metalness: 0 }),

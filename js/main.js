@@ -198,25 +198,23 @@ function demoProject() {
   add('base', w1, 120, 60);
   add('base', w1, 180, 80);
   add('base', w1, 260, 60);
-  add('base', w1, 320, 60);
   // وحدات علوية فوق نفس الصف (ما عدا فوق الشفاط)
   add('wall', w1, 0, 60);
   add('wall', w1, 60, 60);
   add('wall', w1, 120, 60);
   add('wall', w1, 180, 80);
-  add('wall', w1, 260, 60);
   // الوحدة الطويلة (الثلاجة) على الحيطة الجانبية عند الركن
-  add('tall', w1, 380, 70);
+  add('tall', w2, 210, 70);
   // ديكور وأجهزة
   p.decor = p.decor || [];
   const dec = (type, wallId, offset) => p.decor.push({ id: uid(), type, wallId, offset, qty: 1, price: 0 });
   dec('sink', w1, 90);    // فوق الوحدة ٧٠–١٣٠
-  dec('hob', w1, 320);    // فوق الوحدة ٢٧٠–٣٣٠
-  dec('hood', w1, 320);
+  dec('hob', w1, 260);    // فوق الوحدة ٢٧٠–٣٣٠
+  dec('hood', w1, 260);
   // شباك على الحيطة المقابلة + باب على الحيطة الجانبية
   p.openings = p.openings || [];
-  p.openings.push({ id: uid(), type: 'window', wallId: w2, offset: 40, width: 170, height: 130, sill: 95 });
-  p.openings.push({ id: uid(), type: 'door', wallId: w2, offset: 120, width: 90, height: 210, sill: 0 });
+  p.openings.push({ id: uid(), type: 'window', wallId: w1, offset: 330, width: 130, height: 125, sill: 100 });
+  p.openings.push({ id: uid(), type: 'door', wallId: walls[3].id, offset: 120, width: 90, height: 210, sill: 0 });
   return p;
 }
 
