@@ -1,0 +1,15 @@
+Presentation
+
+ :: Presentation :: 
+
+![KitchenDraw : kitchen and bathroom design software](https://www.kitchendraw.com/images/viewsoft.jpg) 
+
+ KitchenDraw – so easy to use! Cabinets are placed using the "drag and drop" method, just as you would with paper patterns on a sheet of paper. Linear objects such as worktops, plinths, cornices or light pelmets are set up automatically.
+
+Save time with KitchenDraw! All the elements of the project file are set up in parallel (plan, elevations, 3D perspectives, estimate, etc.). Any modification made in one of them is automatically reflected in all the others. A complete project file takes between 15 minutes and 1 hour to draw up.
+
+You can do everything with KitchenDraw!
+
+You can easily create even complex room layouts (including for example rounded walls, beams, staircases, pillars, etc.) and freely arrange them thanks to KitchenDraw's powerful functions and to a variety of parametric objects available in catalogs. You can even create your own cabinetry catalogs, using our revolutionary Mobiscript software!
+
+Produce professional documents with KitchenDraw! With KitchenDraw, you can draw up complete and professional project files, giving you a decisive advantage over competitors! The technical documents produced with KitchenDraw are also invaluable when it comes to installation.

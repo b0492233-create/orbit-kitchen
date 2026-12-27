@@ -1,0 +1,151 @@
+KitchenDraw - Online training (tutorial - opening an already existing project)
+
+ :: Online training :: Tutorial - Opening an already existing project
+
+| 1. To runKitchenDraw |
+| --- |
+| 2. To open a project (scene) |
+| 3. To view the project in perspective |
+| 4. To change the point of view |
+| 5. To change the lighting parameters |
+| 6. To set up the zoom |
+| 7. To change the fronts model of the kitchen |
+| 8. To undo the last operation |
+| 9. To return to the top view |
+
+ 1. To run KitchenDraw 
+
+Once in Windows :
+
+- Click on the [Start] button on the "tasks bar" and wait until the menu opens. 
+- Select the Programs line, then in the sub-menu which appears, select the KitchenDraw line. A new sub-menu displays the list of the applications belonging to the KitchenDraw group.
+- Select the KitchenDraw line. 
+
+Topics ![](https://www.kitchendraw.com/images/puce.gif) Installation ![](https://www.kitchendraw.com/images/puce.gif) Tutorial 
+
+| ![](https://www.kitchendraw.com/images/puce.gif) | 1 : Opening an already existing project |
+| --- | --- |
+| ![](https://www.kitchendraw.com/images/puce.gif) | 2 : Creation of a new project |
+| ![](https://www.kitchendraw.com/images/puce.gif) | 3 : Modifying a project |
+
+ ![](https://www.kitchendraw.com/images/puce.gif) How to? ![](https://www.kitchendraw.com/images/puce.gif) Advanced features ![](https://www.kitchendraw.com/images/puce.gif) Photorealism ![](https://www.kitchendraw.com/images/puce.gif) Catalog edition
+
+A few seconds later, the KitchenDraw window appears.
+
+2. To open a project (scene)
+
+To open a project that is already present on your computer :
+
+- In the File menu choose the Open command, or click on the ![KitchenDraw, icone ouvrir](https://www.kitchendraw.com/images/Image16.gif) icon. The Open dialog box appears. . 
+- Select the "EXEMPLE 1" project and then click on the "OK" button, or hit the ENTER key. 
+
+Loading the project may take a few seconds depending on its complexity but the project will appear on the screen in top view.
+
+3. To view the project in perspective
+
+The "realistic perspective" takes longer to calculate than a "wireframe (or transparent) perspective" but it produces a much better rendering. 
+
+- Choose View | Realistic perspective, or click on the ![KitchenDraw, icone perspective realiste](https://www.kitchendraw.com/images/Image17.gif) icon. 
+
+The computer then 'calculates' the perspective view. This operation can last a few seconds. You can see the progress of the calculation in the 'state' bar located in bottom of the KitchenDraw window. 
+
+4. To change the point of view
+
+The point of view can be modified by using the scroll bars located at the right hand side and the bottom of the drawing.
+
+The horizontal bar on the bottom is used if you wish to turn the kitchen around.
+
+The vertical bar on the right hand side is used if you wish to see views from above.
+
+CAUTION : there is a second vertical bar located above the main one, it regulates the focal length similar to a camera, do not touch it at the moment.
+
+To carry out a slight rotation from the point of view :
+
+- Click on one of the two arrows located at each end of the scroll bar. 
+
+To carry out a more significant rotation from the point of view :
+
+- Click in the area between the scroll bar arrows, the kitchen will move accordingly. 
+
+To adjust the point of view dynamically :
+
+1. Place the mouse pointer on the cursor of the scroll bar,
+2. Press on the left mouse button and hold it down,
+3. Gently drag the cursor along the bar and you will see the point of view change,
+4. Release the left mouse button when you are satisfied with the new point of view.
+
+After a short time after a re-calculation of the perspective, the new image appears.
+
+5. To change the lighting parameters
+
+You can change the lighting in the kitchen in two basic ways :
+
+- Like the light and contrast on a TV set, 
+- To give a more realistic effect you can alter the luminous rays or sunrays at various angles. 
+
+To change the lighting :
+
+1. Choose View | Light source. The Light source dialog box then appears on the screen..
+2. Change the light settings using the scroll bars. The display area in the center of the dialog box shows the impact of these modifications, especially relating to the settings of the angles of the sunrays which are affected by use of the scroll bars located on the right hand side and bottom of the display area.
+3. Click on the "Test" button if you wish to try the new settings on the current perspective view without loosing the original settings.
+4. Repeat steps 2 and 3 until you are satisfied with the lighting.
+5. Click on the "Set default" button so that the adjustments are memorized and are applied by defect on any future projects.
+6. Click on "OK" to validate new adjustments, or "Cancel" to return to original adjustments.
+
+6. To set up the zoom
+
+It is possible to zoom in or out on various views eg. top view, elevations or perspectives. The following describes how to do this.
+
+To zoom in on any part of the plan :
+
+1. Choose Zoom | Enlarge, or click on the ![KitchenDraw, icone zoom](https://www.kitchendraw.com/images/Image18.gif) icon.
+2. Stretch a rectangle over the area which you want to enlarge. (To do this, place the mouse pointer on a point representing one of the corners of the rectangle to cover the area which you want to enlarge, press on the left hand mouse button and hold it down, move the mouse pointer to a position to represent the opposite corner and then release the mouse button). 
+
+To show most of the plan :
+
+- Choose Zoom | Reduce, or click on the ![KitchenDraw, icone zoom](https://www.kitchendraw.com/images/Image19.gif) icon, or hit the F7 key. 
+
+To display the plan in full :
+
+- Choose Zoom | Adjusted, or click on the ![KitchenDraw, icone zoom](https://www.kitchendraw.com/images/Image20.gif) icon, or hit the F8 key. 
+
+To return to the previous zoom settings :
+
+- Choose Zoom | Previous, or click on the ![KitchenDraw, icone zoom](https://www.kitchendraw.com/images/Image21.gif) icon. 
+
+To cut out part of the plan : 
+
+1. Choose Zoom | Cut out. The mouse pointer transforms into a small frame.
+2. Stretch a rectangle over the area you want to cut out. Notice : The Zoom | Enlarge, Zoom | Initial and Zoom | Adjusted commands cancel the effect of the Zoom | Cut out command.
+
+To display the plan on full screen :
+
+- Choose Zoom | Full screen. Notice : to return to a normal display mode, click on a mouse button, or press the ESCAPE key or on the space bar. 
+
+7. To change the fronts model of the kitchen
+
+It is possible at any time, no matter what view is displayed, to change the model front (ie the style of the kichen doors etc), by using the following procedure :
+
+1. Choose Scene | Generic finishes. The Generic finishes dialog box then appears on the screen.
+2. Look for the model box in the top right hand corner and click on the small black triangle : a list of all the models available in the current catalog appears.
+3. In this list, click on the "White melamine" model : in the graphics box below, a drawer front, door and corresponding glass door will appear.
+4. Notice the presence of 4 lines in the "Finishes and options" listbox. Each line represents the colour of a type of linear object (plinth, worktop, light pelmet and cornice). The first line, "Plinth colour", being already selected and the colour choices posted in the listbox located below being those which can be applied to the plinth.
+5. For example, click on the "white" colour choice. A small white rectangle, the BL code and the name of the colour are then displayed on the right of the "Plinth colour" line and the following line, "Worktop colour", is automatically selected.
+6. Repeat step 5 until the colours of all the linear objects are set up as you would like. Notice : if you wish to reconsider a colour choice, just click on the line corresponding to the type of linear object in the "Finishes and options" listbox, then click on the new colour in the listbox below.
+7. Click on the "OK" button, or hit the ENTER key.
+
+The perspective is redrawn with the new fronts and colours and, if the new model belongs to a different price column, the total price of the project visible on the right hand side of the state bar is updated.
+
+8. To undo the last operation
+
+To cancel your last immediate operation (in the event of a mistake) :
+
+- Choose Edit | Undo, or click on the ![KitchenDraw, icone annuler](https://www.kitchendraw.com/images/Image22.gif) icon. 
+
+Notice : only the last operation can be cancelled by this command ; to run it twice is equivalent to do nothing.
+
+9. To return to the top view
+
+- Choose View | Top view, or click on the ![KitchenDraw, icone vue de dessus](https://www.kitchendraw.com/images/Image23.gif) icon. 
+
+![KitchenDraw, Kitchendraw, kitchen and bathroom design software](https://www.kitchendraw.com/images/kitchendraw_titlebottom.gif) Copyright © 2000-2013 KitchenDraw. All rights reserved. Send all questions and comments regarding this site's construction to webmaster@kitchendraw.com Home l Site Map l Contact us l General Disclaimer l Privacy Policy

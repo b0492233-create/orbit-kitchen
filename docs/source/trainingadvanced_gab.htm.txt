@@ -1,0 +1,355 @@
+KitchenDraw
+
+ :: Online training :: Advanced features - Using the shapes 
+
+| 1. What's a shape ? |
+| --- |
+| 2. To draw a shape |
+| 3. To edit a shape |
+| 4. To insert a point into a shape |
+| 5. To select points of shape |
+| 6. To cut a shape in two parts and to weld two shape ends |
+| 7. To use shapes |
+
+1. What's a shape ? 
+
+A shape is a KitchenDraw tool used when placing plane objects (tiled areas, special worktops, etc.) or linear objects (plinths, cornices, etc). It creates before the installation of the objects a border within which to place the objects.
+
+Shapes can be drawn in top view, in elevation view and even in perspective view.
+
+A shape is composed of a point sequence represented by small squares, the first one being a little larger than the others. 
+
+Topics ![](https://www.kitchendraw.com/images/puce.gif) Installation ![](https://www.kitchendraw.com/images/puce.gif) Tutorial ![](https://www.kitchendraw.com/images/puce.gif) How to? ![](https://www.kitchendraw.com/images/puce.gif) Advanced features 
+
+| ![](https://www.kitchendraw.com/images/puce.gif) | 1 : Using the shapes |
+| --- | --- |
+| ![](https://www.kitchendraw.com/images/puce.gif) | 2 : Using the square |
+| ![](https://www.kitchendraw.com/images/puce.gif) | 3 : Personalizing the Word documents |
+
+ ![](https://www.kitchendraw.com/images/puce.gif) Photorealism ![](https://www.kitchendraw.com/images/puce.gif) Catalog edition
+
+These points are connected to each other by thick segments. The end of these segments is equipped with an appendix which plays a double role: it can be used to distinguish the end of a segment from its origin and thus to quickly visualize the order of the points in the shape; it is also used when placing linear objects to specify the direction the linear objects will take along the shape (placed on the left hand side of the shape or on the right hand side).
+
+The shapes do not appear on the printed outputs.
+
+If there are several shapes in the scene, the active shape is the last shape placed or the last selected one.
+
+![KitchenDraw, gabarit actif](https://www.kitchendraw.com/images/image002.gif) Active shape 
+
+2. To draw a shape
+
+Creating of a shape entering each point
+
+Choose Shape | Add or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image007.gif) icon. The mouse pointer is then changed into a small square. At this stage, you can cancel the operation in progress while clicking on the right button of the mouse or while pressing on the ESCAPE key.
+
+Place the mouse pointer where the first point of the shape should be.
+
+Press on CTRL key if you wish to disable the attraction effect of magnetic points.
+
+Click on the left mouse button. A small hollow square appears in the place of the mouse pointer (or near if there was attraction on a magnetic point). Notice that a rubber band now connects the center of the small hollow square to the mouse pointer, and that this rubber band is constrained to the horizontal, vertical, or 45 degrees direction according to the position of the mouse pointer. Also notice that a small window is displayed at the top and in the center of the working area. It enables you to specify the length of the next segment as well as the inside angle between the next segment and the preceding one.
+
+Notice : Press on ALT key if you wish to relieve the angular constraint of the rubber band. 
+
+Place the mouse pointer on the place where the next point of the shape should be and click on the left mouse button. - Or - Move the mouse pointer so that the orientation of the segment to be placed is correct, then type the length of the segment expressed in measuring units of the scene, and finally press on the ENTER key. - Or - Type the length of the segment expressed in measuring units of the scene, press on the TAB key to get into the angle text area, then type the inside angle between the segment to be placed and the preceding one, and finally press on ENTER key.
+
+Notices : 
+
+You can rotate the segment by 45 degrees clockwise (alternatively counterclockwise) while pressing on the PAGE UP key (alternatively PAGE DOWN key).
+
+If you wish to remove the last point of the shape, click on the right button of the mouse or press on the BACK SPACE key often materialized by an arrow directed towards the left. This operation can be carried out several times consecutively and finally can lead to the cancellation of the shape creation function.
+
+Repete step 5 until all the shape points are entered.
+
+To finish the shape, bring the mouse pointer to the last point of the shape and click on the left mouse button, or press on ESCAPE key.
+
+Notice : If you wish to add points to a shape, double click on the first or on the last point of this shape and add points as indicated above (step 5). 
+
+ Creating a rectangular shape with the mouse
+
+Choose Shape | Generate | Rectangle or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image056.gif) icon. The mouse pointer changes form.
+
+Stretch a rectangle in order to delimit the shape which you want to create. To do that, bring the mouse pointer to one of the corners, press on the left button of the mouse and keep it down, move the mouse pointer to the opposite corner and finally release the left button of the mouse.
+
+Notice : The corner of the rectangle that you will click in first will be the starting point of the shape. This is important if you then wish to place tiles or plan articles with a grain direction inside this shape. Indeed, the first segment of the shape indicates the position and orientation of the tiles or the direction of the grain. 
+
+ Creating a rectangular shape with the square in a corner
+
+Position the square where you want to place one of the corners of the rectangular shape and direct the square in the direction which you want the shape to follow.
+
+Choose Shape | Generate | Rectangle square or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image009.gif) icon. The " Width " and " Depth " text areas are then displayed. The " Width " text area represents the dimension of the shape along the large arm of the square and " Depth " along the small arm.
+
+Enter the " Width " and " Depth " of the shape in measuring units of the scene.
+
+Click on the « OK » button, or hit the ENTER key.
+
+ Creating a rectangular shape with the square in the cente
+
+Position the square where you want to place the center of the rectangular shape and direct the square in the direction which you want shape to follow.
+
+Choose Shape | Generate | Rectangle square centered or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image010.gif) icon.
+
+Indicate " Width " and " Depth " of the shape in measuring units of the scene.
+
+Click on the « OK » button, or hit the ENTER key.
+
+ Creating an elliptic shape with the square "in a corner"
+
+Position the square where you want to place one of the corners of the rectangle including the ellipse and direct the square in the direction which you want the shape to follow.
+
+Choose Shape | Generate | Ellipse square or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image011.gif) icon. The " Width ", " Depth " and "Segments" text areas are then displayed. The " Width " text area represents the dimension of the ellipse axis which is parallel to the large arm of the square, " Depth " the dimension of the ellipse axis which is parallel to the small arm of the square, and "Segments" the number of line segments generated to draw the ellipse.
+
+Enter the parameters necessary for the generation of the elliptic shape.
+
+Click on the « OK » button, or press on the ENTER key.
+
+ Creating an elliptic shape with the square in the center
+
+1. Position the square where you want to place the center of the elliptic shape and direct the square in the direction which you want the shape to follow.
+2. Choose Shape | Generate | Ellipse square centered or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image012.gif) icon.
+3. Enter the parameters necessary for the generation of the elliptic shape.
+4. Click on the « OK » button, or press on the ENTER key.
+
+ Copying the shape of the active object
+
+1. Set the object from which you want to copy the shape as the active object of the scene.
+2. Choose Object | Shape.
+
+In the case of a standard object (not a plan or a linear object), the recovered shape is the selection polygon in top view and the including rectangle in elevation view.
+
+In the case of a plan or linear object it's the shape that was used to build it.
+
+In the case of a wall pertaining to a sequence of bound walls, the recovered shape is that which describes the wall sequence.
+
+ Copying the shapes of the selected objects
+
+1. Select the objects from which you want to copy the shapes.
+2. Choose Shape | Generate | From selection, or click on the ![](https://www.kitchendraw.com/images/image008.gif) icon.
+
+ Generating vertical shapes from a horizontal shape (extrusion)
+
+1. If there are several shapes in the scene, select one point of the shape you want to extrude to be sure it is the active shape.
+2. Choose Shape | Generate | Vertical shapes or click on the ![](https://www.kitchendraw.com/images/image049.gif) icon. The " Bottom " text area represents the altitude of the bottom of the generated vertical shapes, the "Top" text area, the altitude of the top of the generated vertical shapes and the "Overflow" text area the thickness of the plane objects which will be placed inside these shapes (for example tiling). If a nonnull overflow value is specified, KitchenDraw carries out before the extrusion a shortening of certain segments of the active shape so that no percussion happens between plane articles placed inside the vertical shapes resulting from the extrusion.
+3. Enter the parameters and validate. ![KitchenDraw, generation d'un gabarit vertical rectangulaire](https://www.kitchendraw.com/images/image051.gif)
+
+At the end of the operation, a rectangular vertical shape is generated for each horizontal segment of the active shape.
+
+Caution : Only horizontal shapes can be vertically extruded.
+
+3. To edit a shape 
+
+The shapes editing functions are described hereafter :
+
+ Undoing of the last operation on shapes 
+
+- Choose Shape | Cancel, or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image014.gif) icon.
+
+Notice : This function has only one level; thus, if you run the function twice you will get the shapes back in their initial state.
+
+ Deleting the active shape
+
+1. If there are several shapes in the scene, select one point of the shape which you want to delete so that it becomes the active shape.
+2. Choose Shape | Delete active shape, or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image024.gif) icon.
+
+ Deleting all the shapes of the scene
+
+- Choose Shape | Delete all shapes, or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image013.gif) icon.
+
+ Removing selected points of the active shape
+
+1. Select the points you want to remove on a shape. To see how to select several points of a shape, please refer to the To select points of a shape section later in this document. 
+2. Choose Shape | Delete selected points, or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image031.gif) icon, or hit the DEL key.
+
+ Reverting the active shape
+
+1. If there are several shapes in the scene, select one point of the shape which you want to revert so that it becomes the active shape.
+2. Choose Shape | Revert, or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image025.gif) icon.
+
+The first point of the active shape becomes the last, and vice versa.
+
+ Looping the active shape
+
+1. If there are several shapes in the scene, select one point of the shape which you want to loop so that it becomes the active shape.
+2. Choose Shape | Loop, or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image026.gif) icon.
+
+The last point of the shape is then confused with the first.
+
+ Joining two ending segments
+
+1. Select the first or the last point of a shape.
+2. In addition, select the first or the last point of another shape. To see how to select several points of a shape, please refer to the To select points of a shape, section later in this document. Notice : the two selected points can also be the first and the last point of the same shape. 
+3. Choose Shape | Join ends, or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image027.gif) icon.
+
+![KitchenDraw, jonction des extremites d'un gabarit](https://www.kitchendraw.com/images/image029.gif)
+
+Cutting shapes out
+
+1. Select the point of the shape where the cutting should occur. 
+2. According to the form of cutting, choose : Shape | Cut out | Rectangle, or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image052.gif) icon, - Or - Shape | Cut out | Bevel, or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image053.gif) icon , - Or - Shape | Cut out | Round, or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image054.gif) icon , - Ou - Shape | Cut out | Ellipse, or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image055.gif) icon. 
+3. Enter the parameters required for the cutting: For a rectangle or bevel cutting, the " Dimension 1 " text area represents the length to be cut out along the segment before the selected point and the " Dimension 2 " text area , the length to be cut out along the segment after the selected point. For a rounded cutting, the " Radius " text area represents the radius of curvature. For a rounded or elliptic cutting, the " Segments " text area represents the number of line segments which must be drawn to simulate the round-off.
+4. Click on " OK " or press ENTER to validate.
+
+For an elliptic cutting, the dimensions of the cutting ellipse are defined by the size of the two segments surrounding the selected point, as well as by the angle they form together. Thus, the cutting is tangent to these two segments.
+
+ Substracting shapes from the active shape
+
+1. Select one point of the shape which you want to cut out so that it becomes the active shape. 
+2. Choose Shape | Combine | Substraction, or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image015.gif) icon. 
+
+![KitchenDraw, combinaison de gabarits](https://www.kitchendraw.com/images/image017.gif)
+
+ Union of all the shapes of the scene 
+
+- Choose Shape | Combine | Union, or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image018.gif) icon .
+
+![gabarits](https://www.kitchendraw.com/images/image020.gif)
+
+ Intersection of the active shape with the other shapes
+
+1. Select one point of the shape which you want to cut out so that it becomes the active shape.
+2. Choose Shape | Combine | Intersection, or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image021.gif) icon .
+
+![KitchenDraw, intersection du gabarit actif avec les autres gabarits](https://www.kitchendraw.com/images/image023.gif) 
+
+ Changing the length of a segment 
+
+1. Select the end point of the segment for which you want to modify the length.
+2. Choose Shape | Modify | Length or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image040.gif) icon. The " Length " text area represents the length of the segment: it is initialized with the current length of the segment. The " Move " text area represents the relative length modification to apply to the segment: it is initialized to zero. A positive value of " Move " involves a lengthening of the segment and a negative value a shortening. Notice that a change in one text area causes a dynamic update of the other. 
+3. Enter, either the new length of the segment in the " Length " text area, or the value of its lengthening (positive value) or of its shortening (negative value) in the " Move " text area, then validate.
+
+ Changing the angle between two segments
+
+1. Select the point joining the segments for which you want to modify the inside angle.
+2. Choose Shape | Modify | Angle or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image041.gif) icon . The " Angle (°)" text area represents the inside angle between the two segments (expressed in degrees): it is initialized with the current value of the inside angle. The " Delta (°)" text area represents the angle variation to apply: it is initialized to zero. Notice that a change in one text area causes a dynamic update of the other.
+3. Enter, either the new inside angle in the " Angle (°)" text area, or the value of the angle variation in the " Delta (°)" text area, then validate.
+
+ Changing the angle between two segments using triangulation
+
+1. Select the point joining the segments for which you want to modify the inside angle.
+2. Choose Shape | Modify | Angle from triangulation or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image042.gif) icon . The " Dimension 1 " text area (alternatively " Dimension 2") represents a measurement taken on the segment before (alternatively after) the selected point, and the " Cord " text area represents the measurement forming a triangle with both others. The measurement of these three values makes it possible to determine the inside angle between the two segments joining at the selected point. 
+3. Enter the three triangulation measurements and validate. 
+
+ Overflow
+
+1. Select the points defining the consecutive (or not) segments on which to apply an overflow. To see how to select several points of a shape, please refer to the To select points of a shape section later in this document.
+2. Choose Shape | Modify | Overflow, or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image034.gif) icon . The " Overflow " text area represents the overflow value expressed in measuring units of the scene. A positive value causes an overflow in the direction of the appendices segments, and a negative value, an overflow in the opposite direction.
+3. Enter the overflow value, then validate.
+
+This type of overflow causes a modification of the angles if those are not multiples of 90°, as shown below :
+
+![KitchenDraw, debord](https://www.kitchendraw.com/images/image036.gif) Overflow
+
+ Overflow with respect of the angles
+
+1. Select the points defining the segments on which to apply an overflow. To see how to select several points of a shape, please refer to the To select points of a shape section later in this document. 
+2. Choose Shape | Modify | Overflow respecting the angles, or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image037.gif) icon. The " Overflow " text area represents the overflow value expressed in measuring units of the scene. A positive value causes an overflow in the direction of the appendices segments, and a negative value, an overflow in the opposite direction.
+3. Enter the overflow value, then validate.
+
+This type of overflow preserves the angles before and after the segments where the overflow applies, as shown below :
+
+![KitchenDraw, debord avec respect des angles](https://www.kitchendraw.com/images/image039.gif) Débord
+
+ Generating of a rectangular projection
+
+1. Select the two points defining the segment from which you want to generate a rectangular projection. To see how to select several points of a shape, please refer to the To select points of a shape section later in this document.
+2. Choose Shape | Modify | Rectangular projection or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image043.gif) icon. The "Overflow" text area represents the depth of the projection.
+3. Enter the value of the overflow, then validate
+
+ Generating of a circular projection
+
+1. Select the two points defining the segment from which you want to generate a circular projection. To see how to select several points of a shape, please refer to the To select points of a shape section later in this document.
+2. Choose Shape | Modify | Circular projection or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image044.gif) icon. The " Depth " text area represents the maximum ordinate of the projection and the " Segments " text area the number of line segments used to draw the arc of circle.
+3. Enter the value of the depth and the number of segments to be generated, then validate.
+
+ Flat extrusion of the active shape
+
+1. If there are several shapes in the scene, select one point of the shape which you want to extrude so that it becomes the active shape.
+2. Choose Shape | Modify | Flat extrusion or click on the ![KitchenDraw, icone gabarit](https://www.kitchendraw.com/images/image046.gif) icon . The " Overflow " text area represents the depth of the extrusion.
+3. Enter the value of the overflow, then validate.
+
+![KitchenDraw, extrusion plane du gabarit actif](https://www.kitchendraw.com/images/image048.gif) Overflow
+
+4. To insert a point into a shape
+
+To insert a point before or after a point of a shape :
+
+1. Select the point of the shape before or after which you want to insert a new point.
+2. Press on SHIFT key and hold it down.
+3. Place the mouse pointer on the point which you selected at step 1.
+4. Click on the left mouse button and hold it down.
+5. If you wish to insert the new point before the selected point, move the cursor of the mouse towards the point preceding the selected point, - Or - If you wish to insert the new point after the selected point, move the cursor towards the point following the selected point.
+6. Bring the mouse pointer to the position of the new point,
+7. Release the left mouse button,
+8. Release the SHIFT key.
+
+5. To select points of a shape 
+
+Some shape editing functions require that one or several shape points be selected first. 
+
+There are two different ways to select several points of shape: pressing on SHIFT key (multi selection mode), or stretching a rectangular "lasso" around the points. This last method is particularly useful when many points located in the same area must be selected, for example the points of a curved portion.
+
+If there are several shapes in the scene, the last shape from which a point is selected becomes the active shape.
+
+ Selecting a point of a shape
+
+To select only one point of a shape
+
+- Click inside the hollow square which marks its position.
+
+ The hollow square is then changed into a full square, thus indicating its selected state. 
+
+Notice : When you select a point on the shape, the previously selected points lose their selection state automatically. 
+
+ Selecting several points of a shape
+
+To select several points of a shape
+
+1. Press on SHIFT key and hold it down. This action puts the software into the multi selection mode.
+2. Click inside the hollow square which marks the position of one of the points which you want to change the state of selection. If this point was already selected, it loses its selection state.
+3. Repeat step 2 until all the desired points are selected.
+4. Release the SHIFT key.
+
+ Selecting points of a shape with a « lasso » 
+
+To select points of a shape with a "lasso" 
+
+1. If you want to preserve the already selected points, press on SHIFT key and hold it down.
+2. Place the mouse pointer in a corner of the rectangular "lasso" which you wish to draw.
+3. Press the left mouse button and keep it down.
+4. Drag the mouse pointer in direction of the opposite corner of the "lasso".
+5. The mouse pointer is changed into a selection hand and the " lasso " appears on the screen as an " elastic " dotted rectangle. 
+6. Release the left mouse button when the " lasso " completely surrounds the points to be selected.
+7. Repeat steps 2 to 7 until all the desired points are selected (SHIFT key still inserted).
+8. Release the SHIFT key if has been inserted at the beginning of the operation.
+
+Notice : Only the points of the active shape can be selected with the "lasso"; so, be sure before stretching the "lasso" that the shape you want to select is the active shape. To do that, just click on one of its points.
+
+6. Cut a shape in two parts and weld two shape ends
+
+Cut a shape in two parts
+
+To cut a shape in two parts 
+
+- Double click inside the square that is located in between two shape segments.
+
+The small square then turns into a bigger square with a small square inside. It shows this point is now the starting point of a shape and the ending point of another shape. 
+
+ Weld two shape ends
+
+To weld two shape ends
+
+- Double click inside the square where the two shape ends joint.
+
+After this operation, the two shapes only make one shape. 
+
+Notice : These functions are usefull for example if you wish to control the grain direction or the position and orientation of tiles changing the starting point (so the first segment) of a shape. To do this, you first have to cut the shape where the starting point of the shape should be and then to weld the shape where the previous starting point was.
+
+7. To use shapes
+
+The drawing of a shape is necessary before executing the following operations :
+
+- To place plan or linear articles,
+- To place multiple or cumulated dimensions.
+
+Shapes can also be used to place wall sequences.
+
+![KitchenDraw, Kitchendraw, kitchen and bathroom design software](https://www.kitchendraw.com/images/kitchendraw_titlebottom.gif) Copyright © 2000-2013 KitchenDraw. All rights reserved. Send all questions and comments regarding this site's construction to webmaster@kitchendraw.com Home l Site Map l Contact us l General Disclaimer l Privacy Policy

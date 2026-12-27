@@ -1,0 +1,234 @@
+KitchenDraw - Online training (tutorial - modifying a project)
+
+ :: Online training :: Tutorial - Modifying a project
+
+| 22. To select an object |
+| --- |
+| 23. To select several objects |
+| 24. To unselect all objects |
+| 25. To select several objects with the lasso |
+| 26. To move the selected objects |
+| 27. To rotate the selected objects |
+| 28. Other operations on the selected objects |
+| 29. To change the height of the "Window... " object |
+| 30. To change the color of all the walls |
+| 31. Other operations on the active object |
+
+ This page is devoted to the editing functions of KitchenDraw which are used to modify a scene. To put them into practice, we will base this module on the EXEMPLE 1 scene. First, open the EXEMPLE 1 scene as in section 2 of module 1. Before carrying out any operation on a set of objects in the scene (move, rotation, copy, suppression...), the objects should be selected first. 
+
+Topics ![](https://www.kitchendraw.com/images/puce.gif) Installation ![](https://www.kitchendraw.com/images/puce.gif) Tutorial 
+
+| ![](https://www.kitchendraw.com/images/puce.gif) | 1 : Opening an already existing project |
+| --- | --- |
+| ![](https://www.kitchendraw.com/images/puce.gif) | 2 : Creation of a new project |
+| ![](https://www.kitchendraw.com/images/puce.gif) | 3 : Modifying a project |
+
+22. To select an object
+
+Select for example the table. To do that :
+
+1. Bring the mouse pointer over the rectangle symbolizing the tablee,
+2. Click on the left mouse button until the desired object is marked with small black squares and flickers.
+
+If several objects are the on top of each other, the first click will select the highest object, the next click will select the object just below (if the mouse pointer did not move between the two clicks), and so on.
+
+You can select an object the same way in elevation or in perspective view.
+
+23. To select several objects
+
+The preceding method can't be used to select more than one object because the first object will be deselected as the next object is selected. To select several objects :
+
+1. Press the SHIFT key and hold it down,
+2. Bring the mouse pointer over one of the chairs,
+3. Click with the left mouse button until the desired object is selected,
+4. Repeat steps 2 and 3 for all the objects to be selected,
+5. Release the SHIFT key.
+
+ Select the chairs using this method then the snack set in addition to the already selected table. 
+
+Please notice that the last selected object flickers whereas the others are simply marked with small black squares: it is the active object which is active, its name, dimensions and altitude indicated in the state bar located in bottom of the KitchenDraw window. The commands of the Object menu can apply only to the active object of the scene because they can apply to only one object at a time.
+
+24. To unselect all objects
+
+If you want no object to be actively selected :
+
+1. Bring the mouse pointer outside of all objects,
+2. Click the left mouse button.
+
+Notice if the scene has a floor (and/or a ceiling), you do not have to click outside it ; it is enough to click more than 35 cm from the edges.
+
+25. To select several objects with the lasso
+
+To select all the objects which are entirely located in a rectangular area of the scene :
+
+- Stretch a rectangle to cover the zone containing the objects to be selected. To do that, place the mouse pointer on one of the corners of the chosen area, press on the left mouse button and hold it down, move the mouse pointer to the opposite corner of the desired area and release the mouse button.
+
+Use this method to select the table and the chairs.
+
+26. To move the selected objects
+
+Once you have selected a set of objects, there are various manners to move them.
+
+To carry out a move " with the mouse " :
+
+1. Bring the mouse pointer over one of the selected objects,
+2. Press on the left button of the mouse and keep it down,
+3. Drag the mouse pointer to the place where you wish to move the selected objects. Notice that the mouse pointer is transformed into a small open hand and that the silhouette of the selected objects moves with it Notice It is possible to rotate the silhouette by 45 degrees steps to the right during its displacement clicking on the right button of the mouse (while maintaining the left button down). 
+4. Release the left button of the mouse when the selected objects reach the desired position.
+
+To carry out a move of a specified value in a given direction :
+
+1. Choose Selection | Move or click on the ![KitchenDraw, icone deplacer](https://www.kitchendraw.com/images/icon_move.gif) icon, A small cross then appears beside the mouse pointer.
+2. Indicate the direction of the move without worrying about its value for the moment. To do that : 
+
+1. Place the mouse pointer on a magnetic point of the scene to mark the origin of the move (for example an edge of one of the selected objects),
+2. Press on the left mouse button and keep it down, 
+3. Bring the mouse pointer on another magnetic point of the scene. The elastic segment which appears specifies the direction of the move.
+4. Release the left mouse button. The Distance dialog box appears. It contains the length of the elastic segment 
+3. Replace the length with the value required for the move,
+4. Click on " OK ", or press on the ENTER key to validate the move.
+
+Then, the selected objects move by the specified distance.
+
+To carry out a adjustment : 
+
+1. Choose Selection | Move or click on the ![KitchenDraw, icone deplacer](https://www.kitchendraw.com/images/icon_move.gif) icon, A small cross then appears beside the mouse pointer.
+2. Bring the mouse pointer on the origininating point of the move (generally a point on the edge of one of the selected objects), 
+3. Press on the left mouse button and keep it down, 
+4. Bring the mouse pointer to the destination point of the move, ,
+5. Release the left mouse button. The Distance dialog box appears. It contains the length of the move.
+6. Click on " OK ", or press on the ENTER key to validate the move.
+
+Then, the selected objects move so that the origininating point joins the destination point.
+
+27. To rotate the selected objects
+
+Once you have selected a set of objects, there are various ways to rotate them.
+
+To rotate the selected objects of 90 degrees on the right :
+
+- Choose Selection | Rotate 90° or click on the ![KitchenDraw, icone faire pivoter](https://www.kitchendraw.com/images/icon_rotate90.gif) icon. 
+
+To rotate the selected objects by a specified angle :
+
+1. Choose Selection | Rotate or click on the ![KitchenDraw, icone faire pivoter](https://www.kitchendraw.com/images/icon_rotate.gif) icon, A round arrow then appears beside the mouse pointer.
+2. Place the mouse pointer on the point representing the rotation pivot,
+3. Press on the left mouse button and keep it down,
+4. Move the mouse pointer to another point in order to define the reference point for the rotation,
+5. Release the left mouse button.
+6. Move the mouse pointer in order to define the required rotation angle,
+7. Click on the left mouse button when the silhouette of the selected objects appears to be correctly directed, The Angle dialog box appears containing the value of the rotation angle.
+8. Modify the value of the angle if you wish to set a precise value,
+9. Click on " OK ", or press on the ENTER key to validate the rotation.
+
+28. Other operations on the selected objects
+
+Other operations can be carried out on the selected objects. To remove the selected objects :
+
+- Choose Edit | Remove or press on the DEL key.
+
+To hide the selected objects :
+
+- Choose Selection | Hide or click on the ![KitchenDraw, icone cacher](https://www.kitchendraw.com/images/icon_hide.gif) icon. 
+
+The hidden objects are not visible any more in the realistic views or on the printed outputs but they remain present in the pricing table (if they are billable). This function is useful to hide a wall or objects that mask a part of the scene which needs to be viewed.
+
+To show the selected objects : 
+
+- Choose Selection | Show or click on the ![KitchenDraw, icone montrer](https://www.kitchendraw.com/images/icon_show.gif) icon. 
+
+To open the doors of the selected objects : 
+
+- Choose Selection | Open or click on the ![KitchenDraw, icone ouvrir](https://www.kitchendraw.com/images/icon_open.gif) icon.
+
+The majority of the cabinets can be opened in order to see their interior equipment. To open one cabinet or two can also give more life to a perspective view.
+
+To close the doors of the selected objects : 
+
+- Choose Selection | Close or click on the ![KitchenDraw, icone fermer](https://www.kitchendraw.com/images/icon_close.gif) icon.
+
+To turn over (to symmetrize) the selected objects :
+
+1. Choose Selection | Turn over or click on the ![KitchenDraw, icone retourner](https://www.kitchendraw.com/images/icon_symetry.gif) icon. Two small triangles then appear beside the mouse pointer.
+2. Place the mouse pointer on the origining point of the segment which will define the axis of symmetry,
+3. Press on the left mouse button and keep it down,
+4. Place the mouse pointer on the destination point of the segment which will define the axis of symmetry,
+5. Release the left mouse button.
+
+Notice that the cabinets change direction of door-fitting and that their reference numbers also change. This symmetry function will be especially useful for you if you use KitchenDraw to design a point of sale or an exhibition stand.
+
+29. To change the height of the "Window 1 tilting casement " object 
+
+The height of the object " Window 1 tilting casement " is one of its attributes as are its width, its depth, its altitude (window-breast), its color, etc. The object attributes can be modified at any time in the following way :
+
+1. Select the object " Window 1 tilting casement " using the method described in the section 22,
+2. Choose Object | Attributes or click on the ![KitchenDraw, icone attributs](https://www.kitchendraw.com/images/icon_attributs.gif) icon, The Attributs dialog box then appears. If several objects are selected, it contains the attributes of the last object selected i.e. the active object (the object which flickers).
+3. Replace the height indicated in the " H " text area by the new value in millimetres.
+4. Click on " OK ", or press on the ENTER key to validate the change.
+
+The attributes of an object depend on the type of the object. Thus, the Attributs dialog box corresponding to a wall will be different from that corresponding to a piece of furniture or a dimension.
+
+Here is the meaning of some attributs that require further explanation :
+
+- Walls 
+
+- Begin height : height of the origin of a wall.
+- Height end : height of the end of a wall which would be different from the "Begin height" in the case of a " sloping " wall.
+- Cabinets 
+
+- Description : detailed description of the object which can be modified if the authorization has been given in the Setup | Pricing | Options dialog box. 
+- Heading : pricing table to which the object belongs. 
+- Marked : specifies if the object must have a label with a number or a reference (for top and elevation views).
+- Billed : if this box is checked, the object will not appear in the pricing table although it has a price. That makes it possible to use an billable object with a purely decorative aim..
+- Details : specifies if the graphic details of the object must be represented; for example, the legs for a cabinet.
+- To be ordered : if this box is checked, the object will be present in the pricing table and in the estimate but it will be absent of any purchase order to suppliers. That can be justified if the object is in stock.
+
+30. To change the color of all the walls
+
+The color of a wall in perspective is an attribute. Let us see how to modify the color of the active object and how to apply it to other objects.
+
+1. Select one of the walls of the scene,
+2. Choose Object | Attributs or click on the ![KitchenDraw, icone attributs](https://www.kitchendraw.com/images/icon_attributs.gif) icon ,
+3. Click on the " Modify " button corresponding to " Perspective color ", The Color dialog box appears.
+4. Define the color you wish using the test card or typing the RGB values. Note : if you wish to apply a textured color to the wall, you can choose it in the " Textures " combobox. Textures which hold a * are colourable. 
+5. Validate Color the dialog box,
+6. Click on the " Set default " button located in the " Style " area if you wish that this new color become the color by default for future wall.
+7. Choose " All " in the " Paste style " combobox to apply this new color to all the walls of the scene.
+8. Click on " OK ", or press on the ENTER key to validate the color change.
+
+Note : if you want to change the color of several walls but not all of them, you must select these walls first, change the color of the last selected wall (the active object) as indicated above, then choose "Selection" in the " Paste style " combobox before validating the Attributs dialog box.
+
+31. Other operations on the active object
+
+Other operations can be carried out on the active object.
+
+To include or not some components associated with the active object : 
+
+1. Choose Object | Components. The Components dialog box enables you to set as present or absent the components (objects) that are associated with the active object.
+2. Check the boxes corresponding to the components which you want to make present (visible in KitchenDraw) and uncheck the components that you want to make absent (invisible in KitchenDraw).
+3. Click on " OK ", or press on the ENTER key to validate your choice.
+
+Certain objects, when they are placed, automatically involve the installation of other objects which are associated to them. For example, a window involves the installation of a landscape image background, a projector simulating the sun, etc. Some components are actually placed by default and others are not but could be easily by checking the box which corresponds to them in the Components dialog box. 
+
+To change the finishes (fronts model, colours, handles, etc.) of the active object :
+
+1. Choose Object | Finishes The Finishes dialog box enables you to choose the fronts model (if the object depends on a model) as well as the colours and the type of handle.
+2. If the " Models " combobox is not grayed, change the fronts model if you wish,
+3. Choose in the choices list the choice which you want to assign to the finish selected in the "Finishes and options" listbox.
+4. Repeat step 3 for all the finishes or options which you want to change,
+5. If you wish to apply these new finishes to other objects of the scene : 
+
+- Choose " All " in the " Paste finishes " combobox to apply these new changes to all the objects of the scene belonging to the same family as the active object.
+- Or, choose " To identical ones " to apply these new finishes to all the objects of the scene belonging to the same family and having the same finishes as the active object. This is useful if the scene has objects of the same family but with different models or finishes.
+- Or, choose " Selection " to apply these new finishes to all the selected objects of the scene belonging to the same family as the active object.
+6. Click on " OK ", or press on the ENTER key to validate your choice.
+
+To see how the selling price of the active object is calculated : 
+
+- Choose Object | Price The Price dialog box enables you to see the various steps of the active object selling price calculation and to apply special pricing conditions to it (appreciations for adaptations, depreciations for exposed objects, price-cuts given by the salesman, etc).
+
+To apply special conditions on the selling price of the active object : 
+
+- Choose Object | Special conditions, The Special conditions dialog box enables you to apply special conditions to the selling price of the active object, as you can with the Price dialog box but with more discretion with respect to the customer (if they are at your side when you use KitchenDraw).
+
+![KitchenDraw, Kitchendraw, kitchen and bathroom design software](https://www.kitchendraw.com/images/kitchendraw_titlebottom.gif) Copyright © 2000-2013 KitchenDraw. All rights reserved. Send all questions and comments regarding this site's construction to webmaster@kitchendraw.com Home l Site Map l Contact us l General Disclaimer l Privacy Policy

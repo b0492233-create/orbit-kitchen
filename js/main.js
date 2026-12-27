@@ -304,6 +304,10 @@ async function init() {
 
 init();
 
+// للتشخيص والاختبار الآلي فقط
+window.__orbitState = state;
+window.__plan = plan;
+
 /* ---------------- أدوات عرض ---------------- */
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

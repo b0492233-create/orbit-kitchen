@@ -1,0 +1,399 @@
+KitchenDraw - Online training (how to?)
+
+ :: Online training :: How to? 
+
+| How to place a sequence of walls? |
+| --- |
+| How to lay tiles? |
+| How to personalize the icon bar? |
+| How to define purchase and selling prices as well as margins? |
+| How to define the initial selling prices of the articles? |
+| How to define prices with the generic catalog? |
+| How to modify the selling prices and to grant rebates? |
+| How to exploit cutting lists and bills of material? |
+| How to transfer scenes between accounts? |
+| How to transfer hours of use between accounts? |
+
+| ![](https://www.kitchendraw.com/images/upcadre.gif) | |
+| --- | --- |
+| | Topics ![](https://www.kitchendraw.com/images/puce.gif) Installation ![](https://www.kitchendraw.com/images/puce.gif) Tutorial ![](https://www.kitchendraw.com/images/puce.gif) How to? ![](https://www.kitchendraw.com/images/puce.gif) Advanced features ![](https://www.kitchendraw.com/images/puce.gif) Photorealism ![](https://www.kitchendraw.com/images/puce.gif) Catalog edition |
+| ![](https://www.kitchendraw.com/images/bottomcadre.gif) | |
+
+ How to place a sequence of walls?
+
+Select the top view, 
+
+ Choose Place | Walls, or click on the ![KitchenDraw, icone murs](https://www.kitchendraw.com/images/icon_walls.gif) icon, or press the F5 key. The mouse pointer is then changed into a small square. 
+
+Click on the starting point of the first or of the last wall to be placed. The wall parameters window appears in the working area and a "magnetic point" now connects the mouse pointer to the starting point of the wall. Notice : Press on ALT key if you wish the wall to be placed at an angle other than 90 or 45 degrees. 
+
+ Click on the ending point of the wall, - Or - 
+
+- Enter the length of the wall (shown in the wall parameters window),
+- Move the mouse cursor in the direction of the wall,
+- Hit the ENTER key to confirm.
+
+ - Or - 
+
+- Enter the length of the wall,
+- Hit the TAB key,
+- Enter the inside angle between the new wall and the previous one,
+- Hit the ENTER key to confirm. 
+
+ The silhouette of the wall is then drawn. 
+
+Repeat step 5 for all the walls of the sequence. 
+
+ Press on the ESCAPE key to stop the sequence, 
+
+ - Or - Click once again on the ending point of the last wall. The Walls dialogue window is then displayed on the screen. 
+
+Enter the thickness and the height for each wall, 
+
+Click on "OK" or hit the ENTER key to confirm.
+
+How to lay tiles?
+
+To lay tiles one by one :
+
+1. Choose "Top view" for floor tiling or "Elevation" for wall tiling,
+2. In the catalogs window, choose the type of tile to be laid,
+3. Tile size can be changed in the "W" or "D" text areas,
+4. Click in the preview zone and drag the outline of the tile to the desired position on the current view. If you want the tile to position itself automatically relative to an existing reference tile, have it overlap slightly the reference tile.
+5. Release the left mouse button. N.B. : do use the object duplication functions if you have many tiles to lay manually.
+
+To lay tiles inside one or several shapes :
+
+Choose "Top view" for floor tiling or "Elevation" for wall tiling.
+
+Create the area to be tiled with one or several shapes (Click here for detailed information on shapes) .
+
+The position and orientation of the tiles is controled with the square. In fact, you position and orient the square just like one of the tiles you want to lay (Click here to learn how to use the square). N.B. : If the square is not visible, the tiles will be oriented along the first segment of the shape and positioned relative to the first point of the segment). 
+
+In the catalogs window, choose the type of tile to be laid.
+
+Tile size can be changed in the "W" or "D" text areas.
+
+Confirm by clicking on the "Place now" button, by pressing the ENTER key, or by dragging and dropping the tile inside one of the shapes.
+
+ N.B. : If you confirm by dragging and dropping the tile, the tiles will be positioned and oriented relative to the outline (irrespective of the square being visible or not). 
+
+ For automatic tile laying : 
+
+Choose "Top view,
+
+Tracez un un ou plusieurs gabarits le long des murs, des cloisons ou des objets que vous souhaitez carreler. Ces gabarits indiquent les plans verticaux qui porteront les carreaux. Il ne s'agit pas, comme dans le cas precedent, de gabarits fermes a l'interieur desquels les carreaux seront places.
+
+ N.B. : The first point of a shape gives the starting point for tiling with entire tiles. The tiles are "folded" at the meeting point of two shape segments. Thus, if you want to start by laying a full tile in one of the corners of the room, you have to create two shapes starting from this corner, one along each wall. 
+
+Carry out the Scene | Automatic Tiling command,
+
+Click on the "Add above" button to add to the table a line representing a tiles row.
+
+In the catalogs window, choose the tile reference you want,
+
+Tile size can be changed in the "W" or "D" text areas,
+
+To lay tiles diagonally or at an angle of 90° relative to how they are displayed in the preview area to be found in the catalogs window, go to the Automatic Tiling dialog box and select the relevant option in the "Angle" column. The "Hori." option indicates that the long side of the tiles will be horizontal.
+
+Place the chosen tile in the selected tiles row by clicking on the "Place now" button of the catalogs Window or dragging and dropping the tile outline from the preview area directly to the selected line of the table.
+
+Place the chosen tile in the selected tiles row by clicking on the "Place now" button of the catalogs Window or dragging and dropping the tile outline from the preview area directly to the selected line of the table : 
+
+- Set the top and the bottom altitude of the tiles row
+- Set the bottom altitude and the height (or the number of tiles) of the tiles row
+- Set the top altitude and the height (or the number of tiles) of the tiles row
+
+Define with the "Ref." option box if the whole tiles are to be laid at the bottom or at the top of the tiles row (this is useful if there is not a whole number of tiles in the row),
+
+Repeat stages 4 to 10 for each of the tiles rows
+
+Confirm the tiling by clicking on the "Place now" button or by pressing the ENTER key.
+
+ When the surface(s) contained by the drawn shapes(s) are already tiled, the old tiles are removed before the new tiles rows are laid. 
+
+How to personalize the icon bar?
+
+1. Double-click the left mouse button in part of the icon bar which is not covered by an icon. A dialog box appears to reconfigure the icon bar.
+2. To add an icon select the icon to add in the " Available buttons " zone, select the icon in front of which you want to place the new icon in the " Buttons of the toolbar " zone, then click on " Add". To remove an icon select the icon to remove in the " Buttons of the toolbar " zone, then click on " Remove". To move an icon select the icon to move in the " Buttons of the toolbar " zone, then click on "Up" or "Down" as many time as necessary.
+
+How to define purchase and selling prices as well as margins?
+
+For catalogs where prices are Purchase Prices VAT excluded, the Selling Price (SP) of an item is given by multiplying the Catalog Price (CP) by the Point Value (PV), and then by :
+
+- either the Sales Coefficient Before Tax (SCBT) to change from the Purchase Price Before Tax to the Selling Price before tax,
+- or by the Sales Coefficient Inclusive of VAT [with tax] (SCWT) to change from the Purchase Price Before Tax to the Selling Price inclusive of VAT. The Basic Purchase Price (BPP) is the Catalog Price multiplied by Point Value. The Real Purchase Price (RPP) is the Catalog Price multiplied by Point Value and then by Purchase Coefficient (PC), the Purchase Coefficient being a discount relative to the Catalog Price. 
+
+SP (BT) = CP ? PV ? SCBT SP (BT) = CP ? PV ? SCWT / (1 + Vat rate) SP (WT) = CP ? PV ? SCBT ? (1 + Vat rate) SP (WT) = CP ? PV ? SCWT BPP (BT) = CP ? PV RPP (BT) = CP ? PV ? PC
+
+For catalogs where prices are Selling Prices, the selling price of articles is worked out in the same way as above, but there remains only one kind of purchase price.
+
+BPP (BT) = RPP (BT) = CP ? PV ? PC
+
+For catalogs where prices are Purchase and Selling Prices, the Selling Price is taken directly from the catalog, irrespective of any Point Value or Sales Coefficient. The Basic Purchase Price is worked out as in Purchasing Price catalogs.
+
+The different kinds of margins are calculated as follows :
+
+CM (BT) = SP (BT) - BPP (BT) MM (BT) = SP (BT) - RPP (BT) MM (%) = SP (BT) - RPP (BT) / RPP (BT) GMR(%) = SP (BT) - RPP (BT) / SP (BT)
+
+in these formulae: CM (BT) = Commercial Margin Before Tax, MM (BT) = Management Margin Before Tax, MM (%) = Management Margin in Percentages, GMR = Gross Margin Rate, i.e. the real margin in percentage relative to selling price.
+
+How to define the initial selling prices of the articles?
+
+Prices of articles from catalogs where prices are purchase prices VAT excluded must be multiplied by a series of coefficients (point value, selling coefficient) to get the selling prices.
+
+Before being able to specify these coefficients, the catalogs must be assigned to a supplier. The steps to set up the selling prices are as follows : 
+
+1. Creation of the suppliers,
+2. Assignment of the catalogs to the suppliers,
+3. Definition of the coefficients for each catalog. 
+
+To a create a supplier :
+
+1. Choose Setup | Pricing | Supplier, 
+2. Click on the "Add" button in the List of suppliers dialog box,
+3. Enter the supplier's information in the Supplier dialog box. The identifier is mandatory Notice : the "Order forms" area lets you choose the format of the computer file and the format of the paper form accepted by the supplier. For the purchase orders file, you can choose the file format in the "Computer file" combo box, the transmission mode in the "Transmission by" combo box and if the e-mail transmission mode is chosen, the e-mail address where to send the purchase order files 
+
+To assign a catalog to a supplier :
+
+1. Choose Setup | Pricing | Supplier, 
+2. Select the supplier in the List of suppliers dialog box and click on the "Modify" button,
+3. Select in the "Name" combo box of the "Catalogs" group a catalog to be assigned to the supplier,
+4. Click on the "Add" button,
+5. Repeat steps 3 and 4 for each catalog that should be assigned to the supplier
+6. Validate
+
+To define the coefficients of a catalog :
+
+Choose Setup | Pricing | Supplier,
+
+Select the supplier in the List of suppliers dialog box and click on the "Modify" button,
+
+Select the catalog to be set up in the "Catalogs" list box,
+
+Click on the "Set parameters" button. A dialog box with the name of the catalog in the title bar appears on the screen.
+
+Click on the "Sales coefficient, VAT excl." radio button if the coefficients of sale which you will enter do not include the VAT, i.e. if they lead to a selling price VAT excluded.
+
+Click on the "By front model" button. The Coefficients per front model dialog box appears then on the screen. It presents the list of the models pertaining to the selected catalogue and, for each of them : 
+
+- the name
+- the code
+- the price column (PC)
+- the point value : valeur d'unité de prix du catalogue exprimée dans la devise de travail,
+- the purchase coefficient : coefficient applied to the catalog prices to obtain the purchase price (useful to calculate the margin),
+- the bottom sales coefficient : minimum sales coefficient fixed by the manager. The salesmen are not authorized to go below this. The difference between the final selling price and the bottom selling price constitutes the "fat". The "fat" can be displayed in the status bar of Kitchendraw if you want. To do that, check the "Show coef. and "fat"" box in the Setup | Pricing | Options dialog box.
+- the default sales coefficient : coefficient which transforms the catalog prices to the initial selling prices; these prices can be decreased (rebates) or forced.
+
+Enter for each model the contents of the cells whose background is white. The " Copy all models " and " Copy identical PCs " buttons allows you to propagate the desired coefficients from the selected model to all the models of the catalog or to those which have the same price column. 
+
+Validate,
+
+Click on the " By family " button and proceed as for the models but this time for the families of articles that do not depend on the front model; then validate.
+
+Click on " By article " if you wish that certain references have particular coefficients; then validate.
+
+Validate all the dialog boxes.
+
+IMPORTANT : the new coefficients will be applied only to the articles placed after they are entered. To apply the coefficient changes to all the articles of the current scene even those placed before the changes, choose Scene | Update prices. N.B. : If you add to the scene an object from a priced catalog that has not been allocated to a supplier, a dialog box opens to ask you to define the coefficients. Any objects that are added to the scene later are automatically allocated the same coefficients. To find which coefficients apply to the objects of a catalog in the current scene, select one of the objects and carry out the Object | Price command. To modify one or several coefficients relative to the objects in a catalog which has not been allocated to a supplier, you must first remove all the objects in that catalog, and then enter the coefficients in the dialog box that opens when placing the first object. 
+
+How to define prices with the Generic Catalog?
+
+If you are designing a layout with furniture from the generic catalog (or from a catalog that derives from the generic catalog) in which the prices are still at "0", you have to enter the prices by hand to have the kitchen entirely priced.
+
+In the price tables, the "Points" column is intended to receive the prices coming from the printed catalog. They can be either purchase prices or selling prices. The other prices are calculated automatically from the coefficients entered when the catalog was parameterized or, if the catalog has not been allocated to a supplier, from the coefficients entered in the coefficients dialog box.
+
+You can also enter the prices directly in the Unit Price Before Tax ("UPBT") or in the Unit Price With TAX ("UPWT") column – however in this case purchase prices will be identical to selling prices and the margins will be wrong.
+
+How to modify the selling prices and to grant discounts?
+
+The selling price of the articles can be modified at any time and in many ways. To force the selling price of an article : 
+
+1. Choose View | Pricing or click on the ![KitchenDraw, icone chiffrage](https://www.kitchendraw.com/images/Image26.gif) icon. 
+2. Modify the unit price or the total price of the article
+3. Change the selected cell pressing on the TAB key, or clicking on another cell, in order to validate the price modification.
+
+The new price is then displayed in red to indicate that it has been forced and the totals are updated. To grant a discount on one article : 
+
+1. If it is not already the case, show the "Disc%" column in the pricing table choosing Setup | Pricing | Options and checking the "Add discount per article column",
+2. Indicate the discount percentage in the cell of the " Disc% " column corresponding to the article,
+3. Change the selected cell pressing on the TAB key, or clicking on another cell, in order to validate the price modification.
+
+It is not possible to force the price of an article and simultaneously to grant a discount on that article.. To grant a discount in percentage or in value on a heading : A heading is a table of the pricing view which gathers articles of comparable nature and which generates a sub-total. For example, the pieces of furniture of a project belong to one heading whereas the household appliances belong to another heading. It is possible to apply a discount in percentage or in value to the sub-total corresponding to a heading. To do that : 
+
+1. Select the heading concerned in the "headings" combo box located just at the top of the pricing table, and on the left of the ![KitchenDraw, icone](https://www.kitchendraw.com/images/icon_sigma.gif) icon. The articles belonging to this heading are displayed in the pricing table. 
+2. Bring the mouse pointer to the totals area located below the pricing table,
+3. Click with the right mouse button. A menu then appears.
+4. Choose Discounts. The "Discount %" and "Fixed discount" edit areas then appears.
+5. Enter one, the other or the two edit areas. Notice that the totals update themselves as you enter these edit areas.
+
+To grant a global discount in percentage or in value on the scene : A discount expressed as a percentage or as a value can be applied to the scene at the global level in addition to the discounts granted at lower levels (heading level or article level). To do that :
+
+1. Select " Recapitulation " or " Table of commercial margins " or " Table of management margins " combo boxes located just at the top of the pricing table, and on the left of the ![KitchenDraw, icone](https://www.kitchendraw.com/images/icon_sigma.gif) icon. 
+2. Bring the mouse pointer to the totals area located below the pricing table,
+3. Click with the right mouse button. A menu then appears.
+4. Choose Discounts The "Discount %" and "Fixed discount" edit areas then appear.
+5. Enter one, the other or the two edit areas. Notice that the totals update themselves as you enter these edit areas.
+
+CAUTION : if all the headings do not have all the same applicable VAT rate, it raises the question of the VAT rate to apply when granting a discount in value on the total amount including VAT. This is the purpose of the "Scene fixed discount" line in the VAT rates table that can be accessed choosing Scene | VAT rates. The rate mentioned in this line is taken into account to determine the VAT excluded value of the discount from the specified VAT included value.
+
+How to exploit Cutting Lists and Bills of Material?
+
+The tables of cutting lists and of bills of material can be printed out.
+
+It is also possible to copy all or part of these tables onto the Windows clipboard, from where they can be pasted into another program (Excel, cutting-optimization or production-management programs). To do this, select the part of the table you want (once selected, it is displayed in white characters on a black background), then press Ctrl+C or Ctrl+Insert. In the destination program, position the mouse cursor in the upper left corner of the zone where you want the data to be displayed, and press Ctrl+V or Maj+Insert. If the lines or the columns in KitchenDraw are arranged in a way that does not suit your purpose or does not fit the destination program, you can copy them one after the other.
+
+You can also export data into a .CSV text file, which you can then import into the destination program (cutting-optimization or production-management program). To export a .CSV file relative to a Cutting List (or to a Bill of Material) :
+
+Carry out the "View | Cutting List" (or "View | Bill of material") command, or select the "Cutting List" (or "View | Bill of material") line in the option box of the fields just above the pricing table, left of the ![KitchenDraw, icone](https://www.kitchendraw.com/images/icon_sigma.gif) icon. 
+
+Press the ![KitchenDraw, icone](https://www.kitchendraw.com/images/icon_sigma.gif) icon if you want the parts to be factorized – this may cause the format of the file to change accordingly (see below for the specification of the export file).
+
+Choose the format of the export file, i.e. the program for which the file is intended. This is done in the option box just right of the ![KitchenDraw, icone](https://www.kitchendraw.com/images/icon_sigma.gif) icon. Eighth export file formats have been predefined in the SPACE.INI file, corresponding to eighth well-known cutting-optimization programs : 
+
+- SheetLayout by Productivity Software (www.sheetlayout.com)
+- The Itemizer by R&R Drummond Inc. (www.rrdrummond.com)
+- FastCut by FastCAM (www.fastcamusa.com)
+- Cut Planner by Pattern Systems (www.patternsystems.com)
+- Cutting optimizer by Ardis (www.ardis.be)
+- OptiCoupe IV by Boole & Partners (www.boole.fr)
+- Optimik by RK Software (www.optimik.com)
+- Leonardo by Quality Industriale Srl (www.qiwood.it)
+- CutListPlus by Bridgewood design (www.cutlistplus.com)
+- Korpus de Integrált Bútoripari Rendszer (www.korpus.hu)
+- Corte Certo de Dimensions Softwares (www.cortecerto.com)
+- Analyzer d'Utamic Software Pty Ltd (www.utamic.com.au) 
+
+Carry out the "File | Export | Cutting List" (or "File | Export | Bill of material") command.
+
+Choose the place and name of the exported file. Its default location is the scenes directory and its default name the file name of the current scene (plus the extension corresponding to the relevant file format).
+
+Confirm the dialog box.
+
+If you are using another program than those mentioned above (there are many others), you can add it to the list and parameterize the export file format for it to be compatible with that program. Let us start by analyzing the format of the SheetLayout file to be found in the [SheetLayout] section of the SPACE.INI file, itself in the same directory as the KitchenDraw program (by default: C:\KD) :
+
+[SheetLayout] Comment="SheetLayout" by Productivity Software (www.sheetlayout.com) Separator=, DoubleQuotes=1 BillOfMaterialHeader= BillOfMaterialHeaderFacto= CuttingListHeader= CuttingListHeaderFacto= BillOfMaterialExport=PartName, PartQuantity, PartLength, PartWidth, PartGrain, PartMaterialName BillOfMaterialExportFacto=PartName, PartQuantity, PartLength, PartWidth, PartGrain, PartMaterialName CuttingListExport=PartName, PartQuantity, PartLength, PartWidth, PartGrain, PartMaterialName CuttingListExportFacto=PartName, PartQuantity, PartLength, PartWidth, PartGrain, PartMaterialName CuttingListGrainText=E,L,W,0 CuttingListGrainLength=0 PartTypeText=Sh,Sh,Li,It,Vo,La FileNameExt=TXT 
+
+The program name (in square brackets) is on the first line. It gives its name to the section. This is followed by an optional comment entry, giving information on the software company and their Website.
+
+The Separator entry specifies the character that is used to separate the different data in each line of the export files. By default, the comma is used.
+
+The DoubleQuotes entry indicates if the exported character strings must be surrounded or not with double quotes characters ("). 
+
+The 4 following entries indicate the content of the optional header that can be found as the first line of the corresponding export files :
+
+- BillOfMaterialHeader refers to the Bill of Material export file, without parts factorization (![KitchenDraw, icone](https://www.kitchendraw.com/images/icon_sigma.gif) icon not depressed).
+- BillOfMaterialHeaderFacto refers to the Bill of Material export file, with parts factorization (![KitchenDraw, icone](https://www.kitchendraw.com/images/icon_sigma.gif) icon depressed).
+- CuttingListHeader refers to the Cutting List export file without parts factorization.
+- CuttingListHeaderFacto refers to the Cutting List export file with parts factorization.
+
+The 4 following entries detail the data to be found in each line of the corresponding export files:
+
+- BillOfMaterialExport,
+- BillOfMaterialExportFacto,
+- CuttingListExport,
+- CuttingListExportFacto
+
+The following data can be included in these entries: 
+
+- PartType refers to part type (cabinet panel, front panel, profile, hardware, products by volume, labor)
+- PartName refers to the name of the part (e.g. "Side" or "Middle Shelf")
+- PartId refers to the unique Id of the part being an object of the scene (used in SDK object functions)
+- PartQuantity refers to the number of identical parts
+- PartLength refers to part length (N.B.: its width for MobiScript)
+- PartWidth refers to part width (N.B.: its depth for MobiScript)
+- PartHeight refers to part height or panel thickness
+- PartMaterialName refers to the material out of which the part is to be cut (e.g. "18mm beech laminate). This name actually corresponds to the name of the block called up as a component in the script for the object.
+- PartMaterialCode refers to the code of the material out of which the part is to be cut (e.g. "M15H"). This code actually corresponds to the reference of the item of the block called up as a component in the script for the object.
+- PartGrain refers to grain direction for the part (irrelevant, lengthwise, widhtwise). The values for this data are specified in the format definition section of the active file.
+- ObjectId refers to the unique Id in the scene of the object (item) to which the part belongs (used in SDK object functions)
+- ObjectNumber refers to the number in the scene of the object (item) to which the part belongs
+- ObjectName refers to the name of the object (item) to which the part belongs
+- ObjectReference refers to the reference number of the object (item) to which the part belongs.
+- ClientCountermark refers to the name of the client followed by his firstname or the client company name followed by the project topic. This information allows identifying the scene (the project).
+
+It is possible to concatenate several fields placing a "+" signe between them and to insert fixed characters before or after as illustrated in the following example where a "_" character has been inserted between the fields: BillOfMaterialExport=PartLength,PartWidth,PartQuantity,PARTMATERIALNAME,PartGrain, ObjectReference+_+ObjectNumber+_+PartName 
+
+If you write the name of the field in uppercase, as in the PARTMATERIALNAME example above, the corresponding data in the exported file will be converted to uppercase.
+
+The CuttingListGrainText entry gives the 3 character strings that are used to specify grain direction. The first one is used for grain irrelevant, the second one is used for lengthwise grain andf the third one is used for widthwise/depthwise grain. These 3 character strings also appear in the "Grain" column of KitchenDraw’s "Cutting List" and "Bill of material" tables. A 4th information may follow the 3 strings: digit "1" means that the relevant character string has to be concatenated to the dimension for which grain applies. 
+
+The CuttingListGrainLength entry means that for the value "1" of this entry the grain must be given in the length data, even if length is smaller than width.
+
+The PartTypeText entry lists the 6 character strings used in the PartType data to give the type of parts that make up the items nomenclature. These part types are the following :
+
+1. Cabinet panel
+2. Front panel
+3. Profile (edge band, finishing strip, etc.)
+4. Hardware (hinges, legs, etc.)
+5. Product (paint, varnish, glue, etc.)
+6. Labor
+
+ This type allows applying filters to parts or sorting them. A cutting list for example actually gives only panel-type parts filtered out of the detailed nomenclature. 
+
+The last FileNameExt entry gives the extension that automatically applies to the exported files.
+
+Once the section has been created, there remains an entry to be added to the [BMSoftware] section in SPACE.INI to make the new program visible in the option box. The entry looks like this :
+
+[BMSoftware] BMS1=SheetLayout BMS2=FastCut BMS3=The Itemizer BMS4=Cut Planner BMS5=Cutting optimizer BMS6=OptiCoupe IV BMS7=Optimik BMS8=Leonardo BMS9=CutList Plus BMS10=Korpus BMS11=Corte Certo BMS12=Analyzer BMS13=MySoftware
+
+IMPORTANT : If you have parameterized the format of the export file to make it compatible with a well-known cutting-optimization or production-management program, do send us a message (at admin@kitchendraw.com) with the relevant section: if we include it in the next version of KitchenDraw, the first person from which we have received it will be awarded 20 free hours !
+
+How to transfer scenes between accounts?
+
+KitchenDraw allows you to transfer scenes from a laptop to a desktop computer, or between desktop computers if they are not networked, or to archive old scenes and restore them later.
+
+To transfer scenes from an account to another, you go through the following stages :
+
+1. Archive the scene(s) you want from the source account to a removable support (USB memory stick, etc.),
+2. Restore the scene(s) you want from the removable support to the destination account. 
+
+To Archive Scenes :
+
+1. Choose File | Open,
+2. Select the scene(s) you want to archive (press SHIFT or CTRL to select several files). 
+3. Click on the "Archive" button,
+4. Choose the drive and, if relevant, the directory into which to copy the selected scenes,
+5. Confirm by clicking on the "OK" button or by pressing the ENTER key.
+6. Click on the "Delete" button if you want archived scenes to be removed from the source account.
+
+To restore scenes :
+
+1. Choose File | Open, 
+2. Click on the "Restore" button,
+3. In the Restoration dialog box, choose the directory in which the scenes have been archived, then select the scene(s) you want to restore (press SHIFT or CTRL to select several files).
+4. Check the "Mask restored scenes" option if from now on you do not want the restored scenes to be displayed in the Restoration dialog box anymore.
+5. Confirm by clicking on the "OK" button or by pressing the ENTER key. 
+
+IMPORTANT : Scenes cannot be restored during the 20-hour free period. This option can be activated any time by recharging hours.
+
+How to transfer hours of use between accounts?
+
+The KitchenDraw Transfer of hours facility is helpful when you want to get on a new computer the hours of use being on the old one or even if you want to reformat a computer without loosing the KitchenDraw hours of use it contains.
+
+To transfer the hours of use from an account to another, you go through the following stages :
+
+1. Obtaining a Transfer Code (to be preciously saved) and deletion of the account on the source computer,
+2. Recovery of the hours on the destination computer after supplying the Transfer Code obtained in the previous step.
+
+To get the "Transfer Code" :
+
+1. On the source KitchenDraw, run the ? | Service | Tranfer the hours of use | Remove the hours of use and delete the account command,
+2. Click the "OK" button in the message box that asks you to confirm the operation which will result in the account deletion and the creation of a new account without any hour of use,
+3. Note the "Transfer Code" which is displayed. 
+
+To recover the hours on the destination computer if it's CONNECTED to the Internet:
+
+1. On the destination KitchenDraw, run the ? | Service | Tranfer the hours of use | Add the hours of use to the account command,
+2. Enter in the dialog box that appears the "Transfer Code" obtained in the previous step,
+3. Confirm by clicking on the "OK" button or by pressing the ENTER key.
+
+To recover the hours on the destination computer if it's NOT CONNECTED to the Internet:
+
+1. On the destination KitchenDraw, run the ? | Recharge hours of use command in order to get the "Site Code",
+2. Equipped with both the "Transfer Code" and the "Site Code" go to the www.kitchendraw.com website and click on the "Transfer hours" link on the left list.
+3. Enter the two codes in their respective edit box and confirm,
+4. Note the "Loading Key" that shows up,
+5. Go back to the KitchenDraw dialog box where you found the "Site Code" in step 1, enter the "Loading Key" in the "Loading Key to get" area and then confirm.
+
+![KitchenDraw, Kitchendraw, kitchen and bathroom design software](https://www.kitchendraw.com/images/kitchendraw_titlebottom.gif) Copyright © 2000-2013 KitchenDraw. All rights reserved. Send all questions and comments regarding this site's construction to webmaster@kitchendraw.com Home l Site Map l Contact us l General Disclaimer l Privacy Policy

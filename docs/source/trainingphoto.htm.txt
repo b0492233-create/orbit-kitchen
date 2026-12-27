@@ -1,0 +1,134 @@
+KitchenDraw - Online training (photorealism)
+
+ :: Online training :: Photorealism
+
+ This document shows how simple it is to create superb photorealistic images with KitchenDraw. 
+
+| 1 Features of the "Photorealism" |
+| --- |
+| 2 To define the scene lighting |
+| 3 To view the scene in a photorealistic perspective mode on the screen |
+| 4 To print the photorealistic perspective displayed on the screen |
+| 5 To export the photorealistic perspective displayed on the screen to a file |
+| 6 To define the photorealistic perspectives drawing options |
+| 7 Finally, a few tips |
+
+| ![](https://www.kitchendraw.com/images/upcadre.gif) | |
+| --- | --- |
+| | Topics ![](https://www.kitchendraw.com/images/puce.gif) Installation ![](https://www.kitchendraw.com/images/puce.gif) Tutorial ![](https://www.kitchendraw.com/images/puce.gif) How to? ![](https://www.kitchendraw.com/images/puce.gif) Advanced features ![](https://www.kitchendraw.com/images/puce.gif) Photorealism ![](https://www.kitchendraw.com/images/puce.gif) Catalog edition |
+| ![](https://www.kitchendraw.com/images/bottomcadre.gif) | |
+
+1 Features of the "Photorealism"
+
+Compared to the "drawing" view modes, here are the features brought by "photorealistic" view modes: 
+
+- Natural lighting provided by the sun light and sky light through the openings,
+- Artificial lighting provided by point light or spot light sources,
+- The brightness of the materials (specular reflections),
+- Materials with irregular surface (bump mapping).
+
+The "Final photorealistic perspective" mode adds to that:
+
+- Reflective surfaces,
+- Illuminating surfaces (LEDs, illuminated shelves, etc.),
+- The refraction of materials like glass,
+- Sharper images.
+
+2 To define the lighting of the scene 
+
+Apart from the lighting of the scene, all other effects are handled automatically by the renderer from catalogs information about the objects in the scene.
+
+So, the only effort you have to do to get high quality photorealistic images lies in setting the lighting of the scene correctly. To simplify this task a dialog box that includes all the parameters related to the illumination of the scene has been created. It is accessible by running the Scene | Lighting command or by clicking on the ![KitchenDraw, icone pour le photorealisme](https://www.kitchendraw.com/images/img_lighting.gif) icon.
+
+This dialog box controls two major types of light sources:
+
+- natural light coming from the outside,
+- artificial light that is produced therein.
+
+The natural light
+
+Natural light is the one that comes directly or indirectly from the sun. It enters the scene through the openings (windows, French-windows, holes, etc.). It has two components:
+
+- The "Sky light" (indirect lighting). The origin of this light is of course the sun, but it comes into the scene in an indirect way (diffusion in the sky and clouds, reflection on the floor and the outside environment). This light is a diffuse light that does not produce sharp shadows but penumbra areas as in the case of a cloudy day. The dialog box that shows up when running the Scene | Lighting command adjusts the intensity (power) of this light source. Except at night this light source should be always present.
+- The "Sunlight" (direct lighting). It corresponds to light rays coming directly from the sun. This type of light generates "over-lit" sharp areas which depend on the position of the sun. The dialog box that shows up when running the Scene | Lighting adjusts the "over-lighting" level and the position of the sun. This position in the sky can be defined in two ways: either "by hand" by selecting "Manual" and then acting on both scrollbars controlling the horizontal and vertical angles, or precisely selecting "Calculated" and then specifying all the parameters defining the position and orientation of the scene as well as date and time to calculate the actual position of the sun in the sky. This light source must be "unchecked" if you want to get a lighting corresponding to a cloudy day.
+
+If the "Inside scene" radio button is selected, this indicates the external light must enter only through the openings in the walls (doors, French-windows, holes) and not at all through the ceiling or missing walls. Therefore, you can draw a L-shaped kitchen with only two walls without worrying about the fact the outside light could enter through the ceiling or missing walls and doing so distorting the lighting of the scene.
+
+If the "Outdoor Scene" radio button is selected then the outside light (natural light) will enter the scene through all possible openings and not just through the openings in the walls. For example, if the ceiling or some walls are absent, then the outside light will pass through the spaces the missing elements would have occupied. This mode is well suited for outdoor scenes.
+
+Important: the two radio buttons described above operates in the "Final photorealistic Perpective" mode only.
+
+The artificial light
+
+The artificial light is optional, but it must be activated if the scene does not have any window or French window or if the natural light is insufficient. This light can be produced either by electric bulbs (point sources) or spots. The number and layout of sources can be setup manually depending on the surface and shape of the scene, but there is also the "Automatic" option which lets KitchenDraw decide. The Scene | Lighting dialog box adjusts the power and color of these light sources.
+
+Note: If you are looking for a more sophisticated artificial lighting, you will probably have to place additional light sources. You will find these light sources in the "Light sources" section of the "@BASIC FORMS" catalogue. You will be able to adjust their power and eventually their color. That is done simply by selecting the required light sources and changing their color in the Object | Attributes dialog box. Once in the Color dialog box you can adjust the power of the lamp with the vertical cursor located on the right which acts on the "light" parameter ; you can also change the color of the lamp to obtain special lighting effects. Take care to choose relatively dark colors for the light sources in order to avoid over-exposing the views.
+
+At the bottom of the Lighting dialog box stand the "Shading level" and "Ambient light intensity" cursors. These sliders are not connected to any light source in particular, but they control the contrast of the shadows and the level of intrinsic lighting in the scene.
+
+While in the "Real-time photorealistic Perspective" mode, changes made in the Lighting dialog box are immediately reflected on the screen. So, this view mode should be prefered when adjusting the scene lighting. 
+
+3 To view the scene in a photorealistic perspective mode on the screen
+
+There are two photorealistic viewing modes: the "Real-time photorealistic perspective" mode and the "Final photorealistic perspective" mode.
+
+To show the "Real-time photorealistic perpective" view
+
+- Choose View | Real-time photorealistic perpective, or click on the ![KitchenDraw, icone pour le photorealisme](https://www.kitchendraw.com/images/img_pho2.gif) icon . 
+
+As its name implies, this mode uses the capabilities of your graphics adapter to calculate real-time images. This mode does not support reflections, illuminating surfaces and its lighting model is simpler than the one of the "Final photorealistic perspective" described later. However, it produces hight quality images that will suffice in most cases. It is possible at any time to change the image tone mapping by running the View | Tone mapping command or by pressing the T key while holding down the Ctrl key. The dialog box that appears lets you review the global lighting settings that are the "Exposure", the "Gamma" factor (somehow the contrast) and the "Saturation" of colors.
+
+To show the"Final photorealistic perpective" view
+
+- Choose View | Final photorealistic perpective, or click on the ![KitchenDraw, icone pour le photorealisme](https://www.kitchendraw.com/images/img_pho1.gif) icon.
+
+The image calculation is performed by successive passes and it can take tens of seconds to several minutes to render depending on the desired rendering quality​and the importance of the scene. It will stop when the expected number of iterations is reached but you can interrupt it any time pressing the ESC key. You can resume the rendering pressing the F2 key. When the image calculation is interrupted, the Tone mapping dialog box appears automatically. With these tone mapping controls you can catch virtually all incorrect lighting conditions.
+
+Note: the tone mapping settings of both photorealistic view modes are independent.
+
+4 To print the photorealistic perspective displayed on the screen
+
+To print the perspective view displayed on the screen
+
+- Choose File | Print, or click on the ![KitchenDraw, icone impression](https://www.kitchendraw.com/images/Image28.gif) icon (as for any other view mode).
+
+A dialog box then appears on the screen to setup the resolution of the image on the printer, i.e. the number of points (or pixels) horizontally and vertically. The higher the resolution, the clearer the image. Increasing the resolution also reduces the aliasing effect. On the other hand, an increase in the resolution results in a significant increase in the computing time.
+
+In this dialog box you have the choice between a resolution that is a multiple of the screen resolution, or a specific resolution which you indicate in pixels in the "Horizontal" and "Vertical" text areas. The choice of a specific resolution corresponds to particular cases: imperative control of the number of pixels, very high resolution (large size outputs) or very low resolution.
+
+The "x1" screen resolution is best because the impression starts very quickly, the calculation of the image having already been carried out for the image displayed on the screen. On the other hand, if your print outputs require a higher resolution than the screen resolution, choose "x1,5", "x2" or "x3". However these choices involve the calculation of a new image and that this calculation will be longer than the screen image one. For example, the choice "x3" will produce an image with 9 times more pixels than the screen image.
+
+Click on the " Set default " button if you want your new choices selected by default for future print outputs.
+
+5 To export the photorealistic perspective displayed on the screen to a file
+
+To export the perspective view displayed on the screen to a file
+
+- Choose File | Export | Image (.BMP, .JPG).
+
+A dialog box then appears on the screen to define the name and the destination directory of the generated file. The "Bitmap" file format can be .BMP (Windows uncompressed 24 bits format) or .JPG (JPEG compressed format). We recommend this last format which is definitely less greedy in memory, even if it degrades a little bit the image quality. When you validate this dialog box, another dialog box appears on the screen to define the resolution of the image to be exported. This dialog box is the same as that which appears when printing. Please refer to the preceding section to get more details about this dialog box. 
+
+To define the photorealistic perspectives drawing options
+
+- Choose Scene | Photorealism.
+
+A dialog box appears on the screen that allows you to define certain aspects of rendering in photorealistic view modes, mainly regarding the "hand drawn" effects.
+
+ The "Contours" group box enables the drawing of contour lines. It is possible to play on the lines contrast, lines irregularity (for a "freehand" effect) as well as lines color.
+
+The "Surfaces" group box allows to choose the surfaces rendering style. For now, it is only possible to force a monochrome drawing of the surfaces, the color being the one defined for the contours.
+
+The "Background" group box allows to choose between a white background or the background which has been defined in the Drawing preferences dialog box (accessible via the Scene | Drawing command).
+
+Group boxes above apply to both photorealistic view modes, but the settings are independent.
+
+The "Final photorealistic perspective" mode has two parameters of its own:
+
+- "Color of the Universe" specifies the color that will be reflected by the surfaces facing away from the objects in the scene,
+- "Number of iterations" which indicates after how many iterations the computing of final photorealistic images stop.
+
+7 Finally, a few tips
+
+If your graphics adapter allows it, use a 1024x768 or 1200x1024 view. In this way, the final photorealistic perspective that you will obtain on the screen will be printed quickly using the screen resolution " x1 (instantaneous)". To get a correct output quality, set the KitchenDraw window to occupy the full screen size.
+
+![KitchenDraw, Kitchendraw, kitchen and bathroom design software](https://www.kitchendraw.com/images/kitchendraw_titlebottom.gif) Copyright © 2000-2013 KitchenDraw. All rights reserved. Send all questions and comments regarding this site's construction to webmaster@kitchendraw.com Home l Site Map l Contact us l General Disclaimer l Privacy Policy

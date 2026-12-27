@@ -1,0 +1,50 @@
+KitchenDraw - Produced documents
+
+ :: Presentation :: Customer documents
+
+![With KitchenDraw you can create top quality documents for your customers, your suppliers, your fitters and for the store manager](https://www.kitchendraw.com/images/printdocs.gif) 
+
+ With KitchenDraw you can create top quality documents for your customers, your suppliers, your fitters and for the store manager.
+
+Dimensioned floor plans including : - Cabinet references, - Dimensions, - Dimensioned technical symbols (electricity, plumbing, etc.) - Texts and arrows
+
+Printed to scale with title box.
+
+![KitchenDraw : dimensioned floor plans](https://www.kitchendraw.com/images/printtop1_s.gif)
+
+![KitchenDraw : technical elevations](https://www.kitchendraw.com/images/printel1_s.gif)
+
+Technical elevations including: - Cabinet references, - Dimensions, - Technical symbols with dimensions (electricity, plumbing, etc.), - Texts and arrows. 
+
+Printed to scale with title box.
+
+| Hidden faces drawing perspective to be eventually finished off by hand. | ![KitchenDraw: hidden faces drawing perspective](https://www.kitchendraw.com/images/printpersfil_s.jpg) |
+| --- | --- |
+
+| ![KitchenDraw: realistic drawing perspective](https://www.kitchendraw.com/images/printpersreal_s.jpg) | Realistic drawing perspective with textures and shadows – quality and accuracy in no time! |
+| --- | --- |
+
+| Estimates, invoices, order forms, etc. generated in Microsoft WORD (version 6.0 and greater). These documents can be personalized and you can even create new types of documents. | ![KitchenDraw: estimates, invoices, orgers forms](https://www.kitchendraw.com/images/printworddoc_s.gif) |
+| --- | --- |
+
+![KitchenDraw: real time photorealistic perspective](https://www.kitchendraw.com/images/printpersphotort_s.jpg) 
+
+Real time photorealistic perspective using all the power of your graphic card to produce high quality photorealistic images in real time (possibility to move around the scene with modern graphic cards).
+
+![KitchenDraw: final photorealistic perspective](https://www.kitchendraw.com/images/printpersphotofinal_s.jpg) 
+
+Final photorealistic perspective which refines itself by iterations. They take a little longer to compute... ... BUT WHAT A RENDERING!!! (see the gallery)
+
+"Hand drawn" effect can be obtained with appropriate parameter settings. Print on glossy paper for a perfect result! 
+
+Walkthrough to move in real time in the scene (using the mouse right button or the arrow keys) and to generate an .AVI video of the walkthrough to be sent by email or written to DVD or a USB memory stick.
+
+Particularly well suited to large scenes.
+
+![KitchenDraw: walkthrough](https://www.kitchendraw.com/images/walkthrough_s.jpg)
+
+![KitchenDraw : statistics](https://www.kitchendraw.com/images/printstat_s.gif)
+
+Statistics Allow you to know, over a given period of time, sales turnover, margins per sales assistant, per store, per model, per type of product, etc. 
+
+Can be exported to spreadsheet software like Excel to generate personalized documents (pay slips, activity reports, etc..

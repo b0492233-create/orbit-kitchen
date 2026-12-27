@@ -1,0 +1,9 @@
+Training
+
+ :: Online training :: 
+
+This page gives you access to a set of documents which are intended to help you learn how to use KitchenDraw. They can be consulted online, but it may be convenient to print them out and have them handy while getting used to KitchenDraw. Once the installation of KitchenDraw is complete, you should read the Tutorial document first. It shows you how to create a simple kitchen, from the drawing of the walls to the final estimate. From then on, if you come up against any particular difficulty, you will probably find the answer in the How to? document. 
+
+ Advanced planning functions and KitchenDraw customization are dealt within the Advanced features document. Finally, if you wish to produce photorealistic pictures or edit your own catalogs, you will find all the information you need in the Photorealism and Catalog edition documents. 
+
+![KitchenDraw, Kitchendraw, kitchen and bathroom design software](https://www.kitchendraw.com/images/kitchendraw_titlebottom.gif) Copyright © 2000-2013 KitchenDraw. All rights reserved. Send all questions and comments regarding this site's construction to webmaster@kitchendraw.com Home l Site Map l Contact us l General Disclaimer l Privacy Policy

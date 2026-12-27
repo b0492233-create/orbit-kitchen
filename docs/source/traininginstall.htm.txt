@@ -1,0 +1,44 @@
+KitchenDraw -Online training (installation)
+
+ :: Online training :: Installation
+
+This document explains you how to install KitchenDraw on your computer and how to create a working group i.e. a set of computers sharing the same data as well as the same hours account. If you do not get the KitchenDraw CD-Rom (it's only distributed during trade shows), you must first download KitchenDraw from this Internet site. Before downloading KitchenDraw, you are asked to leave your e-mail address and various other information. This information will not be communicated to any third party and is used only for statistics purposes and to inform you personally of the release of a new version.
+
+Please read also the KitchenDraw terms of use.
+
+| ![](https://www.kitchendraw.com/images/upcadre.gif) | |
+| --- | --- |
+| | Topics ![](https://www.kitchendraw.com/images/puce.gif) Installation ![](https://www.kitchendraw.com/images/puce.gif) Tutorial ![](https://www.kitchendraw.com/images/puce.gif) How to? ![](https://www.kitchendraw.com/images/puce.gif) Advanced features ![](https://www.kitchendraw.com/images/puce.gif) Photorealism ![](https://www.kitchendraw.com/images/puce.gif) Catalog edition |
+| ![](https://www.kitchendraw.com/images/bottomcadre.gif) | |
+
+ After downloading, you can install KitchenDraw on your computer. To do that, just execute file KD65.EXE and follow the instructions given by the installation program. Check first that your hard disk has at least 100 Mbytes of free space and that it runs under one of the following operating systems: Windows Vista, Seven, 8 or 10 (32 bits or 64 bits version).
+
+ATTENTION : Windows Vista, Windows Seven and Windows 8 require KitchenDraw to be executed in "administrator mode". To do that, you must right click on the KitchenDraw icon on the Windows desktop, then run the "Properties" command in the menu that pops up. Then, in the dialog box that shows up click on the "Compatibility" tab and make sure the checkbox talking about running the application in administrator mode is ticked. This operation needs to be done only once.
+
+When you first launch KitchenDraw it will download the standard catalogs from the www.kitchendraw.com website. At the end of the installation process, you will have a fully functional version of KitchenDraw with the standard catalogs, textures, an example scene... and 20 hours of use. You will now be ready to follow the KitchenDraw tutorial.
+
+ For the standard catalogs to be automatically downloaded and the 20 hours recharged, your computer must be connected to the Internet and no firewall or proxy should prevent KitchenDraw from accessing the www.kitchendraw.com website.
+
+Operating in network If you wish to make KitchenDraw accessible on several network terminals, we advise you to install KitchenDraw on each workstation and to gather your data files (catalogs, scenes, textures, etc.) on one of the workstations (the server station). In this way, you will be able to reach all the scenes (project files) from any workstation, and the updates of catalogs, textures, etc. will have to be done only on the server station.
+
+If you experience delays while operating KitchenDraw then your network may be too slow to support the sharing of catalogs. In this case, only share the scenes and install the catalogs on each workstation. Anyway, you will be able to automate the catalogs updating thanks to the KitchenDraw data synchronization facility.
+
+To install KitchenDraw to operate on a network, install KitchenDraw on each workstation as indicated previously. Then, on all the workstations except the server, set the path to the "Network directories" (shared directories on the server) containing the data files. If the computer is connected to the network when KitchenDraw is started, the "Network directories" are used; otherwise, the "Local directories" located on the computer are used. To define the path to the "Network directories":
+
+1. In KitchenDraw, choose Setup | System,
+2. In the System setup dialog box, modify the access paths to the data directories so that they point towards their corresponding directories set up on the server workstation. The directory that must be shared priority is: - Scenes (SCN) containing the scenes (project files) as well as the SCENES.LST file. Other directories that may be useful to share are: - Catalogs (.CAT) containing the catalogs of objects for use in KitchenDraw, - Documents (.DOC) containing the WORD templates used for the generation of the trading documents (estimate, invoice, etc.), - Base (.CFG) containing parameter settings (salesmen list, etc.), - Textures (.JPG) containing JPG or BMP texture files. The path to a directory on another machine (here on the server) is as follows: \\servername\path, where servername is the name of the server workstation (as shown in the Network Neighborhood section of the Windows Explorer) and path is the directory sequence to reach the desired directory. You can choose to type the character string defining the path to the directory yourself using the format specified above or to click on the icon to the right of the text box directory and then to select the directory in the dialog box. 
+3. Click on OK to validate. 
+
+IMPORTANT : if several stations point towards the same Scenes (SCN) directory the users of these workstations will consume hours on the same account. Thus, sharing the Scenes (SCN) directory makes it possible to have only one hours account to manage (rather than an account per station) and to get free hours more quickly.
+
+Data Synchronization
+
+There are cases when one is using a computer independently from the network, i.e. not connected to the network directories (the server’s shared directories). In such cases, it can be very useful to automate the transfer of data (scenes, catalogs) between local and network directories. Thanks to data synchronization, any scenes created or modified using an off-line computer are automatically copied into the server’s network directories when logging back into the network. The other way round, the latest data to be found in the network directories can be copied onto the local directories every time KitchenDraw is ended. It is also possible to launch data synchronization at any time, using the Setup | Management | Synchronize Directories command. To define the directories to be synchronized during synchronization sessions:
+
+1. In KitchenDraw, select Setup | System, 
+2. In the System setup dialog box, select the “Network Directories” tab and check the boxes for the network directories you want to be updated automatically when the computer logs on or when carrying out the Setup | Management | Synchronize directories command. The most important directory to be synchronized is the Scenes (.SCN) directory, which contains the projects, but it can also be important to synchronize the Catalogs (.CAT) directory (or others) if you are creating or modifying catalogs off-line. 
+3. Select the “Local Directories” thumbnail and check the boxes for the local directories you want to be updated automatically every time KitchenDraw is closed (if the box “Update the local directories before leaving the programme” is checked) or when carrying out the Setup | Management | Synchronize directories command. 
+4. Check the “Update local directories before leaving the programme” checkbox if you want the local directories to be updated automatically every time you leave KitchenDraw. During updates a dialog box shows the progress of the update and a “Cancel” button allows canceling the current update. 
+5. Confirm by clicking OK. 
+
+![KitchenDraw, Kitchendraw, kitchen and bathroom design software](https://www.kitchendraw.com/images/kitchendraw_titlebottom.gif) Copyright © 2000-2013 KitchenDraw. All rights reserved. Send all questions and comments regarding this site's construction to webmaster@kitchendraw.com Home l Site Map l Contact us l General Disclaimer l Privacy Policy

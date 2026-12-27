@@ -1,0 +1,146 @@
+KitchenDraw - Online training (catalog edition with MobiScript)
+
+ :: Online training :: Catalog edition with MOBISCRIPT 
+
+ The creation of furniture catalogs is explained in a file that can be downloaded from this page.
+
+The file being in .RTF format, you can open it with most word processors, including Windows Wordpad. 
+
+Download MOBISCRIPT2ENG.RTF (4,0 Mb)
+
+If you can expand .ZIP files, then it is better to download the following file:
+
+Download MOBISCRIPT2ENG.ZIP (360 Kb) 
+
+The latest version of these documents are in French:
+
+Download MOBISCRIPT3.RTF (7,5 Mb) Download MOBISCRIPT3.ZIP (600 Kb) 
+
+| ![](https://www.kitchendraw.com/images/upcadre.gif) | |
+| --- | --- |
+| | Topics ![](https://www.kitchendraw.com/images/puce.gif) Installation ![](https://www.kitchendraw.com/images/puce.gif) Tutorial ![](https://www.kitchendraw.com/images/puce.gif) How to? ![](https://www.kitchendraw.com/images/puce.gif) Advanced features ![](https://www.kitchendraw.com/images/puce.gif) Photorealism ![](https://www.kitchendraw.com/images/puce.gif) Catalog edition |
+| ![](https://www.kitchendraw.com/images/bottomcadre.gif) | |
+
+ If all you want to do is adapt and parameterize KitchenDraw's generic KITCHENS & BATHROOMS V3 catalog to the catalogs you are currently using, here is a method that will allow you to do it quite easily, and quickly: 
+
+How to adapt the generic catalog to my needs ?
+
+It is perfectly possible to use the generic KITCHENS & BATHROOMS catalog as it stands. However, if the size of the cabinets or the height of the plinths of this KITCHENS & BATHROOMS V3 catalog are not identical to that of the furniture you are working with, you will have to modify it systematically in your planning. You will also have to adapt to model names, finishes and to the general make-up of the KITCHENS & BATHROOMS V3 catalog. This will also require you to enter the price of each item when drawing up estimates, since all prices in the KITCHENS & BATHROOMS V3 catalog stand at 0.
+
+To avoid having to do this for each plan, you can quite easily create a version of the generic catalog that better suits your needs. According to the amount of time available to you, you can adapt it more or less thoroughly. You are not required to go through all the steps described below, only those that suit your needs.
+
+First make a copy of the generic KITCHENS & BATHROOMS catalog
+
+The first thing to do is to make of a copy of the generic KITCHENS & BATHROOMS V3 catalog. It is this copy that you will then adapt to your needs.
+
+1. Choose Setup | Catalog | Mobiscript to call up the Mobiscript Catalog Editor window. 
+2. In Mobiscript's menu bar, choose File | Open, then double-click on the KITCHENS & BATHROOMS catalog to load it.
+3. In Mobiscript's menu bar, choose File | Save As, then, in the Information dialog box, enter a file name for the new catalog (8 characters maximum), a catalog name (which will appear in the list of catalog names in the Catalogs window), and possibly a code and a password (if you want to stop anyone else modifying this catalog. You can also change the applying pricing type if need be. 
+4. Validate by clicking "OK" or by pressing the ENTER key.
+
+The new catalog name now appears in Mobiscript's title bar.
+
+Adapting the catalog's constants
+
+This operation allows you to adapt the standard sizes and fitting altitudes of the catalog items to those of the furniture you are using. On its own, this single step makes life so much easier that it justifies creating a new catalog. This is how to do it :
+
+1. Select "Constants" in the Entity list box in the Mobiscript window, 
+2. Change the values in the "Value" column so that they match those of your furniture. The "Origin value" column is a reminder of the original values, and can't be modified. 
+
+Each time the value of a constant is changed, the new value is applied to the entire catalog (sizes, altitudes, drawings, etc.). If you intend to use KitchenDraw mainly to produce drawings (plans, elevations, perspectives), you need go no further.
+
+Reorganizing catalog blocks
+
+If you want to have the blocks of the KitchenDraw catalog in the same order as in your paper catalog, this is how to remove unwanted blocks :
+
+1. Select "Sections" in the Entity list box in the Mobiscript window, 
+2. By clicking a number of times on the "Add" button to be found at the bottom of the Mobiscript window, add as many blank lines as you wish to create sections. 
+3. Fill in each of the blank lines with the name of the section, 
+4. Then select "Blocks" in the Entity list box in the Mobiscript window, 
+5. In the Mobiscript menu bar, select Catalog | Reorganize. The dialog box Reorganize is then displayed.
+6. In the "Source" area, select the section and then the block you want to move, 
+7. In the "Destination" area, select the section and then the block before or after which you want to insert the source block selected at step 6,
+8. Click on the "Before" button to insert the source block before the destination block, or on the "After" button to insert the source block after the destination bloc. 
+9. Repeat stages 6 to 8 until you have moved all useful blocks to their right places in the section you have created. 
+10. Select "Sections" in the Entity option box in the Mobiscript window, 
+11. Select all the sections you have not created, i.e. the original KITCHENS & BATHROOMS V3 catalog sections, and delete them using the "Delete" button.
+
+Adding or deleting articles from the catalog
+
+If for example some items in some blocks of the KITCHENS & BATHROOMS V3 catalog are given in more widths than useful to you and you wish to remove the useless ones, or if you wish to add items of different sizes, this is how to do it :
+
+1. Select "Items" in the Entity option box in the Mobiscript window, 
+2. In the option boxes "Section" and "Block", select the relevant section, then the relevant block. All the items for all the blocks in the catalog are shown, but the item references of the selected bock are highlighted by a yellow background. 
+3. If you want to delete items, select the corresponding lines and click on the "Delete" button to be found at the bottom of the Mobiscript window, 
+4. If you wish to insert one or several items, select the item before which you want to insert the item(s), and click on the "Insert" button as many times as you have items to insert, 
+5. If you wish to add one or several items after the items of the current bloc, click on the "Add" button as many times as you have items to add, 
+6. Fill in any blank lines you have created with the item's reference number, its size, the way the doors open (L or R).
+
+Modifying item references
+
+It can be useful to replace the KITCHENS & BATHROOMS V3 catalog's generic references by the manufacturer's references. This allows you to find an item in the manufacturer's catalog by simply keying the corresponding reference number. This also causes the reference number to appear in any price-related documents, such as estimates, purchases orders, etc. To modify reference numbers :
+
+1. Select "References" in the Entity option box in the Mobiscript window, 
+2. Modify the references displayed in the table. N.B. - Any line whose first cell is highlighted by a yellow background corresponds to items from the block selected in the "Block" option box to be found above the table, to the left.
+
+Entering front models
+
+You may want to use manufacturer front model names in the KitchenDraw catalog. This is how to do it :
+
+1. Select "Front models" in the Entity option box in the Mobiscript window, 
+2. For each line in the table, replace the generic catalog's Name, Price Column (PC), Code and Description by the Name, Price Column, Code and Description of a similar manufacturer model. N.B. - If there is no similar model, delete the line. 
+3. By clicking several times on the "Add" button to be found at the bottom of the Mobiscript window, add in as many blank lines as there are models in the manufacturer catalog that is to be created. 
+4. Fill in each of these blank lines by entering the Code of a model, its Price Column (PC), its Name and its detailed Description. Also copy the script of one of the models to be found earlier in the table (the one closest to the model to be created). 
+5. If required, you can change the order in which the models appear through Catalog | Reorganize. Then proceed as for reorganizing blocks.
+
+Entering model finishes
+
+Models created at the previous stage can be given finishes, i.e. front and cabinet colors, laminated sides, etc. Models originating from the KITCHENS & BATHROOMS V3 catalog whose Name, Code, Price Column and Description have just been changed retain their original finishes. You can modify these, and also remove any useless ones. Any models you have added have no finishes. You can add these, using the pattern of the existing models.
+
+Finishes are keyed in after selecting "Model Finishes" in the Entity option box of the Mobiscript window.
+
+Entering model handles
+
+Model handles are keyed in after selecting "Model Handles" in the Entity option box of the Mobiscript window.
+
+Once you have selected a model in the "Front models" option box, the handles it can be associated with appear on a yellow background in the first column.
+
+You can add a handle to the selected model by pressing on the "Add" or "Insert" buttons. You can remove a handle by selecting the line and pressing the "Delete" button. Before adding or inserting a handle, do not forget to choose its Type in the "Type" option box. The "Handle" Type means that the handle fits both doors and drawers, the "Door Handle" Type means that it fits only doors, the "Drawer Handle" Type means that it fits only drawers.
+
+After having added a blank Handle line, it is easier to fill it in with a copy/paste from an existing handle line, and then to modify any parameters that are different.
+
+To learn the meaning of the different parameters that define a handle, please use the Mobiscript Instructions for Use that can be downloaded (see beginning of this page.
+
+Entering item families
+
+Item families are characterized by a set of items that share the same variants (finishes). Cabinets depending on a model can make up a family, for example. Metal accessories can also make up a family if they exist in identical colors. The KITCHENS & BATHROOMS V3 catalog contains about thirty families. Probably not all of them will be useful for the catalog you are creating, but it doesn't matter: you can keep them.
+
+On the other hand, your catalog may have item families that are not to be found in the generic KITCHENS & BATHROOMS V3 catalog, such as a family of gloss-finish decorative furniture and a family of veneered decorative furniture. In the above example you would have to add two families to the list, by clicking twice on the "Add" button. The easiest thing to do is to look for a similar family in the KITCHENS & BATHROOMS V3 catalog's default families, in the above example the "Decorative Units" family, and to copy its content into the blank lines created previously.
+
+Once the families have been created, they have to be allocated to the relevant blocks. This is done in the "Family" column of the table that is displayed when selecting "Blocks" in the Entity option box. For each block, select the family to which it has to be allocated in the "Family" column of the option box.
+
+Entering family finishes
+
+The finishes of a family are the colors available for the blocks making up this family. For the "Decorative Elements" family for example, you could fill in Color 1 for the fronts and Color 2 for the carcass. To add a finish to a family :
+
+1. Select "Family Finishes" in the Entity option box of the Mobiscript window, 
+2. Choose the Family and the Finish Type for which you want to add a color, 
+3. Modify one of the existing colors or add one by clicking on the "Add" button. The columns to be found after the "Name" column specify the areas of the family's block (displayed in the column heading) that can receive a color. If the color you wish to allocate to an area is not available in the Textures option box, you will have to make it available first in the table that is displayed when choosing "Textures" in Mobiscript's Entity option box. 
+4. If you wish the choice of this finish to give rise to a special price for the relevant items, check off the box corresponding to this finish in the "Price/Items" column. For items from the blocks belonging to this family, this will cause a further column to be displayed, with the name of the finish as a heading, in the table allowing prices to be entered.
+
+Entering item prices
+
+Item prices in the generic KITCHENS & BATHROOMS V3 catalog are naturally set a "0". Once items have been created and allocated to the right family, they can receive a price, possibly a price that varies according to model or family finish. To fill in the prices :
+
+1. Select "Price" in the Entity option box of the Mobiscript window, 
+2. Fill in the cells of the table. When an item is selected, you can see by the headings of the columns how many prices have to be filled in, and for which finishes or models. An item whose price depends on the model must be allocated as many prices as there are catalog models; an item belonging to another family type must be allocated as many prices as there are finishes for which the box "Price/Items" is checked off. 
+
+When models belong to an identical Price Column, you can copy the column of one of the models and paste it onto that of the others. Do take care to first select "Models" in the Display option box, so as to mask any items whose price is not model-dependent. 
+
+Adding blocks
+
+It may be that you do not find in the KITCHENS & BATHROOMS V3 catalog all the blocks of the catalog you want to create. With Mobiscript, you can create the missing blocks without having to draw them, simply by writing little scripts that use the "base parts" of a special catalog that is invisible in KitchenDraw's planning window, called #BASE.CAT.
+
+You will find all relevant details for creating catalogs with Mobiscript in the downloadable Instructions for Use at the beginning of this page.
+
+![KitchenDraw, Kitchendraw, kitchen and bathroom design software](https://www.kitchendraw.com/images/kitchendraw_titlebottom.gif) Copyright © 2000-2013 KitchenDraw. All rights reserved. Send all questions and comments regarding this site's construction to webmaster@kitchendraw.com Home l Site Map l Contact us l General Disclaimer l Privacy Policy

@@ -1,0 +1,219 @@
+KitchenDraw - Online training (tutorial - creation of a new project)
+
+ :: Online training :: Tutorial - Creation of a new project
+
+| 10. To create a new project (scene) |
+| --- |
+| 11. To place constraints (doors, windows, etc) |
+| 12. To place cabinets |
+| 13. To place wall units (in elevation view) |
+| 14. To place technical symbols |
+| 15. To dimension the elevation automatically |
+| 16. To place linear objects (plinths, cornices, etc) |
+| 17. To decorate the project |
+| 18. To add pricing only objects |
+| 19. To save the project |
+| 20. To print the current view |
+| 21. To generate the estimate under Microsoft Word |
+| 22. To quit KitchenDraw |
+
+| ![](https://www.kitchendraw.com/images/puce.gif) | 1 : Opening an already existing project |
+| --- | --- |
+| ![](https://www.kitchendraw.com/images/puce.gif) | 2 : Creation of a new project |
+| ![](https://www.kitchendraw.com/images/puce.gif) | 3 : Modifying a project |
+
+ ![](https://www.kitchendraw.com/images/puce.gif) How to? ![](https://www.kitchendraw.com/images/puce.gif) Advanced features ![](https://www.kitchendraw.com/images/puce.gif) Photorealism ![](https://www.kitchendraw.com/images/puce.gif) Catalog edition
+
+The creation of a new project is done in 7 successive phases :
+
+1. Entering customer information and the characteristics of the furniture to be used,
+2. Entering data regarding the dimensions of the walls,
+3. Positioning the project constraints (doors, windows, rads, pillars, niches, etc),
+4. Placing the furniture (base units, wall units, tall units, etc),
+5. Placing the "linear" items (worktops, plinths, light pelmets, cornices),
+6. Decorating the scene (generic electric household appliances and, tiling, tables, chairs, accessories, plants, etc),
+7. Adding pricing only objects (electric household appliances, accessories, etc.
+
+In order to illustrate the simplicity of KitchenDraw, you will carry out from beginning to end the "EXEMPLE 1" project that you have just dealt with in module 1.
+
+10. To create a new project 
+
+1. Choose File | New scene or click on the ![KitchenDraw, icone nouveau projet](https://www.kitchendraw.com/images/image013.gif) icon, The Commercial informations (new) dialog box appears. It enables you to enter informations concerning the customer and the state of the file. Only one of the two text areas " Name " or " Company " is mandatory to be able to continue. The remaining informations could be given later by choosing Scene | Informations.
+2. Enter for example SMITH in the " Name " text area.
+3. Click on the " OK " button, or hit the ENTER key. The Generic finishes dialog box appears on the screen. It enables you to define the front model and finishes of the cabinets which will be placed thereafter. It is the same dialog box as that which you used in section 7 of the preceding module.
+4. Choose the front model and finishes of the cabinets of your new project as you did in section 7.
+5. Cliquez sur le bouton " OK ", ou appuyez sur ENTREE. Click on the " OK " button, or hit the ENTER key. The New scene dialog box appears on the screen. This enables you to type in basic dimensions, wall heights and, if required, to choose a type of floor, ceiling and the basic shape of the kitchen - ie. L/Shape, U/Shape or Linear (Gallery Type).
+6. Enter the dimensions in millimetres of the rectangular area of the project in the " Width " and " Depth " text areas: type 3050 in the " Width " text area and 2050 in " Depth ". The " Height " text area already contains 2500; keep this value which represents the walls height. Choose a type of ceiling and a type of floor in the " Ceiling " and " Floor " listboxes. At last, if your project is linear, parallel, " L " or " U " shaped, check the required number out of the four boxes located around the white rectangle in the " Walls " group area so that they reproduce your walls layout. In order to reproduce the " EXEMPLE 1 " project check the boxes located in top and on the right of the white rectangle. Notice if the walls layout is more complicated and cannot be defined using the check boxes described above, do not check any box; the walls will have to be drawn later using a special tool called a shape. Please refer to the Using shapes page to see how to draw a shape and to the How to ? page to see how to place the walls along a shape.
+7. Click on the " OK " button, or hit the ENTER key.
+
+KitchenDraw then displays the basic outline of the kitchen containing the two walls you have selected and the dimensions. At this stage, the first two phases are already done.
+
+11. To place the constraints (doors, windows, etc) 
+
+Before dealing with the constraints positioning, let us quickly detail the KitchenDraw window.
+
+The top view of the scene with its 2 walls is drawn in the working area. Beside the working area is the Catalogs window with its " Articles " tab. 
+
+![KitchenDraw, interface d'utilisation](https://www.kitchendraw.com/images/Image10.gif) 
+
+A - " Articles " tab B - Catalogs combobox C - Sections combobox D - Blocks listbox E - Models or finishes combobox F - Articles listbox G - Reference number combobox H - Graphic area (preview of the selected article) It's possible to preview the selected article in top view, in perspective or to show its price and description. To change the display mode, click on the button marked I on the drawing and located in the left lower corner of the graphic area. 
+
+I - Button to change the preview display mode J - Combo boxes to specify the placing altitude (height from the floor to the bottom) of the selected article K - Check box to open the selected article L - Text areas to position the selected article along a wall M - Button to validate the placing of the selected article N - Icon to search the active object in the current catalog O - Icon to replace the active object with the selected article P - Dimensions of the selected article
+
+The items in the catalog are accessed through 4 levels in order :
+
+1. The catalog, 2. The section (equivalent to the section of the paper catalogs ), 3. The block (groupings of similar articles for which dimensions and/or the hinge direction differ), 4. The article characterized by its own reference number (code).
+
+To place a new article in the scene you should first find the desired article by selecting successively the catalog, the section, the block to which it belongs, select the appropriate article and then specify its dimensions and/or its door-fittings direction, and finally place it into the scene using the "Drag and drop " method.
+
+We will now implement this technique by placing a window on one of the walls of the tutorial scene :
+
+1. Choose the catalog called @CONSTRAINTS which contains the window that we wish to place. To do that, click on the button representing a small black triangle and located on the right of the catalogs listbox marked B on catalogs window this shows a list of all the catalogs available on your system. Click on the @CONSTRAINTS line.
+2. In the same way, choose the section called Windows in the sections listbox marked C on the catalogs window.
+3. Choose the block called Window 2C (2C stands for 2 casements) in the Blocks listbox marked D on the catalogs window . To do that, just click on the "Window 2C" line.
+4. Replace the default dimensions indicated in the " W ", " D " and " H " text areas by the width, the depth and the height in millimetres of the window to be placed. Take for example 1000 for " W " and 1050 for " H ". In the case of a door or a window, the depth adapts automatically to the depth of the wall which supports it.
+5. Replace the value 1100 representing the default placing altitude (height of window-breast) of the window by the value of 1130. This value must be typed in one of the placing altitude combo boxes of the selected article (reference mark J on the catalogs window).
+6. If you want the window to be positioned in a precisely, indicate in the " L " or " R " text areas (reference mark L on the catlogs window) the distance between the window and the end of the wall located on its left ("L") or on its right-hand side ("R"). The left and the right-hand side are determined when you look at the window from the interior of the room being arranged. To continue with our kitchen, type value 215 in the " R " text area.
+7. Click in the graphic area (reference mark H on the Catalogs window) with the left mouse button and keep it down. The mouse pointer is then changed into a small open hand.
+8. Drag the mouse pointer to the place where you wish to place the window. Notice that the silhouette of the selected article moves with the mouse pointer and that it is possible to make it turn 45 degrees to the right during its placement by clicking on the right mouse button (keeping the left mouse button down).
+9. Release the left mouse button when the article is positioned over the 2050 mm wall. If the message " The door or the window should be in a wall " appears, click on " OK " then repeat from step 6 ensuring that the center of the silhouette is located inside the wall when you drop it, that its dimensions are compatible with those of the wall and that it does not overflow the wall.
+
+12. To place cabinets 
+
+The placing of cabinets is done in the same way to that used to place the window. There is however a second method to find an article in the current catalog by typing its reference on the keyboard.
+
+We will place, one after the other, the cabinets used in the EXEMPLE 1 scene. To do that :
+
+1. Choose the catalog called KITCHEN TUTORIAL as you did it during the last section.
+2. Type the reference of the cabinet on the keyboard without worrying about the place where the characters will be put. For the first cabinet, type BA105D. KitchenDraw will find the corresponding cabinet.
+3. Click in the graphic area (reference mark H on the Catalogs window) with the left mouse button and keep it down. The mouse pointer is then changed into a small open hand.
+4. Drag the mouse pointer towards the corner that forms the 2 walls of the scene. Do not try to rotate the silhouette or to precisely position it in the corner. Simply overlap each of the two walls then release the mouse button. KitchenDraw will fix the cabinet exactly in the corner. Notice if KitchenDraw did not placed the cabinet exactly in the corner even though the silhouette overlapped the 2 walls, you should ensure that the button activating the automatic placing function that is located above the vertical scroll bars is on ![KitchenDraw, icone](https://www.kitchendraw.com/images/Image11.gif) and not off .
+5. If you are not satisfied with the position of the cabinet, press on the DEL key as long as the cabinet still flickers and start the operation again from step 3.
+
+Repeat the procedure from step 2 for each of the following base units: BT40D BF60 BT40G AREF190G which you will place in this order starting from the corner unit along the 3050 mm wall. Do the same for the following units: PLV60 and BE80 along the 2050 mm wall and notice that it is not necessary to rotate the silhouette so that the cabinets align themselves along this wall.
+
+IMPORTANT : While dropping the silhouette, take care that it covers the cabinet against which the new cabinet must be placed.
+
+13. Placing wall units (in elevation view) 
+
+We have placed base units and tall units in top view. We could do the same with wall units but we will see now that it's just as easy to place cabinets in elevation view, i.e. in the vertical plane of a wall.
+
+Let us move to the vertical plan of the 3050 mm wall (the wall without any window). To do that :
+
+1. Select the 3050 mm wall clicking inside the wall, and take care not to move the mouse between the click down and the click up. The ends of the wall should flicker. If that's not the case, do it again.
+2. Choose View | Realistic elevation or hit the F11 key, or click on the ![KitchenDraw, icone elevation realiste](https://www.kitchendraw.com/images/Image25.gif) icon. 
+
+Now, place the following wall units: HV40G, HH60G, HV40D, H40D, HA65G, starting with the tall unit. For each of them :
+
+1. Type on the keyboard the reference of the unit to be placed, for example HV40G for the first one. When the last letter is typed, KitchenDraw finds the corresponding unit.
+2. Click in the graphic area with the left mouse button and keep it down. The mouse pointer is then changed into a small open hand.
+3. Drag the mouse pointer towards the tall unit and release the mouse button when the silhouette covers a part of the tall unit. KitchenDraw places the cabinet exactly in the upper right corner of the tall unit.
+4. If you are not satisfied with the position of the cabinet, press on the DEL key while the cabinet still flickers and start again the operation from step 2.
+5. Proceed in the same way with the other cabinets each time " covering " the last cabinet placed.
+
+14. To place technical symbols
+
+To provide a full installation file to the person who will install the furniture, it is necessary that the water and gas inlets, the socket-outlets, and other technical constraints appear in their place on the plans and elevations. These particular objects are grouped in the @TECHNICAL SYMBOLS catalog.
+
+We need to be in elevation view to place a socket-outlet which will be shown by its technical symbol. To do that: 
+
+1. Choose the catalog called @ TECHNICAL SYMBOLS,
+2. Choose the block called Plug 10A in the blocks listbox marked D on the catalogs window.
+3. Type 500 in the " L " text area to indicate the distance between the center of the socket-outlet and the left edge of the wall. Note if you want to specify the distance between the center of the symbol and the right edge of the wall, you have to enter the value in the " R " text area.
+4. Replace the value of 400 representating the default socket-outlet height, by the value of 600.
+5. Place the symbol by clicking on the " Place now" button or pressing on the ENTER key.
+
+You can also place the technical symbol in " drag and drop " if a precise position is not important.
+
+15. To dimension the elevation automatically
+
+An elevation view should be "dimensioned" and KitchenDraw makes it possible to do it automatically :
+
+1. Choose Edit | Select all, or press on CTRL+A,
+2. Choose Selection | Dimension.
+
+Notice : 
+
+- When no object is selected, to choose Selection | Dimension will add dimensions to all the objects of the elevation view.
+- The manual placing of dimensions is also possible. To do so, please refer to the How to ? page.
+
+ CONGRATULATIONS ! Now you can view your kitchen in perspective as you did in module 1 :Opening an already existing project.
+
+16. To place linear objects (plinths, cornices, etc.)
+
+The linear objects of a kitchen are the plinths, the worktops, the worktop edges, the light pelmets and the cornices. Except in very particular cases, the placing of the linear objects is carried out automatically :
+
+1. Choose Scene | Automatic linears, or click on the ![KitchenDraw, icone lienaires automatiques](https://www.kitchendraw.com/images/icon_linauto.gif) icon. The Automatic linears dialog box appears on the screen. It allows you to choose the source catalog, the type and colours of the linear articles you want to place.
+2. Choose for each of the 5 types of linear articles the colours you wish to apply.
+3. Click on the " OK " button, or hit the ENTER key. Notice : if one or more objects were selected when you chose Scene | Automatic linears the messagebox " For selected objects only ? " appears on the screen. Click on " No " to tell KitchenDraw to place the linear articles on all the objects of the scene.
+
+The linear objects corresponding to the boxes checked in the dialog box are then placed.
+
+17. To decorate the project 
+
+To decorate the scene involves the placing of non-priced objects whose role is purely aesthetic, for example a floor covering, tiled surfaces, various objects such as hotplate, sink, table, chairs, plants, kitchen ustensils, decorative objects, characters, etc.
+
+As the placing of the decorative objects is easier to do in top view, first of all change view choosing View | Top view or clicking on the ![KitchenDraw, icone vue de dessus](https://www.kitchendraw.com/images/Image23.gif) icon.
+
+By applying the method that we used in section 11, place the following objects :
+
+1. A sink under the window (catalog : @HOUSEHOLD APPLIANCES, section : Sinks, block Sink 1 tub 1/2 draining board, direction : L), Notice the direction of an object must be selected in the listbox marked F on the catalogs window.
+2. A hotplate under the cannopy (catalog : @HOUSEHOLD APPLIANCES, section : Hotplates, bloc Hotplate 4 x gas hobs),
+3. A table in the middle of the scene (catalog : @DECORATION, section : Tables, block Modern table),
+4. Two chairs around the table (catalog : @DECORATION, section : Chairs, block Modern chair).
+
+18. To add pricing only articles 
+
+The articles which we will place in this section are graphicless. Their role is only to allow the estimate to be complete.
+
+Thus, in addition to the graphic but unpriced hotplate we placed in the preceding section, it is important to be able to place a real hotplate belonging to an identifyed manufacturer's price list.
+
+1. Show the pricing view choosing View | Pricing, or clicking on the ![KitchenDraw, icone chiffrage](https://www.kitchendraw.com/images/Image26.gif) icon. Notice that the objects that you placed in top view or in elevation view are already present in pricing view.
+2. Choose the KITCHEN TUTORIAL catalog in the catalogs window.
+3. Choose the Priced only articles section.
+4. Choose the Hotplate 4 x gas hobs (white) block.
+5. Click on the " Place now " button, or hit the ENTER key.
+
+KitchenDraw then inserts the price of the hotplate in the quotation and parts list, but does not alter the plan view.
+
+The priced only articles will be present in catalogs provided directly by the manufacturers or in catalogs available on the Kitchendraw.com Web site, or even in catalogs which you will create yourself thanks to the table accessible by the Setup | Catalogs | Complementary catalogs command.
+
+IMPORTANT : if you place in the scene a priced article coming from a catalog which has not been affected to a supplier, a dialog box appears to ask you to fix the coefficients (point value, purchase coefficient, selling coefficient). All the objects of this catalogue which will be placed later on in the scene will adopt the same coefficients. If you wish to define these coefficients once for all, it is necessary for you to assign the catalog to a supplier and to parameterize his coefficients. Please refer to the How to ? page to know how selling prices are calculated and how to define the coefficients for each catalog which you use. Once modified, the new coefficients will be applied only to the future scenes. To assign these coefficients to the current scene if it was carried out before, choose Scene | Update prices.
+
+19. To save the project 
+
+- Choose File | Save, or click on the ![KitchenDraw, icone enregistrer](https://www.kitchendraw.com/images/Image27.gif) icon. 
+
+20. To print the current view 
+
+KitchenDraw prints the current view as it is displayed on the screen.
+
+Before launching the print command, you should verify that the printer setup is adapted to the view (size and orientation of paper, etc).
+
+1. If you want to make sure that the view is correctly tallied, choose Zoom | Adjusted or click on the ![KitchenDraw, icone zoom](https://www.kitchendraw.com/images/Image20.gif) icon.
+2. Choose File | Print or click on the ![KitchenDraw, icone impression](https://www.kitchendraw.com/images/Image28.gif) icon.
+
+If you print a top view or an elevation view, the Print size dialog box appears on the screen. It requires you to choose the scale at which the view will be printed. The scale selected by default takes into account the dimensions of the print area as well as the format and orientation of paper. If you like, you can choose another scale value, or choose adjusted if you wish KitchenDraw to use the maximum size of the paper sheet, without worrying about adopting a standardized scale. Then, choose " OK " or press on the ENTER key to continue the printing, or choose " Cancel " to stop it.
+
+If you print a photorealistic perspective, the dialog box Image resolution appears on the screen. It asks you to choose the resolution, i.e. the smoothness which will be applied to the printed view (a number of pixels (points) in width and height). The screen resolution " x1 " is best because the impression starts very quickly, the calculation of the image having already been carried out for the screen image. On the other hand, if you wish your prints to have a higher resolution, choose " x1,5 ", " x2 " or " x3 ". However these choices involve the calculation of a new image and this calculation will take longer than that of the screen image. The " x3 " choice for example will produce an image with 9 times more pixels than the screen image. 
+
+21. To generate the estimate under Microsoft Word
+
+You can generate the estimate or other documents using Microsoft Word (version 6.0 and later). To do that, whatever the view displayed on the screen :
+
+1. Choose File | Documents, or click on the ![KitchenDraw, icone generation des documents commerciaux dans Word](https://www.kitchendraw.com/images/icon_word.gif) icon. The Documents dialog box then appears on the screen.
+2. Check the boxes in the column "Sel." corresponding to the documents you want to generate,
+3. Select another printer or a different number of copies, if needed. Notice click on the " Set default " button if you wish these settings to be the default for the future generation of documents. 
+4. Click on the "Generate" button.
+
+Before printing the documents in Word, you can modify their presentation or add some informations to them. For example, you can copy a view from KitchenDraw choosing Edit | Copy picture and paste it into the Word document choosing Edit | Paste.
+
+CAUTION : any addition or removal of an article, any modification of prices or finishes carried out in Word will have no effect in KitchenDraw. Thus, you should limit your interventions in Word to the presentation of the generated documents. Any modification to the plan detail must be carried out in KitchenDraw.
+
+The documents generated in Word can be personalized and new documents can also be created. Click here for more information. 
+
+22. To quit KitchenDraw 
+
+- Choose File | Quit or click on the ![KitchenDraw, icone quitter](https://www.kitchendraw.com/images/icon_quit.gif) icon, or press on the ALT key, then press on the F4 key while holding ALT key down. 
+
+![KitchenDraw, Kitchendraw, kitchen and bathroom design software](https://www.kitchendraw.com/images/kitchendraw_titlebottom.gif) Copyright © 2000-2013 KitchenDraw. All rights reserved. Send all questions and comments regarding this site's construction to webmaster@kitchendraw.com Home l Site Map l Contact us l General Disclaimer l Privacy Policy

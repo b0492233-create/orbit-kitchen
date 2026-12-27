@@ -1,0 +1,36 @@
+KitchenDraw - Online training (tutorial)
+
+ :: Online training :: Tutorial
+
+This tutorial presents the functions that are necessary to carry out simple kitchen and bathroom projects. In order to increase the efficiency of this reading, we advise you to reproduce on your computer all the operations described throughout this document. Arrived at the end of this training, you will be able to carry out your own projects. You will find the ![Formation KitchenDraw en ligne - viewlets](https://www.kitchendraw.com/images/viewhow2.gif) icon on the right hand side of some section titles. You can click on this icon to launch an animated demonstration corresponding to the covered topic. If you have not installed KitchenDraw yet, do it now following the instructions given in the Installation page. The KitchenDraw tutorial is composed of 3 modules :
+
+1. In the first module, you will discover the kitchen project provided as an example and you will visualize it in perspective, 
+2. In the second module, you will learn how to rebuild this project from zero, 
+3. Finally, in the third module, more advanced topics will be covered and in particular how to modify in many ways the project carried out during module 2. 
+
+Topics ![](https://www.kitchendraw.com/images/puce.gif) Installation ![](https://www.kitchendraw.com/images/puce.gif) Tutorial 
+
+| ![](https://www.kitchendraw.com/images/puce.gif) | 1 : Opening an already existing project |
+| --- | --- |
+| ![](https://www.kitchendraw.com/images/puce.gif) | 2 : Creation of a new project |
+| ![](https://www.kitchendraw.com/images/puce.gif) | 3 : Modifying a project |
+
+ ![](https://www.kitchendraw.com/images/puce.gif) How to? ![](https://www.kitchendraw.com/images/puce.gif) Advanced features ![](https://www.kitchendraw.com/images/puce.gif) Photorealism ![](https://www.kitchendraw.com/images/puce.gif) Catalog edition 
+
+For a beginner, the totality of this tutorial can take several hours of work. If you wish to stop it and read it again later, you can leave KitchenDraw at any time. To leave KitchenDraw :
+
+- In the File menu, choose the Quit command and click "No" if KitchenDraw asks you to save the modified scene. 
+
+In the same way, if at one time or another you loose yourself in the tutorial, do not hesitate to go back to section 2 (module 1) or to section 10 (module 2). Again, click "No" if KitchenDraw asks you to save the scene.
+
+Now, "a vous de jouer !!!"
+
+Module 1 : opening an already existing project
+
+Module 2 : creation of a new project
+
+Module 3 : modifying a project 
+
+If you wish to go further at the end of this tutorial, you can consult the How to? and Advanced features documents.
+
+![KitchenDraw, Kitchendraw, kitchen and bathroom design software](https://www.kitchendraw.com/images/kitchendraw_titlebottom.gif) Copyright © 2000-2013 KitchenDraw. All rights reserved. Send all questions and comments regarding this site's construction to webmaster@kitchendraw.com Home l Site Map l Contact us l General Disclaimer l Privacy Policy
