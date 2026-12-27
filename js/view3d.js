@@ -20,14 +20,24 @@ export function open3D(container, project, geo) {
   const camera = new THREE.PerspectiveCamera(42, width / height, 2, 12000);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
   renderer.setSize(width, height);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   container.appendChild(renderer.domElement);
 
   const hemi = new THREE.HemisphereLight('#ffffff', '#6b5b48', 1.05);
   scene.add(hemi);
-  const dir = new THREE.DirectionalLight('#fff4e2', 1.35);
+  const dir = new THREE.DirectionalLight('#fff4e2', 1.55);
   dir.position.set(420, 620, 260);
+  dir.castShadow = true;
+  dir.shadow.mapSize.set(1024, 1024);
+  dir.shadow.camera.left = -600;
+  dir.shadow.camera.right = 600;
+  dir.shadow.camera.top = 600;
+  dir.shadow.camera.bottom = -600;
   scene.add(dir);
   const fill = new THREE.DirectionalLight('#cfe0ff', 0.45);
   fill.position.set(-320, 300, -420);
@@ -43,6 +53,7 @@ export function open3D(container, project, geo) {
   const floorGeo = new THREE.ShapeGeometry(shape);
   const floorMat = new THREE.MeshStandardMaterial({ color: '#cdbfa9', roughness: 0.92, metalness: 0.02, side: THREE.DoubleSide });
   const floor = new THREE.Mesh(floorGeo, floorMat);
+  floor.receiveShadow = true;
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = 0;
   scene.add(floor);
@@ -91,6 +102,8 @@ export function open3D(container, project, geo) {
     const g = new THREE.BoxGeometry(w, h, d);
     const mat = new THREE.MeshStandardMaterial({ color: t.color, roughness: 0.72, metalness: 0.04 });
     const mesh = new THREE.Mesh(g, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     mesh.position.set(cx, yBase + h / 2, -cy);
     mesh.rotation.y = Math.atan2(-wall.dir.y, wall.dir.x) * -1;
     group.add(mesh);
@@ -175,6 +188,12 @@ export function open3D(container, project, geo) {
   window.addEventListener('resize', onResize);
 
   S = { scene, camera, renderer, controls, raf, container, onResize };
+
+  // لقطة عالية الجودة من المنظور الحالي
+  S.snapshot = () => {
+    renderer.render(scene, camera);
+    return renderer.domElement.toDataURL('image/png');
+  };
 }
 
 export function close3D(container) {
@@ -193,4 +212,9 @@ export function close3D(container) {
   if (renderer.domElement && renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement);
   if (container && container !== c) container.innerHTML = '';
   S = null;
+}
+
+
+export function snapshot3D() {
+  return S && S.snapshot ? S.snapshot() : null;
 }

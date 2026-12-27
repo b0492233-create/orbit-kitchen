@@ -269,4 +269,6 @@ input:focus,select:focus{outline:2px solid var(--accent-soft); border-color:var(
   .print-table th{background:#f1ece4;font-size:10.5pt}
   .print-table .ptotal td{font-weight:800;background:#faf7f2}
   .print-foot{margin-top:6mm;font-size:10pt;color:#555}
+  .print-canvas img{width:100%;border:1px solid #bbb}
+  .print-titleblock{display:flex;flex-wrap:wrap;gap:6mm;margin-top:4mm;border-top:1px solid #999;padding-top:3mm;font-size:9.5pt}
 }

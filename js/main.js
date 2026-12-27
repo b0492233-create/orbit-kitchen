@@ -7,7 +7,7 @@ import { TYPES, TYPE_ORDER, DEFAULT_PRICES, DECOR, typeLabel } from './catalog.j
 import { computeQuote } from './quote.js';
 import * as store from './storage.js';
 import { PlanView } from './plan2d.js';
-import { open3D, close3D, isOpen } from './view3d.js';
+import { open3D, close3D, isOpen, snapshot3D } from './view3d.js';
 
 const $ = (s) => document.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
@@ -682,7 +682,16 @@ function renderStage() {
   const isThree = state.mode === 'three';
   threeWrap.classList.toggle('hidden', !isThree);
   c2.style.display = isThree ? 'none' : 'block';
-  $('#hud').classList.toggle('hidden', isThree);
+  $('#hud').classList.remove('hidden');
+  ['#zoomIn', '#zoomOut', '#zoomFit', '#btnDim'].forEach(sel => {
+    const b = $(sel);
+    if (b) b.style.display = isThree ? 'none' : 'grid';
+  });
+  const shot = $('#btnShot');
+  if (shot) {
+    shot.classList.remove('hidden');
+    shot.style.display = isThree ? 'grid' : 'none';
+  }
   document.querySelectorAll('.vtab').forEach(b => b.classList.toggle('active', b.dataset.view === state.mode));
   if (isThree) {
     if (isOpen()) close3D(threeWrap);
@@ -1012,6 +1021,18 @@ function bindUI() {
     if (e.target.id === 'btnPrintQuote') { printQuote(); return; }
     if (e.target.id === 'btnAddExtra') { addExtraModal(); return; }
     if (e.target.id === 'btnLinears') { linearsModal(); return; }
+  });
+
+  $('#btnShot').addEventListener('click', () => {
+    const data = snapshot3D();
+    if (!data) { toast('افتح المنظور الأول'); return; }
+    const a = document.createElement('a');
+    a.href = data;
+    a.download = (state.project.name || 'منظور').replace(/[\\/:*?"<>|]+/g, '-') + '.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast('تم تصدير الصورة');
   });
 
   $('#btnDim').addEventListener('click', () => {
@@ -1490,7 +1511,41 @@ function docWorktop() {
   return docHead('رسم سطح العمل (الرخامة)') + (blocks || '<p>مفيش وحدات أرضية.</p>');
 }
 
+function canvasDoc(kind) {
+  const p = state.project;
+  const canvas = document.querySelector('#canvas2d');
+  const img = canvas ? canvas.toDataURL('image/png') : '';
+  // المقياس: عرض الرسم على الورق ١٧ سم (A4 بهوامش ١ سم)
+  const pxPerCm = plan && plan.view ? plan.view.scale : 0;
+  const worldWidthCm = pxPerCm > 0 ? plan.w / pxPerCm : 0;
+  const paperCm = 17;
+  const n = worldWidthCm > 0 ? worldWidthCm / paperCm : 0;
+  const nice = [5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200];
+  let label = '—';
+  if (n > 0) {
+    const near = nice.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a), nice[0]);
+    label = `≈ 1:${near}`;
+  }
+  const title = kind === 'plan' ? 'مسقط علوي' : 'واجهة';
+  return `<div class="print-head">
+      <div>
+        <h1>${escapeHtml(title)} — ${escapeHtml(p.name)}</h1>
+        <div class="print-sub">${p.info.client ? 'العميل: ' + escapeHtml(p.info.client) + ' · ' : ''}أوربت كيتشن</div>
+      </div>
+      <div class="print-date">${new Date().toLocaleDateString('ar-EG')}</div>
+    </div>
+    <div class="print-canvas"><img src="${img}" alt=""></div>
+    <div class="print-titleblock">
+      <div><strong>المشروع:</strong> ${escapeHtml(p.name)}</div>
+      <div><strong>المقياس:</strong> ${label}</div>
+      <div><strong>التاريخ:</strong> ${new Date().toLocaleDateString('ar-EG')}</div>
+      <div><strong>المساحة:</strong> ${fmtArea(state.geo ? state.geo.area : 0)} م²</div>
+    </div>`;
+}
+
 const DOCS = {
+  plan: { title: 'طباعة المسقط بمقياس', build: () => canvasDoc('plan') },
+  elevprint: { title: 'طباعة الواجهة بمقياس', build: () => canvasDoc('elevation') },
   quote: { title: 'عرض سعر', build: docQuote },
   invoice: { title: 'فاتورة', build: docInvoice },
   po: { title: 'أمر شراء', build: docPurchaseOrder },
