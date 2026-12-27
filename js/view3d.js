@@ -257,8 +257,8 @@ export function open3D(container, project, geo, opts = {}) {
       bsMat.map = t2;
     }
     bsMat.color = new THREE.Color('#eae4d9');
-    const cx = w.a.x + w.dir.x * (u.offset + len / 2) - w.normal.x * 1.5;
-    const cy = w.a.y + w.dir.y * (u.offset + len / 2) - w.normal.y * 1.5;
+    const cx = w.a.x + w.dir.x * (u.offset + len / 2) + w.normal.x * 1.2;
+    const cy = w.a.y + w.dir.y * (u.offset + len / 2) + w.normal.y * 1.2;
     const plane = new THREE.Mesh(g, bsMat);
     plane.position.set(cx, 90 + 26, -cy);
     plane.rotation.y = Math.atan2(-w.dir.y, w.dir.x) * -1;
@@ -282,7 +282,12 @@ export function open3D(container, project, geo, opts = {}) {
     else if (d.type === 'fridge') dmat = M.steel;
     else dmat = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.5, metalness: 0.1 });
     const m = new THREE.Mesh(g, dmat);
-    m.position.set(cx, def.h / 2, -cy);
+    const counterY = 85 + TOP_HEIGHT;
+    let dy = def.h / 2;
+    if (d.type === 'sink' || d.type === 'hob') dy = counterY + def.h / 2;
+    else if (d.type === 'hood') dy = WALL_UNIT_ALT + 2 + def.h / 2;
+    else if (d.type === 'fridge') dy = def.h / 2;
+    m.position.set(cx, dy, -cy);
     m.rotation.y = Math.atan2(wall.dir.y, wall.dir.x);
     scene.add(m);
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: '#6f675c', transparent: true, opacity: 0.28 }));
@@ -421,10 +426,10 @@ export function open3D(container, project, geo, opts = {}) {
       if (!inPoly(gx, gy)) continue;
       if (insideUnit(gx, gy)) continue;
       const gap = wallGap(gx, gy);
-      if (gap < 50) continue;
+      if (gap < 70) continue;
       const d = Math.hypot(gx - kc.x, gy - kc.y);
-      if (d < 120) continue;
-      const score = Math.min(gap, 150) * 2.2 - Math.abs(d - 220) * 0.25;
+      if (d < 200) continue;
+      const score = Math.min(gap, 160) * 1.2 - Math.abs(d - 300) * 0.9;
       cands.push({ x: gx, y: gy, d, gap, score });
     }
   }
@@ -441,10 +446,10 @@ export function open3D(container, project, geo, opts = {}) {
     const farOff = mainWall.len * 0.18;
     look = new THREE.Vector3(
       kc.x + mainWall.dir.x * farOff * 0.6,
-      124,
+      132,
       -(kc.y + mainWall.dir.y * farOff * 0.6)
     );
-    camera.fov = 66;
+    camera.fov = 72;
     camera.near = 5;
     camera.far = 6000;
   } else {
