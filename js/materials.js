@@ -1,0 +1,185 @@
+// مواد واقعية مولّدة بالكود (بدون أي صور أو أصول خارجية) — خشب، رخام، كوارتز، ستانلس، سيراميك، زجاج.
+import * as THREE from 'three';
+
+const cache = new Map();
+const memo = (key, fn) => { if (!cache.has(key)) cache.set(key, fn()); return cache.get(key); };
+
+function canvas2d(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return { c, x: c.getContext('2d') };
+}
+
+function finishTex(c, repeat = 1) {
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat, repeat);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+// عروق خشب: خطوط طولية متعرجة + تفاوت لوني
+export function woodTexture(base = '#b98a5f', dark = '#8a5f3c', light = '#d2a878') {
+  return memo('wood' + base + dark + light, () => {
+    const { c, x } = canvas2d(512, 512);
+    x.fillStyle = base; x.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 260; i++) {
+      const y = Math.random() * 512;
+      const amp = 2 + Math.random() * 7;
+      const hue = Math.random();
+      x.strokeStyle = hue > 0.55 ? dark : light;
+      x.globalAlpha = 0.06 + Math.random() * 0.22;
+      x.lineWidth = 0.6 + Math.random() * 2.4;
+      x.beginPath();
+      for (let px = 0; px <= 512; px += 16) {
+        const yy = y + Math.sin((px / 512) * Math.PI * (1 + Math.random() * 0.2) + i) * amp;
+        px === 0 ? x.moveTo(px, yy) : x.lineTo(px, yy);
+      }
+      x.stroke();
+    }
+    x.globalAlpha = 0.05;
+    for (let i = 0; i < 900; i++) {
+      x.fillStyle = Math.random() > 0.5 ? dark : light;
+      x.fillRect(Math.random() * 512, Math.random() * 512, 2, 1);
+    }
+    x.globalAlpha = 1;
+    return finishTex(c, 2);
+  });
+}
+
+// رخام: أرضية فاتحة + عروق بيضاء/رمادية
+export function marbleTexture(base = '#e8e3da', vein = '#a49e94', vein2 = '#6b675f') {
+  return memo('marble' + base + vein + vein2, () => {
+    const { c, x } = canvas2d(512, 512);
+    const g = x.createLinearGradient(0, 0, 512, 512);
+    g.addColorStop(0, base); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, base);
+    x.fillStyle = g; x.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 26; i++) {
+      x.strokeStyle = i % 3 === 0 ? vein2 : vein;
+      x.globalAlpha = 0.10 + Math.random() * 0.25;
+      x.lineWidth = 0.5 + Math.random() * 2.6;
+      x.beginPath();
+      let px = -40, py = Math.random() * 512;
+      x.moveTo(px, py);
+      while (px < 560) {
+        px += 20 + Math.random() * 40;
+        py += (Math.random() - 0.5) * 60;
+        x.quadraticCurveTo(px - 20, py + (Math.random() - 0.5) * 40, px, py);
+      }
+      x.stroke();
+    }
+    x.globalAlpha = 1;
+    return finishTex(c, 2);
+  });
+}
+
+// كوارتز: أرضية سادة + حبيبات صغيرة
+export function quartzTexture(base = '#e9e6df') {
+  return memo('quartz' + base, () => {
+    const { c, x } = canvas2d(512, 512);
+    x.fillStyle = base; x.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 6000; i++) {
+      const r = Math.random();
+      x.fillStyle = r > 0.7 ? '#ffffff' : r > 0.4 ? '#cfcac1' : '#8d8880';
+      x.globalAlpha = 0.25 + Math.random() * 0.5;
+      const s = 1 + Math.random() * 2.2;
+      x.fillRect(Math.random() * 512, Math.random() * 512, s, s);
+    }
+    x.globalAlpha = 1;
+    return finishTex(c, 3);
+  });
+}
+
+// ستانلس: خطوط صنفرة أفقية
+export function brushedMetal() {
+  return memo('steel', () => {
+    const { c, x } = canvas2d(512, 512);
+    x.fillStyle = '#c9ced4'; x.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 2600; i++) {
+      x.strokeStyle = Math.random() > 0.5 ? '#e6ebf0' : '#9aa2aa';
+      x.globalAlpha = 0.05 + Math.random() * 0.15;
+      x.lineWidth = 0.5 + Math.random();
+      const y = Math.random() * 512;
+      x.beginPath(); x.moveTo(0, y); x.lineTo(512, y + (Math.random() - 0.5) * 2); x.stroke();
+    }
+    x.globalAlpha = 1;
+    return finishTex(c, 2);
+  });
+}
+
+// سيراميك: بلاطات بخطوط فواصل
+export function tileTexture(base = '#ded7cc', grout = '#b8b0a4', size = 128) {
+  return memo('tile' + base + grout + size, () => {
+    const { c, x } = canvas2d(512, 512);
+    x.fillStyle = grout; x.fillRect(0, 0, 512, 512);
+    for (let ty = 0; ty < 512; ty += size) {
+      for (let tx = 0; tx < 512; tx += size) {
+        const shade = 0.94 + Math.random() * 0.12;
+        x.fillStyle = base;
+        x.globalAlpha = shade;
+        x.fillRect(tx + 2, ty + 2, size - 4, size - 4);
+      }
+    }
+    x.globalAlpha = 1;
+    return finishTex(c, 6);
+  });
+}
+
+// بيئة إضاءة إجرائية (بديل HDRI): سماء متدرجة + سوفت بوكس
+export function envEquirect() {
+  return memo('env', () => {
+    const { c, x } = canvas2d(1024, 512);
+    const g = x.createLinearGradient(0, 0, 0, 512);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.45, '#e8eef5');
+    g.addColorStop(0.55, '#cfc7bb');
+    g.addColorStop(1, '#7a7166');
+    x.fillStyle = g; x.fillRect(0, 0, 1024, 512);
+    // سوفت بوكس
+    const boxes = [[140, 60, 220, 120], [620, 40, 260, 140], [860, 210, 140, 90]];
+    boxes.forEach(([bx, by, bw, bh]) => {
+      const rg = x.createRadialGradient(bx + bw / 2, by + bh / 2, 4, bx + bw / 2, by + bh / 2, Math.max(bw, bh) / 1.4);
+      rg.addColorStop(0, 'rgba(255,255,255,1)');
+      rg.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = rg; x.fillRect(bx, by, bw, bh);
+    });
+    const t = new THREE.CanvasTexture(c);
+    t.mapping = THREE.EquirectangularReflectionMapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  });
+}
+
+// مجموعة المواد — تُستخدم في المنظور ثلاثي الأبعاد
+export function materials(quality = 'realistic') {
+  const hi = quality !== 'fast';
+  const woodMap = woodTexture();
+  const doorMap = woodTexture('#d9b48f', '#a97f55', '#efd3ae');
+  const marbleMap = marbleTexture();
+  const quartzMap = quartzTexture();
+  const steelMap = brushedMetal();
+  const tileMap = tileTexture();
+  const M = {
+    wood: new THREE.MeshStandardMaterial({ map: woodMap, color: '#ffffff', roughness: hi ? 0.55 : 0.75, metalness: 0.03 }),
+    door: new THREE.MeshStandardMaterial({ map: doorMap, color: '#ffffff', roughness: hi ? 0.42 : 0.7, metalness: 0.04 }),
+    marble: new THREE.MeshPhysicalMaterial({
+      map: marbleMap, color: '#f2eee7', roughness: hi ? 0.12 : 0.32, metalness: 0.0,
+      clearcoat: hi ? 1 : 0, clearcoatRoughness: 0.08, envMapIntensity: hi ? 0.75 : 0.3,
+    }),
+    quartz: new THREE.MeshPhysicalMaterial({
+      map: quartzMap, color: '#ffffff', roughness: hi ? 0.16 : 0.35, metalness: 0.0,
+      clearcoat: hi ? 0.8 : 0, clearcoatRoughness: 0.12, envMapIntensity: hi ? 0.9 : 0.35,
+    }),
+    steel: new THREE.MeshStandardMaterial({ map: steelMap, color: '#dfe4ea', roughness: hi ? 0.22 : 0.4, metalness: 0.95, envMapIntensity: hi ? 1.2 : 0.5 }),
+    glass: new THREE.MeshPhysicalMaterial({
+      color: '#dff1f5', roughness: 0.02, metalness: 0, transparent: true, opacity: 0.28,
+      transmission: hi ? 0.85 : 0, thickness: 2, envMapIntensity: 1,
+    }),
+    blackGlass: new THREE.MeshPhysicalMaterial({ color: '#14171b', roughness: 0.08, metalness: 0.4, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.1 }),
+    ceramic: new THREE.MeshStandardMaterial({ map: tileMap, color: '#ffffff', roughness: hi ? 0.18 : 0.4, metalness: 0.02, envMapIntensity: hi ? 0.7 : 0.2 }),
+    handle: new THREE.MeshStandardMaterial({ color: '#c8ccd2', roughness: 0.25, metalness: 0.9, envMapIntensity: 1 }),
+    lightStrip: new THREE.MeshStandardMaterial({ color: '#fff6e2', emissive: '#ffe9c4', emissiveIntensity: hi ? 2.2 : 1.2, roughness: 1 }),
+  };
+  return M;
+}

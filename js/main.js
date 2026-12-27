@@ -749,7 +749,7 @@ function renderStage() {
     const b = $(sel);
     if (b) b.style.display = isThree ? 'none' : 'grid';
   });
-  ['#btnShot', '#btnNight', '#btnPano', '#btnVR'].forEach(sel => {
+  ['#btnShot', '#btnNight', '#btnPano', '#btnVR', '#btnQuality'].forEach(sel => {
     const b = $(sel);
     if (!b) return;
     b.classList.remove('hidden');
@@ -759,7 +759,10 @@ function renderStage() {
   if (isThree) {
     if (isOpen()) close3D(threeWrap);
     threeWrap.innerHTML = '';
-    open3D(threeWrap, state.project, state.geo, { lighting: (state.project.settings && state.project.settings.lighting) || 'day' });
+    open3D(threeWrap, state.project, state.geo, {
+      lighting: (state.project.settings && state.project.settings.lighting) || 'day',
+      quality: (state.project.settings && state.project.settings.quality) || 'realistic',
+    });
     if (!threeWrap.querySelector('.three-note')) {
       const n = document.createElement('div');
       n.className = 'three-note';
@@ -1163,15 +1166,46 @@ function bindUI() {
   });
 
   $('#btnShot').addEventListener('click', () => {
-    const data = snapshot3D();
-    if (!data) { toast('افتح المنظور الأول'); return; }
-    const a = document.createElement('a');
-    a.href = data;
-    a.download = (state.project.name || 'منظور').replace(/[\\/:*?"<>|]+/g, '-') + '.png';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    toast('تم تصدير الصورة');
+    openModal(`
+      <h3>${isEn() ? 'Export a realistic image' : 'تصدير صورة واقعية'}</h3>
+      <p class="hintline">${isEn() ? 'Higher scale = sharper image and slower render.' : 'كل ما المقاس يكبر الصورة تبقى أوضح والرندر ياخد وقت أطول.'}</p>
+      <div class="menu-list">
+        <button data-shot="1">${isEn() ? 'Normal (1x)' : 'عادي (1x)'}</button>
+        <button data-shot="2">${isEn() ? 'High (2x)' : 'عالي (2x)'}</button>
+        <button data-shot="4">${isEn() ? 'Ultra (4x)' : 'فائق (4x)'}</button>
+      </div>
+      <div class="modal-actions"><button class="btn ghost" id="shotCancel">${isEn() ? 'Cancel' : 'إلغاء'}</button></div>`);
+    $('#shotCancel').addEventListener('click', closeModal);
+    $('#modalCard').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-shot]');
+      if (!b) return;
+      const k = Number(b.dataset.shot) || 1;
+      closeModal();
+      const data = snapshot3D(k);
+      if (!data) { toast(isEn() ? 'Open the 3D view first' : 'افتح المنظور الأول'); return; }
+      const a = document.createElement('a');
+      a.href = data;
+      a.download = (state.project.name || (isEn() ? 'view' : 'منظور')).replace(/[\\/:*?"<>|]+/g, '-') + '-' + k + 'x.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      toast(isEn() ? `Image exported (${k}x)` : `تم تصدير الصورة (${k}x)`);
+    });
+  });
+
+  $('#btnQuality').addEventListener('click', () => {
+    const st = state.project.settings = state.project.settings || {};
+    st.quality = (st.quality || 'realistic') === 'realistic' ? 'fast' : 'realistic';
+    state.dirty = true;
+    close3D($('#threeWrap'));
+    $('#threeWrap').innerHTML = '';
+    open3D($('#threeWrap'), state.project, state.geo, {
+      lighting: st.lighting || 'day',
+      quality: st.quality,
+    });
+    toast(st.quality === 'fast'
+      ? (isEn() ? 'Fast quality (smooth on mobile)' : 'جودة سريعة (أخف على الموبايل)')
+      : (isEn() ? 'Realistic quality' : 'جودة واقعية'));
   });
 
   $('#btnNight').addEventListener('click', () => {
@@ -1179,7 +1213,10 @@ function bindUI() {
     state.dirty = true;
     close3D($('#threeWrap'));
     $('#threeWrap').innerHTML = '';
-    open3D($('#threeWrap'), state.project, state.geo, { lighting: state.project.settings.lighting });
+    open3D($('#threeWrap'), state.project, state.geo, {
+      lighting: state.project.settings.lighting,
+      quality: state.project.settings.quality || 'realistic',
+    });
     toast(state.project.settings.lighting === 'night' ? 'إضاءة ليل' : 'إضاءة نهار');
   });
 

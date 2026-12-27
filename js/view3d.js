@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR } from './catalog.js';
+import { materials, envEquirect } from './materials.js';
 
 let S = null;
 
@@ -29,6 +30,21 @@ export function open3D(container, project, geo, opts = {}) {
   renderer.xr.enabled = true;
   container.appendChild(renderer.domElement);
 
+  const quality = opts.quality || (project.settings && project.settings.quality) || 'realistic';
+  const hi = quality !== 'fast';
+  const M = materials(quality);
+  if (hi) {
+    try {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      pmrem.compileEquirectangularShader();
+      const envRT = pmrem.fromEquirectangular(envEquirect());
+      scene.environment = envRT.texture;
+      scene.environmentIntensity = night ? 0.35 : 0.75;
+      pmrem.dispose();
+    } catch (e) { /* البيئة اختيارية */ }
+  }
+  renderer.setPixelRatio(hi ? Math.min(window.devicePixelRatio || 1, 2) : 1);
+
   const night = opts.lighting === 'night';
   if (night) {
     scene.background = new THREE.Color('#0b0f14');
@@ -39,7 +55,8 @@ export function open3D(container, project, geo, opts = {}) {
   const dir = new THREE.DirectionalLight(night ? '#9fb6d6' : '#fff4e2', night ? 0.55 : 1.55);
   dir.position.set(420, 620, 260);
   dir.castShadow = true;
-  dir.shadow.mapSize.set(1024, 1024);
+  dir.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024);
+  dir.shadow.radius = hi ? 4 : 1;
   dir.shadow.camera.left = -600;
   dir.shadow.camera.right = 600;
   dir.shadow.camera.top = 600;
@@ -57,7 +74,8 @@ export function open3D(container, project, geo, opts = {}) {
   geo.points.forEach((p, i) => (i === 0 ? shape.moveTo(p.x, p.y) : shape.lineTo(p.x, p.y)));
   shape.closePath();
   const floorGeo = new THREE.ShapeGeometry(shape);
-  const floorMat = new THREE.MeshStandardMaterial({ color: '#cdbfa9', roughness: 0.92, metalness: 0.02, side: THREE.DoubleSide });
+  const floorMat = M.ceramic.clone();
+  floorMat.side = THREE.DoubleSide;
   const floor = new THREE.Mesh(floorGeo, floorMat);
   floor.receiveShadow = true;
   floor.rotation.x = -Math.PI / 2;
@@ -106,7 +124,8 @@ export function open3D(container, project, geo, opts = {}) {
     const cx = wall.a.x + wall.dir.x * (u.offset + w / 2) + wall.normal.x * (d / 2);
     const cy = wall.a.y + wall.dir.y * (u.offset + w / 2) + wall.normal.y * (d / 2);
     const g = new THREE.BoxGeometry(w, h, d);
-    const mat = new THREE.MeshStandardMaterial({ color: t.color, roughness: 0.72, metalness: 0.04 });
+    const mat = M.wood.clone();
+    if (u.color) mat.color = new THREE.Color(u.color);
     const mesh = new THREE.Mesh(g, mat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -116,16 +135,54 @@ export function open3D(container, project, geo, opts = {}) {
 
     const edge = new THREE.LineSegments(
       new THREE.EdgesGeometry(g),
-      new THREE.LineBasicMaterial({ color: t.edge, transparent: true, opacity: 0.55 })
+      new THREE.LineBasicMaterial({ color: t.edge, transparent: true, opacity: 0.35 })
     );
     edge.position.copy(mesh.position);
     edge.rotation.copy(mesh.rotation);
     group.add(edge);
 
+    // باب + مقبض (تفاصيل مش مكعب)
+    const doorMat = M.door.clone();
+    if (u.color) doorMat.color = new THREE.Color(u.color).offsetHSL(0, 0, 0.06);
+    const doorG = new THREE.BoxGeometry(Math.max(4, w - 4), Math.max(4, h - 6), 2);
+    const door = new THREE.Mesh(doorG, u.type === 'wall' && u.glass ? M.glass : doorMat);
+    door.castShadow = true;
+    const dOff = d / 2 + 1.1;
+    const dLocal = new THREE.Vector3(0, 0, dOff);
+    dLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
+    door.position.copy(mesh.position).add(dLocal);
+    door.position.y = yBase + h / 2;
+    door.rotation.copy(mesh.rotation);
+    group.add(door);
+
+    const hG = new THREE.BoxGeometry(2.4, Math.min(24, h * 0.32), 2.4);
+    const handle = new THREE.Mesh(hG, M.handle);
+    handle.castShadow = true;
+    const hLocal = new THREE.Vector3(Math.max(0, w / 2 - 7), 0, dOff + 1.4);
+    hLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
+    handle.position.copy(mesh.position).add(hLocal);
+    handle.position.y = yBase + h * 0.62;
+    handle.rotation.copy(mesh.rotation);
+    group.add(handle);
+
+    // شريط إضاءة تحت الوحدة العلوية
+    if (u.type === 'wall') {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(Math.max(6, w - 10), 1.6, Math.max(6, d - 8)), M.lightStrip);
+      const sLocal = new THREE.Vector3(0, 0, 0);
+      sLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
+      strip.position.copy(mesh.position).add(sLocal);
+      strip.position.y = yBase - 1.4;
+      strip.rotation.copy(mesh.rotation);
+      group.add(strip);
+    }
+
     // سطح العمل فوق الوحدات الأرضية
     if (u.type === 'base') {
-      const tg = new THREE.BoxGeometry(w, TOP_HEIGHT, d + 3);
-      const tm = new THREE.MeshStandardMaterial({ color: '#40372e', roughness: 0.35, metalness: 0.15 });
+      const tg = new THREE.BoxGeometry(w + 1, TOP_HEIGHT, d + 3);
+      const topMat = ((project.settings && project.settings.topMaterial) === 'quartz') ? M.quartz : M.marble;
+      const tm = topMat.clone();
+      tm.map = topMat.map ? topMat.map.clone() : null;
+      if (tm.map) { tm.map.repeat.set(Math.max(1, w / 120), 1); tm.map.needsUpdate = true; }
       const top = new THREE.Mesh(tg, tm);
       top.position.set(cx, (Number(u.height) || t.height) + TOP_HEIGHT / 2, -cy);
       top.rotation.copy(mesh.rotation);
@@ -142,14 +199,49 @@ export function open3D(container, project, geo, opts = {}) {
     const cx = wall.a.x + wall.dir.x * (d.offset + def.w / 2) + wall.normal.x * (def.d / 2);
     const cy = wall.a.y + wall.dir.y * (d.offset + def.w / 2) + wall.normal.y * (def.d / 2);
     const g = new THREE.BoxGeometry(def.w, def.h, def.d);
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.55, metalness: 0.12 }));
+    let dmat;
+    if (d.type === 'sink') dmat = M.steel;
+    else if (d.type === 'hob') dmat = M.blackGlass;
+    else if (d.type === 'hood') dmat = M.steel;
+    else if (d.type === 'fridge') dmat = M.steel;
+    else dmat = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.5, metalness: 0.1 });
+    const m = new THREE.Mesh(g, dmat);
     m.position.set(cx, def.h / 2, -cy);
     m.rotation.y = Math.atan2(wall.dir.y, wall.dir.x);
     scene.add(m);
-    const e = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: '#6f675c', transparent: true, opacity: 0.5 }));
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: '#6f675c', transparent: true, opacity: 0.28 }));
     e.position.copy(m.position);
     e.rotation.copy(m.rotation);
     scene.add(e);
+
+    if (d.type === 'sink') {
+      // حوض غاطس + حنفية
+      const basin = new THREE.Mesh(new THREE.BoxGeometry(def.w * 0.72, 12, def.d * 0.6), M.steel);
+      basin.position.set(m.position.x, m.position.y + def.h * 0.3, m.position.z);
+      basin.rotation.copy(m.rotation);
+      scene.add(basin);
+      const faucet = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 22, 12), M.handle);
+      const fLocal = new THREE.Vector3(0, 0, -def.d * 0.42);
+      fLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), m.rotation.y);
+      faucet.position.set(m.position.x + fLocal.x, m.position.y + def.h + 11, m.position.z + fLocal.z);
+      scene.add(faucet);
+      const spout = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 16, 12), M.handle);
+      spout.rotation.z = Math.PI / 2.4;
+      spout.position.set(faucet.position.x, faucet.position.y + 9, faucet.position.z);
+      scene.add(spout);
+    }
+    if (d.type === 'hob') {
+      // ٤ شعلات
+      for (let i = 0; i < 4; i++) {
+        const r = 6 + (i % 2) * 2;
+        const burner = new THREE.Mesh(new THREE.TorusGeometry(r, 1.1, 8, 24), M.handle);
+        burner.rotation.x = Math.PI / 2;
+        const bx = (i % 2 ? 1 : -1) * def.w * 0.22;
+        const bz = (i < 2 ? 1 : -1) * def.d * 0.18;
+        burner.position.set(m.position.x + bx, m.position.y + def.h + 0.8, m.position.z + bz);
+        scene.add(burner);
+      }
+    }
   }
 
   const bb = new THREE.Box3();
@@ -196,9 +288,23 @@ export function open3D(container, project, geo, opts = {}) {
   S = { scene, camera, renderer, controls, raf, container, onResize };
 
   // لقطة عالية الجودة من المنظور الحالي
-  S.snapshot = () => {
+  S.snapshot = (scale = 1) => {
+    const k = Math.max(1, Math.min(4, Number(scale) || 1));
+    if (k === 1) {
+      renderer.render(scene, camera);
+      return renderer.domElement.toDataURL('image/png');
+    }
+    const ow = width, oh = height;
+    renderer.setPixelRatio(1);
+    renderer.setSize(ow * k, oh * k, false);
+    camera.aspect = ow / oh;
+    camera.updateProjectionMatrix();
     renderer.render(scene, camera);
-    return renderer.domElement.toDataURL('image/png');
+    const data = renderer.domElement.toDataURL('image/png');
+    renderer.setSize(ow, oh);
+    renderer.setPixelRatio(hi ? Math.min(window.devicePixelRatio || 1, 2) : 1);
+    renderer.setSize(ow, oh);
+    return data;
   };
 
   // بانوراما ٣٦٠ حقيقية: ٦ أوجه CubeCamera ثم إعادة إسقاط لتكوين equirectangular 2:1
@@ -312,8 +418,8 @@ export function close3D(container) {
 }
 
 
-export function snapshot3D() {
-  return S && S.snapshot ? S.snapshot() : null;
+export function snapshot3D(scale = 1) {
+  return S && S.snapshot ? S.snapshot(scale) : null;
 }
 
 
