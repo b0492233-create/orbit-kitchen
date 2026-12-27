@@ -463,7 +463,7 @@ function refreshRoom() {
   const note = $('#roomNote');
   if (geo && geo.gap > 1) {
     note.className = 'note warn';
-    note.textContent = `الحيطان مش مقفولة: فيه فرق ${Math.round(geo.gap)} سم — عدّل زاوية أو طول.`;
+    note.innerHTML = `الحيطان مش مقفولة: فيه فرق ${Math.round(geo.gap)} سم — <button class="mini" id="fixGap" style="margin-inline-start:6px">إغلاق تلقائي</button>`;
   } else {
     note.className = 'note';
     note.textContent = 'الزوايا والحيطان مقفولة صح.';
@@ -755,6 +755,23 @@ function bindUI() {
 
   document.querySelectorAll('[data-shape]').forEach(b => {
     b.addEventListener('click', () => applyShape(b.dataset.shape));
+  });
+
+  document.addEventListener('click', (e) => {
+    if (e.target.id !== 'fixGap') return;
+    const geo = state.geo;
+    if (!geo || geo.gap <= 1) return;
+    const n = state.project.room.walls.length;
+    const last = geo.walls[n - 1];
+    const first = geo.walls[0];
+    // المسافة المطلوبة على اتجاه آخر حيطة لإغلاق الفرق
+    const dx = first.a.x - last.b.x, dy = first.a.y - last.b.y;
+    const proj = dx * last.dir.x + dy * last.dir.y;
+    pushHistory();
+    state.project.room.walls[n - 1].len = Math.max(20, Math.round((last.len + proj) / 5) * 5);
+    state.dirty = true;
+    commit({ fit: true });
+    toast('تم إغلاق الغرفة');
   });
 
   $('#wallHeight').addEventListener('change', (e) => {

@@ -1,0 +1,44 @@
+const puppeteer = require('puppeteer-core');
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+const URL = process.argv[2] || 'https://orbit-kitchen.vercel.app/';
+(async()=>{
+  const b = await puppeteer.launch({executablePath:'/usr/bin/google-chrome', headless:'new', args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
+  const p = await b.newPage(); const errs=[];
+  p.on('pageerror',e=>errs.push('PAGEERROR '+e.message));
+  p.on('console',m=>{if(m.type()==='error'&&!/favicon|404/.test(m.text()))errs.push('CONSOLE '+m.text().slice(0,140));});
+  await p.setViewport({width:1440,height:900});
+  await p.evaluateOnNewDocument(()=>{ window.print = ()=>{}; });
+  await p.goto(URL,{waitUntil:'networkidle2'}); await sleep(1500);
+  console.log('step loaded');
+  const out={};
+  await p.click('.vtab[data-view="three"]'); await sleep(2500); console.log('step 3d');
+  out.gl = await p.evaluate(()=>!!document.querySelector('#threeWrap canvas'));
+  await p.screenshot({path:'/downloads/live-3d.png'});
+  await p.click('.vtab[data-view="plan"]'); await sleep(600); console.log('step plan');
+  await p.click('.tab[data-tab="quote"]'); await sleep(700);
+  out.quote = await p.evaluate(()=>{const t=document.querySelector('#quoteBody .total td:last-child'); return t?t.textContent:'none';});
+  console.log('step quote', out.quote);
+  await p.screenshot({path:'/downloads/live-quote.png'});
+  out.docs={};
+  for (const d of ['quote','invoice','worktop','plan']) {
+    await p.click('#btnMore'); await sleep(250);
+    await p.click('#mDocs'); await sleep(250);
+    await p.click(`[data-doc="${d}"]`); await sleep(500);
+    out.docs[d] = await p.evaluate(()=>{const a=document.getElementById('printArea'); return a?a.innerText.replace(/\s+/g,' ').trim().length:0;});
+    console.log('step doc', d, out.docs[d]);
+  }
+  await p.click('#btnSave'); await sleep(800); console.log('step save');
+  await p.reload({waitUntil:'networkidle2'}); await sleep(1500);
+  out.afterReload = await p.evaluate(()=>({name:document.querySelector('#projectName').textContent, units:window.__orbitState.project.units.length}));
+  console.log('step reload', JSON.stringify(out.afterReload));
+  const before = out.afterReload.units;
+  await p.click('.tab[data-tab="catalog"]'); await sleep(300);
+  await p.click('[data-add="base"][data-w="40"]'); await sleep(500);
+  await p.click('#btnUndo'); await sleep(600);
+  out.undo = { before, after: await p.evaluate(()=>window.__orbitState.project.units.length) };
+  console.log('step undo', JSON.stringify(out.undo));
+  await p.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true}); await sleep(800);
+  await p.screenshot({path:'/downloads/live-mobile.png'});
+  console.log(JSON.stringify({errs,out},null,1));
+  await b.close();
+})().catch(e=>{console.log('FAIL '+e.message);process.exit(1);});
