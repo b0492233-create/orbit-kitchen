@@ -183,3 +183,60 @@ export function materials(quality = 'realistic') {
   };
   return M;
 }
+
+
+// ---------------- خامات PBR حقيقية (Poly Haven — CC0) ----------------
+const loader = new THREE.TextureLoader();
+const texCache = new Map();
+
+function loadTex(slot, file, { srgb = false, repeat = 1 } = {}) {
+  const key = slot + file + repeat;
+  if (texCache.has(key)) return texCache.get(key).clone();
+  const path = `assets/textures/${slot}/${file}`;
+  const t = loader.load(path);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat, repeat);
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.anisotropy = 8;
+  texCache.set(key, t);
+  return t;
+}
+
+// مواد حقيقية بخرائط: diffuse + normal + roughness
+export function pbrMaterials(quality = 'realistic') {
+  const hi = quality !== 'fast';
+  const mk = (slot, { repeat = 1, color = '#ffffff', roughness = 1, metalness = 0, physical = false } = {}) => {
+    const opts = {
+      map: loadTex(slot, 'map.jpg', { srgb: true, repeat }),
+      normalMap: hi ? loadTex(slot, 'normal.jpg', { repeat }) : null,
+      roughnessMap: hi ? loadTex(slot, 'rough.jpg', { repeat }) : null,
+      color: new THREE.Color(color),
+      roughness,
+      metalness,
+    };
+    if (opts.normalMap) opts.normalScale = new THREE.Vector2(0.9, 0.9);
+    return physical ? new THREE.MeshPhysicalMaterial(opts) : new THREE.MeshStandardMaterial(opts);
+  };
+  const M = {
+    wood: mk('wood_body', { repeat: 1, color: '#c8b49c', roughness: 0.72 }),
+    door: mk('wood_door', { repeat: 1, color: '#e2c9a8', roughness: 0.6 }),
+    marble: mk('marble', { repeat: 1, color: '#f3efe8', roughness: 0.22, physical: true }),
+    tiles: mk('tiles', { repeat: 1, color: '#efece5', roughness: 0.55 }),
+    steel: mk('metal', { repeat: 1, color: '#dfe4ea', roughness: 0.45, metalness: 0.85 }),
+    paint: new THREE.MeshStandardMaterial({ color: '#efe9df', roughness: 0.92, metalness: 0 }),
+    ceiling: new THREE.MeshStandardMaterial({ color: '#fbf9f5', roughness: 0.95, metalness: 0 }),
+    glass: new THREE.MeshPhysicalMaterial({
+      color: '#dfeef2', roughness: 0.05, metalness: 0, transparent: true, opacity: 0.25,
+      transmission: hi ? 0.8 : 0, thickness: 2, envMapIntensity: 1,
+    }),
+    blackGlass: new THREE.MeshPhysicalMaterial({ color: '#14171b', roughness: 0.1, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1 }),
+    handle: new THREE.MeshStandardMaterial({ color: '#c9ced5', roughness: 0.28, metalness: 0.92 }),
+    lightStrip: new THREE.MeshStandardMaterial({ color: '#fff6e2', emissive: '#ffe9c4', emissiveIntensity: hi ? 2.2 : 1.2, roughness: 1 }),
+  };
+  if (hi) {
+    M.marble.clearcoat = 1;
+    M.marble.clearcoatRoughness = 0.06;
+    M.marble.envMapIntensity = 0.9;
+  }
+  return M;
+}

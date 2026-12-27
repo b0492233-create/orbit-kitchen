@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR } from './catalog.js';
-import { materials, envEquirect } from './materials.js';
+import { materials, pbrMaterials, envEquirect } from './materials.js';
 
 let S = null;
 
@@ -33,7 +33,7 @@ export function open3D(container, project, geo, opts = {}) {
   const mobile = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 760px)').matches;
   const quality = opts.quality || (project.settings && project.settings.quality) || (mobile ? 'fast' : 'realistic');
   const hi = quality !== 'fast' && !mobile;
-  const M = materials(quality);
+  const M = pbrMaterials(quality);
   if (hi) {
     try {
       const pmrem = new THREE.PMREMGenerator(renderer);
@@ -75,14 +75,15 @@ export function open3D(container, project, geo, opts = {}) {
   geo.points.forEach((p, i) => (i === 0 ? shape.moveTo(p.x, p.y) : shape.lineTo(p.x, p.y)));
   shape.closePath();
   const floorGeo = new THREE.ShapeGeometry(shape);
-  const floorMat = M.ceramic.clone();
+  const floorMat = M.tiles.clone();
   floorMat.side = THREE.DoubleSide;
-  floorMat.color = new THREE.Color('#cfc8bd');
   if (floorMat.map) {
     const ft = floorMat.map.clone();
-    ft.repeat.set(1 / 60, 1 / 60); // بلاطة ٦٠ سم
+    ft.repeat.set(1 / 120, 1 / 120); // بلاطة ١٢٠ سم (الشيت الأصلي ١٢٠ سم)
     ft.needsUpdate = true;
     floorMat.map = ft;
+    if (floorMat.normalMap) { const fn = floorMat.normalMap.clone(); fn.repeat.copy(ft.repeat); fn.needsUpdate = true; floorMat.normalMap = fn; }
+    if (floorMat.roughnessMap) { const fr = floorMat.roughnessMap.clone(); fr.repeat.copy(ft.repeat); fr.needsUpdate = true; floorMat.roughnessMap = fr; }
   }
   const floor = new THREE.Mesh(floorGeo, floorMat);
   floor.receiveShadow = true;
@@ -98,16 +99,19 @@ export function open3D(container, project, geo, opts = {}) {
   scene.add(ground);
 
   // الحيطان (شفافة شوية عشان تشوف اللي جوّه)
-  const wallMat = new THREE.MeshStandardMaterial({
-    color: '#efe8dc', roughness: 0.95, metalness: 0, transparent: true, opacity: 0.3,
-    side: THREE.DoubleSide, depthWrite: false,
-  });
-  const wallEdgeMat = new THREE.LineBasicMaterial({ color: '#9aa7b4', transparent: true, opacity: 0.55 });
+  const wallMat = M.paint;
+  wallMat.side = THREE.DoubleSide;
+  const wallEdgeMat = new THREE.LineBasicMaterial({ color: '#b9b0a2', transparent: true, opacity: 0.25 });
+  const wallMeshes = [];
   for (const w of geo.walls) {
     const a = to3(w.a), b = to3(w.b);
     const len = Math.hypot(b.x - a.x, b.z - a.z);
     const g = new THREE.BoxGeometry(len, H, 10);
-    const m = new THREE.Mesh(g, wallMat);
+    const wm = wallMat.clone();
+    wm.transparent = true;
+    wm.opacity = 0.96;
+    const m = new THREE.Mesh(g, wm);
+    wallMeshes.push({ mesh: m, normal: { x: w.normal.x, y: w.normal.y }, cx: (a.x + b.x) / 2, cz: (a.z + b.z) / 2 });
     m.position.set((a.x + b.x) / 2, H / 2, (a.z + b.z) / 2);
     m.rotation.y = Math.atan2(-(b.z - a.z), b.x - a.x);
     scene.add(m);
@@ -115,6 +119,37 @@ export function open3D(container, project, geo, opts = {}) {
     edges.position.copy(m.position);
     edges.rotation.copy(m.rotation);
     scene.add(edges);
+  }
+
+  // السقف
+  const ceilGeo = new THREE.ShapeGeometry(shape);
+  const ceilMat = M.ceiling.clone();
+  ceilMat.transparent = true;
+  ceilMat.opacity = 0.05;
+  const ceil = new THREE.Mesh(ceilGeo, ceilMat);
+  ceil.rotation.x = Math.PI / 2;
+  ceil.position.y = H;
+  scene.add(ceil);
+
+  // ضوء نهاري من الشباك (لو فيه شباك في المشروع)
+  const win = (project.openings || []).find(o => (o.type || '').toLowerCase().indexOf('window') >= 0 || o.kind === 'window');
+  if (win) {
+    const wWall = geo.walls.find(x => x.id === win.wallId) || geo.walls[0];
+    const midOff = (Number(win.offset) || 0) + (Number(win.width) || 100) / 2;
+    const px = wWall.a.x + wWall.dir.x * midOff + wWall.normal.x * 220;
+    const py = wWall.a.y + wWall.dir.y * midOff + wWall.normal.y * 220;
+    const sun = new THREE.DirectionalLight('#fff2dc', hi ? 2.6 : 1.9);
+    sun.position.set(px, Math.max(220, (Number(win.sill) || 90) + 160), -py);
+    sun.target.position.set(wWall.a.x + wWall.dir.x * midOff, 80, -(wWall.a.y + wWall.dir.y * midOff));
+    scene.add(sun.target);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024);
+    sun.shadow.radius = hi ? 5 : 1;
+    sun.shadow.bias = -0.0008;
+    sun.shadow.camera.left = -700; sun.shadow.camera.right = 700;
+    sun.shadow.camera.top = 700; sun.shadow.camera.bottom = -700;
+    sun.shadow.camera.near = 10; sun.shadow.camera.far = 3000;
+    scene.add(sun);
   }
 
   // الوحدات
@@ -213,10 +248,10 @@ export function open3D(container, project, geo, opts = {}) {
     if (!w) continue;
     const len = Number(u.width) || 60;
     const g = new THREE.PlaneGeometry(len, 52);
-    const bsMat = M.ceramic.clone();
+    const bsMat = M.tiles.clone();
     if (bsMat.map) {
       const t2 = bsMat.map.clone();
-      t2.repeat.set(Math.max(1, len / 60), 1);
+      t2.repeat.set(Math.max(1, len / 120), 0.45);
       t2.needsUpdate = true;
       bsMat.map = t2;
     }
@@ -289,23 +324,75 @@ export function open3D(container, project, geo, opts = {}) {
   bb.expandByObject(group);
   const center = bb.isEmpty() ? new THREE.Vector3(0, 80, 0) : bb.getCenter(new THREE.Vector3());
   const size = bb.isEmpty() ? new THREE.Vector3(320, 280, 260) : bb.getSize(new THREE.Vector3());
+
+  // كاميرا جوّه الغرفة على ارتفاع نظر ١٦٠ سم، مع زوايا جاهزة
+  const units = project.units || [];
+  const wallScore = {};
+  units.forEach(u => { wallScore[u.wallId] = (wallScore[u.wallId] || 0) + (Number(u.width) || 60); });
+  let mainWall = geo.walls[0];
+  let best = -1;
+  geo.walls.forEach(w => { const sc = wallScore[w.id] || 0; if (sc > best) { best = sc; mainWall = w; } });
+  const midOff = (() => {
+    const us = units.filter(u => u.wallId === mainWall.id).sort((a, b) => a.offset - b.offset);
+    if (!us.length) return mainWall.len / 2;
+    return (us[0].offset + (us[us.length - 1].offset + (Number(us[us.length - 1].width) || 60))) / 2;
+  })();
+  const focusX = mainWall.a.x + mainWall.dir.x * midOff;
+  const focusY = mainWall.a.y + mainWall.dir.y * midOff;
+  const roomSpan = Math.max(size.x, size.z, 200);
+  // نقطة داخل الغرفة (متوسط الرؤوس) — نستخدمها كاتجاه للكاميرا
+  const pts = geo.points || [];
+  const centroid = pts.reduce((a, q) => ({ x: a.x + q.x / pts.length, y: a.y + q.y / pts.length }), { x: 0, y: 0 });
+  const inPoly = (px, py) => {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const xi = pts[i].x, yi = pts[i].y, xj = pts[j].x, yj = pts[j].y;
+      if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / ((yj - yi) || 1e-6) + xi)) inside = !inside;
+    }
+    return inside;
+  };
+  const view = opts.view || 'corner';
+  const toCenter = new THREE.Vector2(mainWall.normal.x, mainWall.normal.y);
+  if (toCenter.length() < 0.1) toCenter.set(centroid.x - focusX, centroid.y - focusY);
+  toCenter.normalize();
+  // كاميرا دولهاوس خارجية بزاوية معمارية
+  const ub = new THREE.Box3();
+  group.children.forEach(o => { if (o.isMesh) ub.expandByObject(o); });
+  const center2 = bb.isEmpty() ? new THREE.Vector3(0, 80, 0) : bb.getCenter(new THREE.Vector3());
   const maxDim = Math.max(size.x, size.z, size.y * 1.4, 220);
-  const fovRad = (camera.fov * Math.PI) / 180;
-  const dist = (maxDim / 2) / Math.tan(fovRad / 2) * 1.72;
-  const az = Math.PI * 0.2, el = Math.PI * 0.105;
+  const fovRad = ((view === 'counter' ? 48 : 42) * Math.PI) / 180;
+  const zoom = view === 'counter' ? 1.15 : view === 'front' ? 1.55 : 1.72;
+  const dist = (maxDim / 2) / Math.tan(fovRad / 2) * zoom;
+  const az = view === 'front' ? Math.PI * 0.5 : Math.PI * 0.2;
+  const el = view === 'counter' ? Math.PI * 0.075 : Math.PI * 0.105;
   const dirv = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-  camera.position.copy(center).add(dirv.multiplyScalar(dist));
-  camera.near = Math.max(2, dist / 200);
-  camera.far = dist * 12;
+  const camPos = center2.clone().add(dirv.multiplyScalar(dist));
+  const look = new THREE.Vector3(center2.x, view === 'counter' ? 95 : 95, center2.z);
+  camera.fov = view === 'counter' ? 48 : 42;
+  camera.position.copy(camPos);
+  camera.near = Math.max(2, dist / 400);
+  camera.far = dist * 14;
   camera.updateProjectionMatrix();
+  camera.lookAt(look);
+  // دولهاوس: الحيطة اللي بين الكاميرا والمطبخ تبقى شفافة
+  for (const wm of wallMeshes) {
+    const toCam = { x: camPos.x - wm.cx, z: camPos.z - wm.cz };
+    const L = Math.hypot(toCam.x, toCam.z) || 1;
+    const dot = (wm.normal.x * toCam.x + wm.normal.y * (-toCam.z)) / L;
+    if (dot < 0) {
+      wm.mesh.material.opacity = 0.1;
+      wm.mesh.material.depthWrite = false;
+    }
+  }
+  if (typeof window !== 'undefined') window.__ok3d = { cam: camPos.toArray().map(Math.round), target: look.toArray().map(Math.round), dist: Math.round(dist), pts: (geo.points || []).map(q => [Math.round(q.x), Math.round(q.y)]), centroid: [Math.round(centroid.x), Math.round(centroid.y)] };
 
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.copy(center);
+  controls.target.copy(look);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
-  controls.maxPolarAngle = Math.PI * 0.495;
-  controls.minDistance = 60;
-  controls.maxDistance = 4000;
+  controls.maxPolarAngle = Math.PI * 0.52;
+  controls.minDistance = 40;
+  controls.maxDistance = 1200;
   controls.update();
 
   const tick = () => {

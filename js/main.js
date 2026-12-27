@@ -198,6 +198,17 @@ function demoProject() {
   add('wall', w1, 120, 60);
   add('wall', w1, 180, 80);
   add('wall', w2, 0, 90);
+  // ديكور وأجهزة: حوض + بوتاجاز + شفاط + تلاجة (عشان المشهد يبان مطبخ حقيقي)
+  const w3 = walls[2] ? walls[2].id : w2;
+  p.decor = p.decor || [];
+  p.decor.push({ id: uid(), type: 'sink', wallId: w1, offset: 70, qty: 1, price: 0 });
+  p.decor.push({ id: uid(), type: 'hob', wallId: w1, offset: 130, qty: 1, price: 0 });
+  p.decor.push({ id: uid(), type: 'hood', wallId: w1, offset: 130, qty: 1, price: 0 });
+  p.decor.push({ id: uid(), type: 'fridge', wallId: w2, offset: 150, qty: 1, price: 0 });
+  // شباك + باب
+  p.openings = p.openings || [];
+  p.openings.push({ id: uid(), type: 'window', wallId: w3, offset: 40, width: 120, height: 120, sill: 100 });
+  p.openings.push({ id: uid(), type: 'door', wallId: w2, offset: 250, width: 90, height: 210, sill: 0 });
   return p;
 }
 
@@ -749,7 +760,7 @@ function renderStage() {
     const b = $(sel);
     if (b) b.style.display = isThree ? 'none' : 'grid';
   });
-  ['#btnShot', '#btnNight', '#btnPano', '#btnVR', '#btnQuality'].forEach(sel => {
+  ['#btnShot', '#btnNight', '#btnPano', '#btnVR', '#btnQuality', '#btnViewFront', '#btnViewCorner', '#btnViewCounter'].forEach(sel => {
     const b = $(sel);
     if (!b) return;
     b.classList.remove('hidden');
@@ -762,6 +773,7 @@ function renderStage() {
     open3D(threeWrap, state.project, state.geo, {
       lighting: (state.project.settings && state.project.settings.lighting) || 'day',
       quality: (state.project.settings && state.project.settings.quality) || 'realistic',
+      view: (state.project.settings && state.project.settings.view3d) || 'corner',
     });
     if (!threeWrap.querySelector('.three-note')) {
       const n = document.createElement('div');
@@ -1193,6 +1205,21 @@ function bindUI() {
     });
   });
 
+  const setView = (v) => {
+    state.project.settings = state.project.settings || {};
+    state.project.settings.view3d = v;
+    close3D($('#threeWrap'));
+    $('#threeWrap').innerHTML = '';
+    open3D($('#threeWrap'), state.project, state.geo, {
+      lighting: state.project.settings.lighting || 'day',
+      quality: state.project.settings.quality || 'realistic',
+      view: v,
+    });
+  };
+  $('#btnViewFront').addEventListener('click', () => setView('front'));
+  $('#btnViewCorner').addEventListener('click', () => setView('corner'));
+  $('#btnViewCounter').addEventListener('click', () => setView('counter'));
+
   $('#btnQuality').addEventListener('click', () => {
     const st = state.project.settings = state.project.settings || {};
     st.quality = (st.quality || 'realistic') === 'realistic' ? 'fast' : 'realistic';
@@ -1202,6 +1229,7 @@ function bindUI() {
     open3D($('#threeWrap'), state.project, state.geo, {
       lighting: st.lighting || 'day',
       quality: st.quality,
+      view: st.view3d || 'corner',
     });
     toast(st.quality === 'fast'
       ? (isEn() ? 'Fast quality (smooth on mobile)' : 'جودة سريعة (أخف على الموبايل)')
