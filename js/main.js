@@ -40,8 +40,14 @@ function blankProject(name = 'مشروع جديد') {
       height: 280,
     },
     units: [],
+    openings: [],
+    decor: [],
+    extras: [],
     prices: { ...DEFAULT_PRICES },
     includeTop: true,
+    linears: { top: true, plinth: true, pelmet: false, cornice: false },
+    info: { client: '', company: '', phone: '', address: '', notes: '' },
+    settings: { currency: 'ج.م', units: 'cm', lang: 'ar' },
   };
 }
 
@@ -117,6 +123,20 @@ function normalize(p) {
   }));
   q.prices = Object.assign({}, DEFAULT_PRICES, q.prices || {});
   q.includeTop = q.includeTop !== false;
+  q.linears = Object.assign({ top: q.includeTop !== false, plinth: true, pelmet: false, cornice: false }, q.linears || {});
+  q.openings = (q.openings || []).filter(o => q.room.walls.some(w => w.id === o.wallId)).map(o => ({
+    id: o.id || uid(),
+    wallId: o.wallId,
+    type: o.type === 'door' ? 'door' : 'window',
+    offset: Math.max(0, Number(o.offset) || 0),
+    width: Math.max(30, Number(o.width) || 100),
+    height: Math.max(30, Number(o.height) || (o.type === 'door' ? 210 : 120)),
+    sill: Math.max(0, Number(o.sill) || (o.type === 'door' ? 0 : 110)),
+  }));
+  q.decor = (q.decor || []).map(d => ({ id: d.id || uid(), type: d.type, wallId: d.wallId || null, offset: Number(d.offset) || 0, qty: Number(d.qty) || 1, price: Number(d.price) || 0 }));
+  q.extras = (q.extras || []).map(e => ({ id: e.id || uid(), name: e.name || 'بند', qty: Number(e.qty) || 1, price: Number(e.price) || 0 }));
+  q.info = Object.assign({ client: '', company: '', phone: '', address: '', notes: '' }, q.info || {});
+  q.settings = Object.assign({ currency: 'ج.م', units: 'cm', lang: 'ar' }, q.settings || {});
   return q;
 }
 
@@ -350,6 +370,24 @@ function refreshRoom() {
   }).join('');
   $('#wallList').innerHTML = rows;
 
+  const openings = p.openings || [];
+  const oList = $('#openingList');
+  if (oList) {
+    oList.innerHTML = openings.length ? openings.map(o => {
+      const wall = p.room.walls.find(w => w.id === o.wallId) || {};
+      return `<div class="wall-row" data-opening="${o.id}">
+        <span class="wall-tag">${o.type === 'door' ? 'باب' : 'شباك'}</span>
+        <div class="wall-inputs">
+          <label>من بداية ${escapeHtml(wall.name || 'الحيطة')}<input type="number" inputmode="numeric" step="5" value="${Math.round(o.offset)}" data-of="offset"></label>
+          <label>العرض<input type="number" inputmode="numeric" step="5" value="${Math.round(o.width)}" data-of="width"></label>
+          <label>الارتفاع<input type="number" inputmode="numeric" step="5" value="${Math.round(o.height)}" data-of="height"></label>
+          <label>عتبة<input type="number" inputmode="numeric" step="5" value="${Math.round(o.sill)}" data-of="sill"></label>
+        </div>
+        <button class="wall-del" data-delopening="${o.id}" title="حذف">✕</button>
+      </div>`;
+    }).join('') : '<div class="empty">مفيش أبواب أو شبابيك — اضغط «+ فتحة»</div>';
+  }
+
   const geo = state.geo;
   const note = $('#roomNote');
   if (geo && geo.gap > 1) {
@@ -447,27 +485,44 @@ function refreshQuote() {
   if (!p) return;
   const q = computeQuote(p);
   const cur = q.currency;
-  const rows = q.rows.map(r => `
+  const unitRows = q.rows.map(r => `
     <tr>
       <td><span class="nm">${r.label}</span><span class="sub">${r.count} وحدة · ${fmtM(r.cm)} م</span></td>
       <td class="num"><input type="number" inputmode="numeric" min="0" step="50" value="${Math.round(r.price)}" data-price="${r.type}"></td>
       <td class="num">${money(r.total)}</td>
     </tr>`).join('');
+  const linearRows = q.linearRows.map(r => `
+    <tr>
+      <td><span class="nm">${r.label}</span><span class="sub">${fmtM(r.cm)} م</span></td>
+      <td class="num"><input type="number" inputmode="numeric" min="0" step="50" value="${Math.round(r.price)}" data-price="${r.key}"></td>
+      <td class="num">${money(r.total)}</td>
+    </tr>`).join('');
+  const decorRows = q.decorRows.map(r => `
+    <tr>
+      <td><span class="nm">${r.label}</span><span class="sub">${r.count} قطعة</span></td>
+      <td class="num"><input type="number" inputmode="numeric" min="0" step="50" value="${Math.round(r.price)}" data-decorprice="${r.key}"></td>
+      <td class="num">${money(r.total)}</td>
+    </tr>`).join('');
+  const extraRows = q.extraRows.map(r => `
+    <tr>
+      <td><span class="nm">${escapeHtml(r.label)}</span><span class="sub">${r.count} ×</span></td>
+      <td class="num"><input type="number" inputmode="numeric" min="0" step="50" value="${Math.round(r.price)}" data-extraprice="${r.key}"></td>
+      <td class="num">${money(r.total)}</td>
+    </tr>`).join('');
   $('#quoteBody').innerHTML = `
     <table class="qtable">
-      <thead><tr><th>البند</th><th>سعر المتر</th><th>الإجمالي</th></tr></thead>
+      <thead><tr><th>البند</th><th>السعر</th><th>الإجمالي</th></tr></thead>
       <tbody>
-        ${rows}
-        <tr>
-          <td><span class="nm">سطح العمل (رخامة)</span><span class="sub">${fmtM(q.top.meters * 100)} م ${q.includeTop ? '' : '· غير محسوب'}</span></td>
-          <td class="num"><input type="number" inputmode="numeric" min="0" step="50" value="${Math.round(q.top.price)}" data-price="top"></td>
-          <td class="num">${money(q.top.total)}</td>
-        </tr>
+        ${unitRows}
+        ${linearRows}
+        ${decorRows}
+        ${extraRows}
         <tr class="total"><td>الإجمالي</td><td class="num cur">${cur}</td><td class="num">${money(q.total)}</td></tr>
       </tbody>
     </table>
     <div class="q-actions">
-      <button class="btn ghost small" id="toggleTop">${q.includeTop ? 'استبعاد الرخامة' : 'حساب الرخامة'}</button>
+      <button class="btn ghost small" id="btnLinears">القطع الخطية</button>
+      <button class="btn ghost small" id="btnAddExtra">+ بند إضافي</button>
       <button class="btn ghost small" id="btnPrintQuote">طباعة عرض السعر</button>
     </div>
     <p class="hintline">الأسعار لكل متر طولي، وتقدر تعدّلها في أي وقت. عدد الوحدات: ${q.unitCount} · إجمالي الأمتار: ${fmtM(q.totalMeters * 100)} م</p>`;
@@ -606,6 +661,47 @@ function bindUI() {
     }
     const row = e.target.closest('[data-wall]');
     if (row && e.target.tagName !== 'INPUT') select({ kind: 'wall', id: row.dataset.wall });
+  });
+
+  $('#btnAddOpening').addEventListener('click', () => {
+    const wall = state.geo.walls.find(w => w.id === state.wallId) || state.geo.walls[0];
+    if (!wall) return;
+    pushHistory();
+    state.project.openings.push({
+      id: uid(), wallId: wall.id, type: 'window',
+      offset: Math.min(40, Math.max(0, wall.len - 100)), width: 100, height: 120, sill: 110,
+    });
+    state.dirty = true;
+    commit();
+  });
+
+  $('#openingList').addEventListener('input', (e) => {
+    const row = e.target.closest('[data-opening]');
+    if (!row || !e.target.dataset.of) return;
+    const o = state.project.openings.find(x => x.id === row.dataset.opening);
+    if (!o) return;
+    const f = e.target.dataset.of;
+    const v = Number(e.target.value);
+    if (!isFinite(v)) return;
+    if (Date.now() - state.lastPush > 700) pushHistory();
+    if (f === 'offset') o.offset = Math.max(0, Math.round(v / 5) * 5);
+    if (f === 'width') o.width = Math.max(30, Math.round(v / 5) * 5);
+    if (f === 'height') o.height = Math.max(30, Math.round(v / 5) * 5);
+    if (f === 'sill') o.sill = Math.max(0, Math.round(v / 5) * 5);
+    state.dirty = true;
+    state.geo = buildRoom(state.project.room);
+    plan.setProject(state.project, state.geo);
+    plan.render();
+    refreshRoom();
+  });
+
+  $('#openingList').addEventListener('click', (e) => {
+    const del = e.target.closest('[data-delopening]');
+    if (!del) return;
+    pushHistory();
+    state.project.openings = state.project.openings.filter(o => o.id !== del.dataset.delopening);
+    state.dirty = true;
+    commit();
   });
 
   $('#catalogGroups').addEventListener('click', (e) => {

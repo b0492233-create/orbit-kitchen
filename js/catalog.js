@@ -19,11 +19,30 @@ export const TYPES = {
 
 export const TYPE_ORDER = ['base', 'wall', 'tall'];
 
+export const LINEARS = {
+  top:    { key: 'top',    label: 'سطح عمل (رخامة)', priceKey: 'top',    color: '#40372e' },
+  plinth: { key: 'plinth', label: 'بلاك (قاعدة)',    priceKey: 'plinth', color: '#8a7358' },
+  pelmet: { key: 'pelmet', label: 'إفريز علوي',      priceKey: 'pelmet', color: '#cbb79a' },
+  cornice:{ key: 'cornice',label: 'كورنيش',          priceKey: 'cornice',color: '#c2ad8f' },
+};
+
+export const DECOR = {
+  sink:    { key: 'sink',    label: 'حوض',        w: 80, d: 50, h: 8,  color: '#c9ced6' },
+  hob:     { key: 'hob',     label: 'بوتاجاز',    w: 60, d: 50, h: 6,  color: '#3b3f46' },
+  hood:    { key: 'hood',    label: 'شفاط',       w: 60, d: 45, h: 15, color: '#b9c0c9' },
+  fridge:  { key: 'fridge',  label: 'تلاجة',      w: 70, d: 65, h: 180,color: '#dfe3e8' },
+  table:   { key: 'table',   label: 'طربيزة',     w: 120,d: 80, h: 75, color: '#a9784f' },
+  chair:   { key: 'chair',   label: 'كرسي',       w: 45, d: 45, h: 45, color: '#8f6b47' },
+};
+
 export const DEFAULT_PRICES = {
   base: 3200,   // سعر المتر الطولي للوحدة الأرضية
   wall: 2400,   // سعر المتر الطولي للوحدة العلوية
   tall: 3800,   // سعر المتر الطولي للوحدة الطويلة
   top: 950,     // سعر المتر الطولي لسطح العمل (الرخامة)
+  plinth: 180,  // سعر المتر الطولي للبلاك
+  pelmet: 220,  // سعر المتر الطولي للإفريز
+  cornice: 260, // سعر المتر الطولي للكورنيش
   currency: 'ج.م',
 };
 

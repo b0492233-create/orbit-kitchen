@@ -184,6 +184,9 @@ export class PlanView {
       ctx.restore();
     }
 
+    // فتحات (أبواب/شبابيك)
+    this.drawOpeningsPlan();
+
     // الوحدات
     for (const u of this.project.units) {
       const wall = geo.walls.find(w => w.id === u.wallId);
@@ -213,6 +216,40 @@ export class PlanView {
       ctx.fillText(w.name || `حيطة ${i + 1}`, 0, 0);
       ctx.restore();
     });
+  }
+
+  drawOpeningsPlan() {
+    const ctx = this.ctx, s = this.view.scale, geo = this.geo;
+    for (const o of (this.project.openings || [])) {
+      const wall = geo.walls.find(w => w.id === o.wallId);
+      if (!wall) continue;
+      const p1 = this.w2s(wallPoint(wall, o.offset, 0));
+      const p2 = this.w2s(wallPoint(wall, o.offset + o.width, 0));
+      ctx.save();
+      ctx.strokeStyle = '#fffdf9';
+      ctx.lineWidth = Math.max(2, WALL_T * s);
+      ctx.lineCap = 'butt';
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+
+      const off = WALL_T / 2;
+      const a1 = this.w2s(wallPoint(wall, o.offset, off));
+      const a2 = this.w2s(wallPoint(wall, o.offset + o.width, off));
+      const b1 = this.w2s(wallPoint(wall, o.offset, -off));
+      const b2 = this.w2s(wallPoint(wall, o.offset + o.width, -off));
+      ctx.strokeStyle = o.type === 'door' ? '#b08968' : '#5f7f99';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(b1.x, b1.y); ctx.lineTo(b2.x, b2.y); ctx.stroke();
+      if (o.type === 'door') {
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(b1.x, b1.y);
+        const arc = this.w2s(wallPoint(wall, o.offset + o.width, -o.width));
+        ctx.quadraticCurveTo(b1.x, arc.y, arc.x, arc.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    }
   }
 
   drawUnitPlan(u, wall) {
@@ -334,6 +371,28 @@ export class PlanView {
     ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, a.y);
     ctx.stroke();
     ctx.restore();
+
+    // الفتحات على الحيطة
+    for (const o of (project.openings || [])) {
+      if (o.wallId !== wall.id) continue;
+      const x0 = this.w2s({ x: o.offset, y: 0 }).x;
+      const x1 = this.w2s({ x: o.offset + o.width, y: 0 }).x;
+      const y0 = this.w2s({ x: 0, y: o.sill }).y;
+      const y1 = this.w2s({ x: 0, y: o.sill + o.height }).y;
+      ctx.save();
+      ctx.fillStyle = o.type === 'door' ? '#f3efe6' : '#d7e8f4';
+      ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+      ctx.strokeStyle = o.type === 'door' ? '#b08968' : '#5f7f99';
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+      if (o.type === 'window') {
+        ctx.beginPath();
+        ctx.moveTo((x0 + x1) / 2, Math.min(y0, y1));
+        ctx.lineTo((x0 + x1) / 2, Math.max(y0, y1));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     const units = project.units.filter(u => u.wallId === wall.id);
     const baseUnits = units.filter(u => u.type === 'base');
