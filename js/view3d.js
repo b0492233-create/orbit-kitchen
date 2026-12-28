@@ -129,7 +129,7 @@ export function open3D(container, project, geo, opts = {}) {
   }
   // بيئة HDRI فوتوغرافية حقيقية (CC0 من Poly Haven) — هي أساس الإضاءة والانعكاسات
   const HDRI_MAP = { studio: 'assets/hdri/studio_small_09.hdr', lebombo: 'assets/hdri/lebombo.hdr', warm: 'assets/hdri/brown_photostudio_02.hdr', outdoor: 'assets/hdri/venice_sunset.hdr' };
-  const hdriKey = (opts.hdri || (project && project.settings && project.settings.hdri) || 'studio');
+  const hdriKey = (typeof window !== 'undefined' && window.__HDRI_OVERRIDE) || opts.hdri || (project && project.settings && project.settings.hdri) || 'studio';
   const hdriPath = HDRI_MAP[hdriKey];
   if (hi && hdriPath) {
     new RGBELoader().load(hdriPath, (tex) => {
