@@ -244,13 +244,16 @@ export class PlanView {
       ctx.strokeStyle = '#6f675c';
       ctx.lineWidth = 1;
       ctx.stroke();
-      if (def.w * s > 40) {
+      const lbl = def.label || '';
+      if (def.w * s > 26 && lbl) {
         const c = { x: (pts[0].x + pts[2].x) / 2, y: (pts[0].y + pts[2].y) / 2 };
+        const maxW = Math.abs(pts[1].x - pts[0].x) || def.w * s;
+        const size = Math.max(5.5, Math.min(10, (maxW * 0.92) / Math.max(3, lbl.length * 0.58)));
         ctx.fillStyle = '#3b3227';
-        ctx.font = '600 10px system-ui,sans-serif';
+        ctx.font = `600 ${size.toFixed(1)}px system-ui,sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(def.label, c.x, c.y);
+        ctx.fillText(lbl, c.x, c.y);
       }
       ctx.restore();
     }
