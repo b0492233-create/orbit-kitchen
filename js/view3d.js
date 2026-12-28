@@ -56,10 +56,10 @@ export function open3D(container, project, geo, opts = {}) {
   };
   const addContact = (parent, cx, cy, cz, w, d, rotY, y = 0.5) => {
     const mat = new THREE.MeshBasicMaterial({
-      map: contactTex(), transparent: true, opacity: 0.5, depthWrite: false, depthTest: true,
+      map: contactTex(), transparent: true, opacity: 0.55, depthWrite: false, depthTest: true,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
     });
-    const side = Math.max(w, d) + 16;
+    const side = Math.max(w, d) + 46;
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(side, side), mat);
     pl.rotation.x = -Math.PI / 2;
     pl.position.set(cx, 6, cz);
@@ -604,7 +604,7 @@ export function open3D(container, project, geo, opts = {}) {
     scene.add(e);
 
     // تفاصيل وجه الجهاز: أبواب، فواصل، مقابض، لوحة تحكم
-    addContact(scene, m.position.x, 0, m.position.z, def.w, def.d); // ظل تلامس تحت الأجهزة
+    addContact(scene, m.position.x, 0, m.position.z, def.w, def.d, 0, 6); // ظل تلامس تحت الأجهزة
     const DET = { fridge: 1, freezer: 1, washer: 1, dishwasher: 1, ovenBuilt: 1, ovenFree: 1, microwave: 1 };
     if (DET[d.type]) {
       m.castShadow = true;
@@ -738,35 +738,19 @@ export function open3D(container, project, geo, opts = {}) {
         const bz = (i < 2 ? 1 : -1) * def.d * 0.18;
         burner.position.set(m.position.x + bx, counterY + 0.9, m.position.z + bz);
         scene.add(burner);
+        // شبكة حديد زهر فوق الشعلة
+        for (let gi = 0; gi < 2; gi++) {
+          const gbar = new THREE.Mesh(new THREE.BoxGeometry(r * 2.1, 0.5, 0.9), M.__iron);
+          gbar.position.set(burner.position.x, counterY + 2.2, burner.position.z);
+          gbar.rotation.y = m.rotation.y + gi * Math.PI / 2;
+          gbar.castShadow = true;
+          scene.add(gbar);
+        }
 
       }
     }
   }
 
-  // ظل تلامس ناعم تحت الوحدات الأرضية
-  const shCanvas = document.createElement('canvas');
-  shCanvas.width = shCanvas.height = 64;
-  const shx = shCanvas.getContext('2d');
-  const grad = shx.createRadialGradient(32, 32, 4, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(0,0,0,0.55)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  shx.fillStyle = grad; shx.fillRect(0, 0, 64, 64);
-  const shTex = new THREE.CanvasTexture(shCanvas);
-  for (const u of (project.units || [])) {
-    if (u.type !== 'base') continue;
-    const w = geo.walls.find(x => x.id === u.wallId);
-    if (!w) continue;
-    const W = Number(u.width) || 60, D = Number(u.depth) || 60;
-    const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(W + 26, D + 34),
-      new THREE.MeshBasicMaterial({ map: shTex, transparent: true, opacity: 0.5, depthWrite: false })
-    );
-    const cxp = w.a.x + w.dir.x * ((Number(u.offset) || 0) + W / 2) + w.normal.x * (D / 2);
-    const cyp = w.a.y + w.dir.y * ((Number(u.offset) || 0) + W / 2) + w.normal.y * (D / 2);
-    m.position.set(cxp, 1.2, -cyp);
-    m.rotation.x = -Math.PI / 2;
-    scene.add(m);
-  }
 
   const bb = new THREE.Box3();
   bb.expandByObject(floor);
