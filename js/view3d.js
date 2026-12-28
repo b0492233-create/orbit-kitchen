@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR, decorDef } from './catalog.js';
 import { drawerRows } from './drawers.js';
 import { materials, pbrMaterials, envEquirect, subwayTileTexture } from './materials.js';
@@ -22,7 +23,7 @@ export function open3D(container, project, geo, opts = {}) {
   scene.background = new THREE.Color('#e8f0f8');
   scene.fog = new THREE.Fog('#1b222a', 1800, 5200);
 
-  const camera = new THREE.PerspectiveCamera(42, width / height, 2, 12000);
+  const camera = new THREE.PerspectiveCamera(56, width / height, 2, 12000);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
@@ -33,6 +34,39 @@ export function open3D(container, project, geo, opts = {}) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.xr.enabled = true;
   container.appendChild(renderer.domElement);
+
+  // لوح بحواف مدوّرة — الحواف الحادة هي اللي بتخلّي الشكل «بلوك»
+  const rbox = (w, h, d, r) => {
+    const rr = Math.max(0.15, Math.min(r == null ? 0.7 : r, Math.min(w, h, d) / 4));
+    try { return new RoundedBoxGeometry(w, h, d, 2, rr); } catch (e) { return new THREE.BoxGeometry(w, h, d); }
+  };
+  // ظل تلامس ناعم تحت القطع (texture متدرّج مرسوم بـcanvas)
+  let __contactTex = null;
+  const contactTex = () => {
+    if (__contactTex) return __contactTex;
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g2 = c.getContext('2d');
+    // مستطيل ناعم الحواف (blur) = ظل تلامس حقيقي تحت القطعة
+    if ('filter' in g2) g2.filter = 'blur(7px)';
+    g2.fillStyle = 'rgba(0,0,0,0.62)';
+    g2.fillRect(16, 16, 96, 96);
+    g2.filter = 'none';
+    __contactTex = new THREE.CanvasTexture(c);
+    return __contactTex;
+  };
+  const addContact = (parent, cx, cy, cz, w, d, rotY, y = 0.5) => {
+    const mat = new THREE.MeshBasicMaterial({
+      map: contactTex(), transparent: true, opacity: 0.5, depthWrite: false, depthTest: true,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+    });
+    const side = Math.max(w, d) + 16;
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(side, side), mat);
+    pl.rotation.x = -Math.PI / 2;
+    pl.position.set(cx, 6, cz);
+    pl.renderOrder = 1;
+    parent.add(pl);
+    return pl;
+  };
 
   const mobile = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 760px)').matches;
   const quality = opts.quality || (project.settings && project.settings.quality) || (mobile ? 'fast' : 'realistic');
@@ -268,15 +302,29 @@ export function open3D(container, project, geo, opts = {}) {
 
     const cx = wall.a.x + wall.dir.x * (u.offset + w / 2) + wall.normal.x * (d / 2);
     const cy = wall.a.y + wall.dir.y * (u.offset + w / 2) + wall.normal.y * (d / 2);
-    const g = new THREE.BoxGeometry(w, h, d);
+    const PLINTH = isWallUnit(u) ? 0 : 10; // ارتفاع البطانة (قاعدة الوحدة)
+    const g = rbox(w, h - PLINTH, d, 0.9);
     const mat = M.wood.clone();
     if (u.color) mat.color = new THREE.Color(u.color).lerp(new THREE.Color(0xffffff), 0.42); // تلوين خفيف بدل ما يطمس تعريق الخشب
     const mesh = new THREE.Mesh(g, mat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    mesh.position.set(cx, yBase + h / 2, -cy);
+    mesh.position.set(cx, yBase + PLINTH + (h - PLINTH) / 2, -cy);
     mesh.rotation.y = Math.atan2(-wall.dir.y, wall.dir.x) * -1 + (Number(u.rot) || 0) * Math.PI / 180;
     group.add(mesh);
+
+    // بطانة (plinth): قطعة غاطسة ٥ سم للخلف، بلون غامق، تحت كل وحدة أرضية
+    if (PLINTH > 0) {
+      if (!M.__plinth) M.__plinth = new THREE.MeshStandardMaterial({ color: '#3b3733', roughness: 0.82, metalness: 0.02 });
+      const kick = new THREE.Mesh(rbox(w - 3, PLINTH, d - 5, 0.35), M.__plinth);
+      const kLocal = new THREE.Vector3(0, 0, -2.5);
+      kLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
+      kick.position.copy(mesh.position).add(kLocal);
+      kick.position.y = yBase + PLINTH / 2;
+      kick.rotation.copy(mesh.rotation);
+      kick.castShadow = true; kick.receiveShadow = true;
+      group.add(kick);
+    }
 
     const edge = new THREE.LineSegments(
       new THREE.EdgesGeometry(g),
@@ -301,24 +349,24 @@ export function open3D(container, project, geo, opts = {}) {
     // أدراج: الوش بيتقسم على عدد الأدراج بدل باب واحد
     const drRows = drawerRows(u, t, project);
     if (!drRows.length) {
-    const doorG = new THREE.BoxGeometry(Math.max(4, w - 4), Math.max(4, h - 6), 2);
+    const doorG = rbox(Math.max(4, w - 4), Math.max(4, h - PLINTH - 6), 2, 0.6);
     const door = new THREE.Mesh(doorG, isWallUnit(u) && u.glass ? M.glass : doorMat);
     door.castShadow = true;
     const dOff = d / 2 + 1.1;
     const dLocal = new THREE.Vector3(0, 0, dOff);
     dLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
     door.position.copy(mesh.position).add(dLocal);
-    door.position.y = yBase + h / 2;
+    door.position.y = yBase + PLINTH + (h - PLINTH) / 2;
     door.rotation.copy(mesh.rotation);
     group.add(door);
 
     // فاصل باب غامق
     if (!M.__seam) M.__seam = new THREE.MeshStandardMaterial({ color: '#2a231c', roughness: 0.85 });
-    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.9, Math.max(4, h - 6), 0.5), M.__seam);
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.9, Math.max(4, h - PLINTH - 6), 0.5), M.__seam);
     const seamLocal = new THREE.Vector3(-(Math.max(4, w - 4) / 2) + 0.6, 0, dOff + 1.1);
     seamLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
     seam.position.copy(mesh.position).add(seamLocal);
-    seam.position.y = yBase + h / 2;
+    seam.position.y = yBase + PLINTH + (h - PLINTH) / 2;
     seam.rotation.copy(mesh.rotation);
     group.add(seam);
 
@@ -330,7 +378,8 @@ export function open3D(container, project, geo, opts = {}) {
       cor.rotation.copy(mesh.rotation);
       cor.castShadow = true;
       group.add(cor);
-      const hb = new THREE.Mesh(new THREE.BoxGeometry(Math.min(26, w - 12), 2.2, 2.2), M.handle);
+      const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, Math.min(26, w - 12), 14), M.handle);
+      hb.rotation.z = Math.PI / 2;
       const hbLocal = new THREE.Vector3(0, 0, dOff + 1.8);
       hbLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
       hb.position.copy(mesh.position).add(hbLocal);
@@ -340,7 +389,8 @@ export function open3D(container, project, geo, opts = {}) {
       group.add(hb);
     }
 
-    const hG = new THREE.BoxGeometry(2.4, Math.min(24, h * 0.32), 2.4);
+    const hLen = Math.min(24, Math.max(10, h * 0.32));
+    const hG = new THREE.CylinderGeometry(0.85, 0.85, hLen, 14);
     const handle = new THREE.Mesh(hG, M.handle);
     handle.castShadow = true;
     const hLocal = new THREE.Vector3(Math.max(0, w / 2 - 7), 0, dOff + 1.4);
@@ -349,9 +399,22 @@ export function open3D(container, project, geo, opts = {}) {
     handle.position.y = yBase + h * 0.62;
     handle.rotation.copy(mesh.rotation);
     group.add(handle);
+    // مشبكان صغيران يربطان البار بالباب
+    for (const sgn2 of [-1, 1]) {
+      const st2 = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.9, 8), M.handle);
+      st2.rotation.x = Math.PI / 2;
+      const sl = new THREE.Vector3(Math.max(0, w / 2 - 7), 0, dOff + 0.9);
+      sl.x += sgn2 * (hLen / 2 - 2.2);
+      sl.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
+      st2.position.copy(mesh.position).add(sl);
+      st2.position.y = yBase + h * 0.62;
+      st2.rotation.copy(mesh.rotation);
+      st2.rotation.x = Math.PI / 2;
+      group.add(st2);
+    }
     }
     for (const r of drRows) {
-      const fg = new THREE.BoxGeometry(Math.max(4, w - 4), Math.max(3, r.h - 1.4), 2);
+      const fg = rbox(Math.max(4, w - 4), Math.max(3, r.h - 1.4), 2, 0.55);
       const front = new THREE.Mesh(fg, doorMat);
       front.castShadow = true; front.receiveShadow = true;
       const fl = new THREE.Vector3(0, 0, d / 2 + 1.1);
@@ -361,7 +424,8 @@ export function open3D(container, project, geo, opts = {}) {
       front.rotation.copy(mesh.rotation);
       group.add(front);
       const hbw = Math.min(30, Math.max(10, w - 14));
-      const hb = new THREE.Mesh(new THREE.BoxGeometry(hbw, 2.2, 2.2), M.handle);
+      const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, hbw, 14), M.handle);
+      hb.rotation.z = Math.PI / 2;
       const hl = new THREE.Vector3(0, 0, d / 2 + 3.0);
       hl.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
       hb.position.copy(mesh.position).add(hl);
@@ -376,6 +440,25 @@ export function open3D(container, project, geo, opts = {}) {
       group.add(sm);
     }
 
+    // AO رفيع بين الوحدة والحيطة (تدرّج رمادي على ظهر الوحدة)
+    if (!isWallUnit(u)) {
+      const aoGeo = new THREE.PlaneGeometry(w - 2, Math.min(26, h * 0.45));
+      const aoCanvas = document.createElement('canvas'); aoCanvas.width = 4; aoCanvas.height = 64;
+      const ac = aoCanvas.getContext('2d');
+      const ag = ac.createLinearGradient(0, 0, 0, 64);
+      ag.addColorStop(0, 'rgba(0,0,0,0.55)'); ag.addColorStop(1, 'rgba(0,0,0,0)');
+      ac.fillStyle = ag; ac.fillRect(0, 0, 4, 64);
+      const aoTex = new THREE.CanvasTexture(aoCanvas);
+      const aoMesh = new THREE.Mesh(aoGeo, new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false }));
+      const backLocal = new THREE.Vector3(0, 0, -d / 2 - 0.6);
+      backLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
+      aoMesh.position.copy(mesh.position).add(backLocal);
+      aoMesh.position.y = yBase + Math.min(26, h * 0.45) / 2;
+      aoMesh.rotation.copy(mesh.rotation);
+      group.add(aoMesh);
+    }
+    // ظل تلامس ناعم على الأرضية تحت أي وحدة واقفة
+    if (!isWallUnit(u)) addContact(group, cx, 6, -cy, w + 4, d + 4, mesh.rotation.y);
     // ظل تماس تحت الوحدة (خط رفيع غامق ملتصق بالحيطة/الأرضية)
     if (!M.__aoMat) M.__aoMat = new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.22, depthWrite: false });
     if (u.type === 'wall') {
@@ -410,7 +493,7 @@ export function open3D(container, project, geo, opts = {}) {
 
     // سطح العمل فوق الوحدات الأرضية
     if (u.type === 'base' || u.type === 'cornerBase' || u.type === 'corner45' || u.type === 'cornerCarousel') {
-      const tg = new THREE.BoxGeometry(w + 1, TOP_HEIGHT, d + 3);
+      const tg = rbox(w + 1, TOP_HEIGHT, d + 3, 0.45);
       const TOP_MATS = { marble: M.marble, quartz: M.quartz, granite: M.granite, wood: M.wood, steel: M.steel };
       const tfin = TOP_FINISH[FIN.top] || null;
       const topKey = tfin ? tfin.base : ((project.settings && project.settings.topMaterial) || 'marble');
@@ -521,6 +604,7 @@ export function open3D(container, project, geo, opts = {}) {
     scene.add(e);
 
     // تفاصيل وجه الجهاز: أبواب، فواصل، مقابض، لوحة تحكم
+    addContact(scene, m.position.x, 0, m.position.z, def.w, def.d); // ظل تلامس تحت الأجهزة
     const DET = { fridge: 1, freezer: 1, washer: 1, dishwasher: 1, ovenBuilt: 1, ovenFree: 1, microwave: 1 };
     if (DET[d.type]) {
       m.castShadow = true;
