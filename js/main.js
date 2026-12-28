@@ -1936,7 +1936,8 @@ function moreMenu() {
       <button id="mAbout">${isEn() ? 'About' : 'عن البرنامج'}</button>
     </div>
     <div class="modal-actions"><button class="btn ghost" id="mClose">إغلاق</button></div>`);
-  $('#mClose').addEventListener('click', closeModal);
+  const on = (sel, fn) => { const el = $(sel); if (el) el.addEventListener('click', fn); };
+  on('#mClose', closeModal);
   const mWs = $('#mWorkshop');
   if (mWs) mWs.addEventListener('click', () => { closeModal(); workshopModal(); });
   const mRoleBtn = $('#mRole');
@@ -1949,24 +1950,24 @@ function moreMenu() {
   if (mCrm) mCrm.addEventListener('click', () => { closeModal(); crmModal(); });
   const mHome = $('#mHome');
   if (mHome) mHome.addEventListener('click', () => { closeModal(); showWelcome(); });
-  $('#mExport').addEventListener('click', async () => {
+  on('#mExport', async () => {
     await store.exportProject(state.project);
     closeModal();
     toast('تم تصدير الملف');
   });
-  $('#mImport').addEventListener('click', async () => {
+  on('#mImport', async () => {
     closeModal();
     const obj = await store.importProject(null);
     if (obj) { obj.id = obj.id || uid(); setProject(obj, true); toast('تم استيراد المشروع'); }
   });
-  $('#mDemo').addEventListener('click', () => { setProject(demoProject(), true); saveCurrent(false); closeModal(); toast('تم فتح المثال'); });
-  $('#mInfo').addEventListener('click', () => { closeModal(); infoModal(); });
-  $('#mSettings').addEventListener('click', () => { closeModal(); settingsModal(); });
-  $('#mStats').addEventListener('click', () => { closeModal(); statsModal(); });
-  $('#mDxf').addEventListener('click', () => { closeModal(); dxfImport(); });
-  $('#mDocs').addEventListener('click', () => { closeModal(); documentsModal(); });
-  $('#mUndo').addEventListener('click', () => { closeModal(); undo(); });
-  $('#mAbout').addEventListener('click', () => {
+  on('#mDemo', () => { setProject(demoProject(), true); saveCurrent(false); closeModal(); toast('تم فتح المثال'); });
+  on('#mInfo', () => { closeModal(); infoModal(); });
+  on('#mSettings', () => { closeModal(); settingsModal(); });
+  on('#mStats', () => { closeModal(); statsModal(); });
+  on('#mDxf', () => { closeModal(); dxfImport(); });
+  on('#mDocs', () => { closeModal(); documentsModal(); });
+  on('#mUndo', () => { closeModal(); undo(); });
+  on('#mAbout', () => {
     openModal(`
       <h3>أوربت كيتشن</h3>
       <p class="sub">برنامج تصميم مطابخ — نسخة ١.٠</p>
@@ -4700,4 +4701,4 @@ function switchRoleModal() {
     switchRoleModal();
   });
 }
-window.__roles = { applyRole, switchRoleModal, currentRole, can, ROLES, enterRole };
+window.__roles = { applyRole, switchRoleModal, currentRole, can, ROLES, enterRole, moreMenu, documentsModal, printDoc };
