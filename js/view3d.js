@@ -18,6 +18,7 @@ export function open3D(container, project, geo, opts = {}) {
 
   const night = opts.lighting === 'night';
   const showFronts = opts.showFronts !== false;   // مفتاح «إظهار الواجهات»
+  const LIN = Object.assign({ top: true, plinth: true, pelmet: false, cornice: false, edge: false }, project.linears || {});
   const width = container.clientWidth || 600;
   const height = container.clientHeight || 400;
 
@@ -384,7 +385,7 @@ export function open3D(container, project, geo, opts = {}) {
     }
 
     // بطانة (plinth): قطعة غاطسة ٥ سم للخلف، بلون غامق، تحت كل وحدة أرضية
-    if (PLINTH > 0) {
+    if (PLINTH > 0 && LIN.plinth !== false) {
       if (!M.__plinth) M.__plinth = new THREE.MeshStandardMaterial({ color: '#3b3733', roughness: 0.82, metalness: 0.02 });
       const kick = new THREE.Mesh(rbox(w - 3, PLINTH, d - 5, 0.35), M.__plinth);
       const kLocal = new THREE.Vector3(0, 0, -2.5);
@@ -468,11 +469,13 @@ export function open3D(container, project, geo, opts = {}) {
     if (isWallUnit(u)) {
       // كورنيش أعلى الدولاب بنفس لون الباب + مقبض معدني أفقي تحت
       const corMat = doorMat.clone(); corMat.color = doorMat.color.clone().offsetHSL(0, 0, -0.12);
-      const cor = new THREE.Mesh(new THREE.BoxGeometry(w, 2.2, d + 1), corMat);
-      cor.position.set(cx, yBase + h + 1.2, -cy);
-      cor.rotation.copy(mesh.rotation);
-      cor.castShadow = true;
-      group.add(cor);
+      if (LIN.cornice) {
+        const cor = new THREE.Mesh(new THREE.BoxGeometry(w, 2.2, d + 1), corMat);
+        cor.position.set(cx, yBase + h + 1.2, -cy);
+        cor.rotation.copy(mesh.rotation);
+        cor.castShadow = true;
+        group.add(cor);
+      }
       const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, Math.min(26, w - 12), 14), M.handle);
       hb.rotation.z = Math.PI / 2;
       const hbLocal = new THREE.Vector3(0, 0, dOff + 1.8);
