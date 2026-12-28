@@ -556,7 +556,7 @@ export function open3D(container, project, geo, opts = {}) {
       hbLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
       hb.position.copy(mesh.position).add(hbLocal);
       hb.position.y = yBase + 7;
-      hb.rotation.copy(mesh.rotation);
+      hb.quaternion.copy(mesh.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2));
       hb.castShadow = true;
       group.add(hb);
     }
@@ -615,7 +615,7 @@ export function open3D(container, project, geo, opts = {}) {
       hl.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
       hb.position.copy(mesh.position).add(hl);
       hb.position.y = yBase + r.y1 - Math.max(2.4, Math.min(5, r.h * 0.24));
-      hb.rotation.copy(mesh.rotation);
+      hb.quaternion.copy(mesh.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2));
       hb.castShadow = true;
       group.add(hb);
       front.attach(hb);   // المقبض بيتسحب مع الدرج

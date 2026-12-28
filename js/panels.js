@@ -103,6 +103,29 @@ export function shelfPlan(u, t, p) {
   return heights;
 }
 
+/** صندوق الدرج: جنبين + قاع + ضهر لكل درج — مقفول بـflag لحد ما المستخدم يقرر */
+export const DRAWER_BOX_ENABLED = false;
+
+export function drawerBoxPanels(u, t, p) {
+  if (!DRAWER_BOX_ENABLED) return [];
+  const WS = getWorkshop(p);
+  const T = (Number(WS.thk.body) || 18) / 10;
+  const W = Number(u && u.width) || 60;
+  const D = Number(u && u.depth) || 60;
+  const rows = drawerRows(u, t, p);
+  const out = [];
+  const innerW = Math.max(8, W - 2 * T - 2.6);          // بين الجوانب ناقص خلوص المسار
+  const boxD = Math.max(20, D - 12);                     // عمق الصندوق أقل من عمق الوحدة
+  const sideH = Math.max(7, Math.min(18, (rows[0] && rows[0].h ? rows[0].h : 20) - 6));
+  for (const r of rows) {
+    const h = Math.max(7, Math.min(sideH, r.h - 6));
+    out.push({ key: 'drw_side', name: 'جنب درج', len: boxD, wid: h, thk: T, edges: [false, false, false, true], qty: 2, grain: 'h' });
+    out.push({ key: 'drw_bottom', name: 'قاع درج', len: innerW, wid: boxD, thk: T, edges: [false, false, false, false], qty: 1, grain: 'h' });
+    out.push({ key: 'drw_back', name: 'ضهر درج', len: innerW, wid: h, thk: T, edges: [false, false, false, false], qty: 1, grain: 'h' });
+  }
+  return out;
+}
+
 export function unitPanels(u, project) {
   const p = project || {};
   const t = TYPES[u && u.type] || TYPES.base;
@@ -151,6 +174,9 @@ export function unitPanels(u, project) {
   if (shelfYs.length) {
     push({ key: 'shelf', name: 'رف', len: round1(inner - 0.2), wid: round1(D - backT - 2), thk: shelfT, edges: [true, false, false, false], qty: shelfYs.length, grain: 'h' });
   }
+
+  // صندوق الدرج (لو الفلاج مفتوح)
+  for (const bx of drawerBoxPanels(u, t, p)) push({ ...bx, note: bx.note || cornerNote });
 
   // الظهر (6 مم) — بين الجوانب وفوق الأرضية
   push({ key: 'back', name: 'ظهر', len: inner, wid: round1(H - T), thk: backT, edges: [false, false, false, false], mat: mat });
