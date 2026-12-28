@@ -358,6 +358,26 @@ export class PlanView {
     ctx.stroke();
     ctx.setLineDash([]);
 
+    // تشكيل حافة سطح العمل (يظهر على الوحدات الأرضية)
+    if (u.type === 'base') {
+      const prof = ((this.project.settings || {}).edgeProfile) || 'straight';
+      const f0 = pts[2], f1 = pts[3];
+      ctx.save();
+      ctx.strokeStyle = '#3b3227';
+      if (prof === 'radius') {
+        ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(f0.x, f0.y); ctx.lineTo(f1.x, f1.y); ctx.stroke();
+      } else if (prof === 'polish') {
+        ctx.lineWidth = 1.6; ctx.setLineDash([6, 3]);
+        ctx.beginPath(); ctx.moveTo(f0.x, f0.y); ctx.lineTo(f1.x, f1.y); ctx.stroke();
+        ctx.setLineDash([]);
+      } else {
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(f0.x, f0.y); ctx.lineTo(f1.x, f1.y); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     // مقبض صغير على الحافة الداخلية
     if (selected) {
       const mid = { x: (pts[2].x + pts[3].x) / 2, y: (pts[2].y + pts[3].y) / 2 };

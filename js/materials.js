@@ -223,8 +223,8 @@ export function pbrMaterials(quality = 'realistic') {
     marble: mk('marble', { repeat: 2, color: '#3d3831', roughness: 0.58, physical: true }),
     tiles: mk('tiles', { repeat: 1, color: '#efece5', roughness: 0.55 }),
     steel: mk('metal', { repeat: 1, color: '#dfe4ea', roughness: 0.45, metalness: 0.85 }),
-    paint: new THREE.MeshStandardMaterial({ color: '#efe9df', roughness: 0.92, metalness: 0 }),
-    ceiling: new THREE.MeshStandardMaterial({ color: '#fbf9f5', roughness: 0.95, metalness: 0 }),
+    paint: new THREE.MeshStandardMaterial({ color: '#f3f2ef', roughness: 0.94, metalness: 0 }),
+    ceiling: new THREE.MeshStandardMaterial({ color: '#f8f8f6', roughness: 0.96, metalness: 0 }),
     glass: new THREE.MeshPhysicalMaterial({
       color: '#dfeef2', roughness: 0.05, metalness: 0, transparent: true, opacity: 0.25,
       transmission: hi ? 0.8 : 0, thickness: 2, envMapIntensity: 1,

@@ -1,4 +1,4 @@
-import { TYPES, TYPE_ORDER, DEFAULT_PRICES, LINEARS, DECOR } from './catalog.js';
+import { TYPES, TYPE_ORDER, DEFAULT_PRICES, LINEARS, DECOR, EDGE_PROFILES } from './catalog.js';
 
 // جدول كميات وأسعار من الوحدات المستخدمة
 export function computeQuote(project) {
@@ -55,6 +55,16 @@ export function computeQuote(project) {
     linearRows.push({
       key, label: LINEARS[key].label, cm: len, meters, price,
       total: Math.round(meters * price), count: 1,
+    });
+  }
+  // تشكيل حواف سطح العمل (نصف قطر / تجليخ) — بيضاف على متر الحواف
+  const prof = EDGE_PROFILES[(project.settings && project.settings.edgeProfile) || 'straight'] || EDGE_PROFILES.straight;
+  if (enabledLinears.edge && prof.add > 0) {
+    const meters = topLen / 100;
+    const price = Number(prices[prof.addKey]) || prof.add;
+    linearRows.push({
+      key: 'edgeProfile', label: (LANG === 'en' ? 'Edge profile — ' : 'تشكيل الحواف — ') + (LANG === 'en' ? prof.labelEn : prof.label),
+      cm: topLen, meters, price, total: Math.round(meters * price), count: 1,
     });
   }
   // ديكور وأجهزة (اختياري)

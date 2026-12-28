@@ -3,7 +3,7 @@ window.addEventListener('error', (e) => window.__errs.push(String(e.message || e
 window.addEventListener('unhandledrejection', (e) => window.__errs.push('rejection ' + String(e.reason)));
 
 import { buildRoom, money, fmtM, fmtArea, wallPoint } from './geometry.js';
-import { TYPES, TYPE_ORDER, DEFAULT_PRICES, DECOR, typeLabel, setCatalogLang } from './catalog.js';
+import { TYPES, TYPE_ORDER, DEFAULT_PRICES, DECOR, EDGE_PROFILES, typeLabel, setCatalogLang } from './catalog.js';
 import { computeQuote } from './quote.js';
 import { toDisplay, toCm, fmtLen, fmtArea as fmtAreaU } from './units.js';
 import { setLang, observeDom, currentLanguage } from './i18n.js';
@@ -133,6 +133,8 @@ function normalize(p) {
     type: u.type,
     wallId: q.room.walls.some(w => w.id === u.wallId) ? u.wallId : q.room.walls[0].id,
     offset: Math.max(0, Number(u.offset) || 0),
+    rot: ((Number(u.rot) || 0) % 360 + 360) % 360,
+    dy: Number(u.dy) || 0,
     width: Math.max(10, Number(u.width) || TYPES[u.type].widths[0]),
     depth: Math.max(10, Number(u.depth) || TYPES[u.type].depth),
     height: Math.max(10, Number(u.height) || TYPES[u.type].height),
@@ -171,7 +173,7 @@ function normalize(p) {
     id: d.id || uid(), a: { x: Number(d.a.x) || 0, y: Number(d.a.y) || 0 }, b: { x: Number(d.b.x) || 0, y: Number(d.b.y) || 0 },
   }));
   q.wallColor = q.wallColor || '#3b4653';
-  q.decor = (q.decor || []).map(d => ({ id: d.id || uid(), type: d.type, wallId: d.wallId || null, offset: Number(d.offset) || 0, qty: Number(d.qty) || 1, price: Number(d.price) || 0 }));
+  q.decor = (q.decor || []).map(d => ({ id: d.id || uid(), type: d.type, wallId: d.wallId || null, offset: Number(d.offset) || 0, rot: Number(d.rot) || 0, dy: Number(d.dy) || 0, qty: Number(d.qty) || 1, price: Number(d.price) || 0 }));
   q.extras = (q.extras || []).map(e => ({ id: e.id || uid(), name: e.name || 'بند', qty: Number(e.qty) || 1, price: Number(e.price) || 0 }));
   q.info = Object.assign({ client: '', company: '', phone: '', address: '', notes: '' }, q.info || {});
   q.settings = Object.assign({ currency: 'ج.م', units: 'cm', lang: 'ar' }, q.settings || {});
@@ -651,6 +653,8 @@ function refreshEditor() {
       <label>${isEn() ? 'Depth' : 'العمق'} (${unitsOf()})<input type="number" inputmode="numeric" step="5" value="${dv(sel.depth)}" data-u="depth"></label>
       <label>الارتفاع (${unitsOf()})<input type="number" inputmode="numeric" step="5" value="${dv(sel.height)}" data-u="height"></label>
       <label>المسافة من بداية الحيطة (${unitsOf()})<input type="number" inputmode="numeric" step="5" value="${dv(sel.offset)}" data-u="offset"></label>
+      <label>الدوران (°)<input type="number" inputmode="numeric" step="45" value="${Math.round(Number(sel.rot) || 0)}" data-u="rot"></label>
+      <label>إزاحة رأسية (${unitsOf()})<input type="number" inputmode="numeric" step="5" value="${dv(Number(sel.dy) || 0)}" data-u="dy"></label>
       <label>الحيطة<select data-u="wallId">${p.room.walls.map(w => `<option value="${w.id}"${w.id === sel.wallId ? ' selected' : ''}>${escapeHtml(w.name)}</option>`).join('')}</select></label>
       <label>سعر خاص للوحدة (اختياري)<input type="number" inputmode="numeric" min="0" step="50" value="${Number(sel.price) > 0 ? Math.round(sel.price) : ''}" data-u="price" placeholder="سعر المتر"></label>
       <label>لون الوحدة<input type="color" value="${sel.color || TYPES[sel.type].color}" data-u="color" style="padding:2px;height:38px"></label>
@@ -1122,8 +1126,10 @@ function bindUI() {
         if (f === 'offset') {
           const wall = state.geo.walls.find(w => w.id === u.wallId);
           const max = Math.max(0, (wall ? wall.len : 0) - u.width);
-          u.offset = Math.max(0, Math.min(max, Math.round(v / 5) * 5));
+          u.offset = Math.max(0, Math.min(max, Math.round(v)));
         }
+        if (f === 'rot') u.rot = ((Math.round(v) % 360) + 360) % 360;
+        if (f === 'dy') u.dy = Math.max(-100, Math.min(150, Math.round(v)));
         if (f === 'price') {
           u.price = v > 0 ? v : null;
         }
@@ -1593,12 +1599,18 @@ function linearsModal() {
     <p class="sub">بتتحسب أوتوماتيك من الوحدات: الرخامة والبلاك من الوحدات الأرضية، والإفريز والكورنيش من العلوية.</p>
     ${[['top', 'سطح عمل (رخامة)'], ['plinth', 'بلاك (قاعدة)'], ['pelmet', 'إفريز علوي'], ['cornice', 'كورنيش'], ['edge', 'حواف']].map(([k, n]) => `
       <label class="field"><span>${n}</span><input type="checkbox" id="lin_${k}" ${l[k] ? 'checked' : ''} style="width:auto"></label>`).join('')}
+    <h4 style="margin-top:14px">تشكيل حافة سطح العمل</h4>
+    <label class="field"><span>نوع الحافة</span>
+      <select id="edgeProfile">${Object.values(EDGE_PROFILES).map(pf => `<option value="${pf.key}"${((state.project.settings || {}).edgeProfile || 'straight') === pf.key ? ' selected' : ''}>${isEn() ? pf.labelEn : pf.label}${pf.add ? ` (+${pf.add}/م)` : ''}</option>`).join('')}</select>
+    </label>
     <div class="modal-actions"><button class="btn primary" id="linOk">تم</button></div>`);
   $('#linOk').addEventListener('click', () => {
     pushHistory();
     for (const k of ['top', 'plinth', 'pelmet', 'cornice', 'edge']) {
       state.project.linears[k] = $('#lin_' + k).checked;
     }
+    state.project.settings = state.project.settings || {};
+    state.project.settings.edgeProfile = $('#edgeProfile').value;
     state.project.includeTop = state.project.linears.top;
     state.dirty = true;
     commit();

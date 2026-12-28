@@ -34,6 +34,7 @@ export const DECOR = {
   fridge:  { key: 'fridge',  label: 'تلاجة',      w: 70, d: 65, h: 180,color: '#dfe3e8', price: 14000 },
   table:   { key: 'table',   label: 'طربيزة',     w: 120,d: 80, h: 75, color: '#a9784f', price: 2200 },
   chair:   { key: 'chair',   label: 'كرسي',       w: 45, d: 45, h: 45, color: '#8f6b47', price: 450 },
+  radiator:{ key: 'radiator',label: 'مشعاع',      w: 80, d: 12, h: 60, color: '#e9e7e2', price: 1800 },
 };
 
 export const DEFAULT_PRICES = {
@@ -45,7 +46,16 @@ export const DEFAULT_PRICES = {
   pelmet: 220,  // سعر المتر الطولي للإفريز
   cornice: 260, // سعر المتر الطولي للكورنيش
   edge: 140,    // سعر المتر الطولي للحواف
+  edgeRadius: 90,  // إضافة للمتر لتشكيل نصف قطر
+  edgePolish: 45,  // إضافة للمتر للتجليخ
   currency: 'ج.م',
+};
+
+// تشكيل حواف سطح العمل
+export const EDGE_PROFILES = {
+  straight: { key: 'straight', label: 'مستقيمة',      labelEn: 'Straight',       addKey: null,        add: 0 },
+  radius:   { key: 'radius',   label: 'نصف قطر (R3)', labelEn: 'Radius (R3)',    addKey: 'edgeRadius', add: 90 },
+  polish:   { key: 'polish',   label: 'تجليخ ولامع',  labelEn: 'Polished',       addKey: 'edgePolish', add: 45 },
 };
 
 export const TOP_HEIGHT = 4;      // سماكة سطح العمل
@@ -54,7 +64,7 @@ export const WALL_UNIT_ALT = 145; // ارتفاع تركيب الوحدة الع
 const EN_LABELS = {
   base: 'Base', wall: 'Wall unit', tall: 'Tall unit',
   top: 'Worktop (counter)', plinth: 'Plinth', pelmet: 'Pelmet', cornice: 'Cornice', edge: 'Edges',
-  sink: 'Sink', hob: 'Hob', hood: 'Extractor hood', fridge: 'Fridge', table: 'Table', chair: 'Chair',
+  sink: 'Sink', hob: 'Hob', hood: 'Extractor hood', fridge: 'Fridge', table: 'Table', chair: 'Chair', radiator: 'Radiator',
 };
 let CAT_LANG = 'ar';
 export function setCatalogLang(lang) {

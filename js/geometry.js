@@ -72,7 +72,14 @@ export function wallPoint(wall, t, s = 0) {
 export function unitCorners(wall, unit) {
   const t0 = unit.offset, t1 = unit.offset + unit.width;
   const d = unit.depth;
-  return [wallPoint(wall, t0, 0), wallPoint(wall, t1, 0), wallPoint(wall, t1, d), wallPoint(wall, t0, d)];
+  const base = [wallPoint(wall, t0, 0), wallPoint(wall, t1, 0), wallPoint(wall, t1, d), wallPoint(wall, t0, d)];
+  const rot = Number(unit.rot) || 0;
+  if (!rot) return base;
+  // دوران حر حول مركز الوحدة (درجات، موجب = عكس عقارب الساعة في المسقط)
+  const cx = (base[0].x + base[1].x + base[2].x + base[3].x) / 4;
+  const cy = (base[0].y + base[1].y + base[2].y + base[3].y) / 4;
+  const a = rot * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+  return base.map(p => ({ x: cx + (p.x - cx) * ca - (p.y - cy) * sa, y: cy + (p.x - cx) * sa + (p.y - cy) * ca }));
 }
 
 export function pointInCorners(pt, corners) {

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR } from './catalog.js';
 import { materials, pbrMaterials, envEquirect, subwayTileTexture } from './materials.js';
 
@@ -12,6 +13,7 @@ export function open3D(container, project, geo, opts = {}) {
   close3D(container);
   if (!container || !geo || !geo.walls.length) return;
 
+  const night = opts.lighting === 'night';
   const width = container.clientWidth || 600;
   const height = container.clientHeight || 400;
 
@@ -45,14 +47,31 @@ export function open3D(container, project, geo, opts = {}) {
       pmrem.dispose();
     } catch (e) { /* البيئة اختيارية */ }
   }
+  // بيئة HDRI فوتوغرافية حقيقية (CC0 من Poly Haven) — هي أساس الإضاءة والانعكاسات
+  const HDRI_MAP = { studio: 'assets/hdri/studio_small_09.hdr', lebombo: 'assets/hdri/lebombo.hdr', warm: 'assets/hdri/brown_photostudio_02.hdr', outdoor: 'assets/hdri/venice_sunset.hdr' };
+  const hdriKey = (opts.hdri || (project && project.settings && project.settings.hdri) || 'studio');
+  const hdriPath = HDRI_MAP[hdriKey];
+  if (hi && hdriPath) {
+    new RGBELoader().load(hdriPath, (tex) => {
+      try {
+        tex.mapping = THREE.EquirectangularReflectionMapping;
+        const pmrem2 = new THREE.PMREMGenerator(renderer);
+        pmrem2.compileEquirectangularShader();
+        const env = pmrem2.fromEquirectangular(tex).texture;
+        scene.environment = env;
+        scene.environmentIntensity = night ? 0.3 : 0.8;
+        tex.dispose();
+        pmrem2.dispose();
+      } catch (e) { /* لو فشل التحميل نفضل على البيئة الإجرائية */ }
+    });
+  }
   renderer.setPixelRatio(hi ? Math.min(window.devicePixelRatio || 1, 2) : 1);
 
-  const night = opts.lighting === 'night';
   if (night) {
     scene.background = new THREE.Color('#0b0f14');
     scene.fog = new THREE.Fog('#0b0f14', 1200, 4200);
   }
-  const hemi = new THREE.HemisphereLight(night ? '#8fa8c8' : '#ffffff', night ? '#2a2118' : '#6b5b48', night ? 0.45 : 0.48);
+  const hemi = new THREE.HemisphereLight(night ? '#8fa8c8' : '#ffffff', night ? '#2a2118' : '#6b5b48', night ? 0.35 : 0.30);
   scene.add(hemi);
   const dir = new THREE.DirectionalLight(night ? '#9fb6d6' : '#fff4e2', night ? 0.22 : 0.16);
   dir.position.set(420, 620, 260);
@@ -64,7 +83,7 @@ export function open3D(container, project, geo, opts = {}) {
   dir.shadow.camera.top = 600;
   dir.shadow.camera.bottom = -600;
   scene.add(dir);
-  const fill = new THREE.DirectionalLight('#cfe0ff', 0.3);
+  const fill = new THREE.DirectionalLight('#cfe0ff', 0.08);
   fill.position.set(-320, 300, -420);
   scene.add(fill);
 
@@ -179,7 +198,7 @@ export function open3D(container, project, geo, opts = {}) {
     const wcy = wWall.a.y + wWall.dir.y * midOff;
     const px = wcx + outx * 500;
     const py = wcy + outy * 500;
-    const sun = new THREE.DirectionalLight('#fff2dc', hi ? 4.6 : 3.6);
+    const sun = new THREE.DirectionalLight('#fff6ea', hi ? 6.0 : 4.5);
     sun.position.set(px, 430, -py);
     sun.target.position.set(wcx - outx * 300, 0, -(wcy - outy * 300));
     scene.add(sun.target);
@@ -217,7 +236,7 @@ export function open3D(container, project, geo, opts = {}) {
     const w = Number(u.width) || t.widths[0];
     const d = Number(u.depth) || t.depth;
     const h = u.type === 'wall' ? t.height : (Number(u.height) || t.height);
-    const yBase = u.type === 'wall' ? WALL_UNIT_ALT : 0;
+    const yBase = (u.type === 'wall' ? WALL_UNIT_ALT : 0) + (Number(u.dy) || 0);
 
     const cx = wall.a.x + wall.dir.x * (u.offset + w / 2) + wall.normal.x * (d / 2);
     const cy = wall.a.y + wall.dir.y * (u.offset + w / 2) + wall.normal.y * (d / 2);
@@ -228,7 +247,7 @@ export function open3D(container, project, geo, opts = {}) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.position.set(cx, yBase + h / 2, -cy);
-    mesh.rotation.y = Math.atan2(-wall.dir.y, wall.dir.x) * -1;
+    mesh.rotation.y = Math.atan2(-wall.dir.y, wall.dir.x) * -1 + (Number(u.rot) || 0) * Math.PI / 180;
     group.add(mesh);
 
     const edge = new THREE.LineSegments(
@@ -334,11 +353,25 @@ export function open3D(container, project, geo, opts = {}) {
       tm.roughnessMap = null; tm.metalnessMap = null; tm.roughness = 0.88; tm.metalness = 0; tm.envMapIntensity = 0.12; tm.clearcoat = 0; if ('specularIntensity' in tm) tm.specularIntensity = 0.12;
       const top = new THREE.Mesh(tg, tm);
       top.name = 'worktop';
-      const fe = new THREE.Mesh(new THREE.BoxGeometry(w + 1, TOP_HEIGHT, 0.5), new THREE.MeshStandardMaterial({ color: '#4a443a', roughness: 0.5 }));
+      const prof = (project.settings && project.settings.edgeProfile) || 'straight';
+      const edgeColor = prof === 'polish' ? '#565046' : '#4a443a';
+      const edgeMat = new THREE.MeshStandardMaterial({ color: edgeColor, roughness: prof === 'polish' ? 0.12 : 0.5, metalness: prof === 'polish' ? 0.15 : 0 });
       const feLocal = new THREE.Vector3(0, 0, (d + 3) / 2 - 0.1);
       feLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
-      fe.position.set(cx + feLocal.x, (Number(u.height) || t.height) + TOP_HEIGHT / 2, -cy + feLocal.z);
-      fe.rotation.copy(top.rotation);
+      let fe;
+      if (prof === 'radius') {
+        // حافة نصف قطر: أسطوانة أفقية على الحرف الأمامي
+        fe = new THREE.Mesh(new THREE.CylinderGeometry(TOP_HEIGHT / 2, TOP_HEIGHT / 2, w + 1, 16), edgeMat);
+        fe.rotation.z = Math.PI / 2;
+        fe.position.set(cx + feLocal.x, (Number(u.height) || t.height) + TOP_HEIGHT / 2, -cy + feLocal.z);
+        fe.rotation.y = mesh.rotation.y;
+        const q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, mesh.rotation.y, Math.PI / 2, 'YXZ'));
+        fe.quaternion.copy(q1);
+      } else {
+        fe = new THREE.Mesh(new THREE.BoxGeometry(w + 1, TOP_HEIGHT, 0.5), edgeMat);
+        fe.position.set(cx + feLocal.x, (Number(u.height) || t.height) + TOP_HEIGHT / 2, -cy + feLocal.z);
+        fe.rotation.copy(top.rotation);
+      }
       group.add(fe);
       top.position.set(cx, (Number(u.height) || t.height) + TOP_HEIGHT / 2, -cy);
       top.rotation.copy(mesh.rotation);
@@ -393,6 +426,7 @@ export function open3D(container, project, geo, opts = {}) {
     else if (d.type === 'hob') dy = counterY - def.h / 2 + 0.4;
     else if (d.type === 'hood') dy = 150 + def.h / 2;
     else if (d.type === 'fridge') dy = def.h / 2;
+    dy += Number(d.dy) || 0;
     m.position.set(cx, dy, -cy);
     m.rotation.y = Math.atan2(wall.dir.y, wall.dir.x);
     scene.add(m);
@@ -440,6 +474,39 @@ export function open3D(container, project, geo, opts = {}) {
       spout.position.set(faucet.position.x, faucet.position.y + 9, faucet.position.z);
       scene.add(spout);
     }
+    if (d.type === 'radiator') {
+      m.visible = false; e.visible = false;
+      // مشعاع: زعانف + شبكة علوية + صمام
+      const finMat = new THREE.MeshStandardMaterial({ color: '#f2f1ee', roughness: 0.42, metalness: 0.15 });
+      const finCount = Math.max(8, Math.round(def.w / 6));
+      const finW = def.w / finCount * 0.72;
+      const gap = def.w / finCount;
+      const bodyH = def.h * 0.86;
+      for (let i = 0; i < finCount; i++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(finW, bodyH, def.d * 0.72), finMat);
+        const off = -def.w / 2 + gap * (i + 0.5);
+        const oLocal = new THREE.Vector3(off, 0, 0);
+        oLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), m.rotation.y);
+        fin.position.set(m.position.x + oLocal.x, m.position.y, m.position.z + oLocal.z);
+        fin.rotation.y = m.rotation.y;
+        fin.castShadow = true;
+        scene.add(fin);
+      }
+      const grille = new THREE.Mesh(new THREE.BoxGeometry(def.w, 2.2, def.d * 0.9), finMat);
+      grille.position.set(m.position.x, m.position.y + def.h * 0.5 - 1.2, m.position.z);
+      grille.rotation.y = m.rotation.y;
+      scene.add(grille);
+      const valveMat = new THREE.MeshStandardMaterial({ color: '#b8bcc0', metalness: 0.9, roughness: 0.3 });
+      const valve = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 10, 12), valveMat);
+      const vLocal = new THREE.Vector3(def.w / 2 + 4, 0, def.d * 0.25);
+      vLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), m.rotation.y);
+      valve.position.set(m.position.x + vLocal.x, m.position.y + 8, m.position.z + vLocal.z);
+      scene.add(valve);
+      const knob = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 1.6, 16), valveMat);
+      knob.position.set(valve.position.x, valve.position.y + 6, valve.position.z);
+      scene.add(knob);
+    }
+
     if (d.type === 'hob') {
       // ٤ شعلات
       for (let i = 0; i < 4; i++) {
@@ -606,14 +673,14 @@ export function open3D(container, project, geo, opts = {}) {
     ceilMat.needsUpdate = true;
     try {
       RectAreaLightUniformsLib.init();
-      const area = new THREE.RectAreaLight('#fff6ea', hi ? 0.2 : 0.18, Math.max(120, size.x * 0.6), Math.max(120, size.z * 0.6));
+      const area = new THREE.RectAreaLight('#fff6ea', hi ? 0.08 : 0.08, Math.max(120, size.x * 0.6), Math.max(120, size.z * 0.6));
       area.position.set(center.x, H - 6, center.z);
       area.lookAt(center.x, 0, center.z);
       scene.add(area);
     } catch (e) { /* لو الإضافة مش متاحة */ }
     const spotCount = hi ? 3 : 2;
     for (let i = 0; i < spotCount; i++) {
-      const sp = new THREE.SpotLight('#fff1d8', hi ? 4.6 : 3.8, Math.max(500, H * 2.2), Math.PI * 0.34, 0.55, 1.4);
+      const sp = new THREE.SpotLight('#fff6ea', hi ? 2.6 : 2.2, Math.max(500, H * 2.2), Math.PI * 0.34, 0.55, 1.4);
       const t = (i + 1) / (spotCount + 1);
       sp.position.set(center.x + (t - 0.5) * size.x * 0.5, H - 8, center.z + (t - 0.5) * size.z * 0.5);
       sp.target.position.set(sp.position.x, 0, sp.position.z);
