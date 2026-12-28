@@ -227,3 +227,18 @@ export function edgeBandTotals(groups) {
   }
   return [...map.values()].map((r) => ({ ...r, meters: Math.round(r.meters * 100) / 100 })).sort((a, b) => b.meters - a.meters);
 }
+
+/** قائمة ألواح مسطّحة بكود لكل لوح — المصدر الموحّد للقائمة والليبلات والماكينة */
+export function panelList(project) {
+  const groups = projectPanels(project);
+  const rows = [];
+  let n = 0;
+  groups.forEach((g, ui) => {
+    const unitCode = 'U' + String(ui + 1).padStart(2, '0');
+    for (const x of g.panels) {
+      n += 1;
+      rows.push({ ...x, code: 'P' + String(n).padStart(3, '0'), unitCode, unitLabel: g.label, wall: g.wallId });
+    }
+  });
+  return { rows, groups };
+}

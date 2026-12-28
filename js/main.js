@@ -7,8 +7,8 @@ import { TYPES, TYPE_ORDER, CORNER_ORDER, DEFAULT_PRICES, LINEARS, DECOR, EDGE_P
 import { computeQuote } from './quote.js';
 import { toDisplay, toCm, fmtLen, fmtArea as fmtAreaU } from './units.js';
 import { drawerCount, drawerRows, drawerBand, equalHeights, DRAWER_MAX } from './drawers.js';
-import { unitPanels, projectPanels, panelsSummary, edgeText, edgeBandTotals, MATERIALS, FINISHES, TH } from './panels.js';
-import { nestGroups, SHEETS } from './nesting.js';
+import { unitPanels, projectPanels, panelsSummary, edgeText, edgeBandTotals, panelList, MATERIALS, FINISHES, TH } from './panels.js';
+import { nestGroups, packBest, SHEETS } from './nesting.js';
 import { projectHardware, unitHardware, hingePositions, unitDrilling, DRILL } from './hardware.js';
 import { setLang, observeDom, currentLanguage } from './i18n.js';
 import * as store from './storage.js';
@@ -2455,6 +2455,7 @@ const DOCS = {
   panels: { title: 'قائمة ألواح للورشة (A4)', build: panelsPage },
   nesting: { title: 'تخطيط القص على الألواح (A4)', build: nestingPage },
   hardware: { title: 'الاكسسوار والحفر (A4)', build: hardwarePage },
+  labels: { title: 'ليبلات الألواح (A4)', build: labelsPage },
 };
 
 function printDoc(kind) {
@@ -2735,6 +2736,154 @@ function hardwarePage() {
   </div>`;
 }
 
+
+// ——— باركود Code 39 بسيط (SVG) ———
+const C39 = {
+  '0': '101001101101', '1': '110100101011', '2': '101100101011', '3': '110110010101', '4': '101001101011',
+  '5': '110100110101', '6': '101100110101', '7': '101001011011', '8': '110100101101', '9': '101100101101',
+  A: '110101001011', B: '101101001011', C: '110110100101', D: '101011001011', E: '110101100101',
+  F: '101101100101', G: '101010011011', H: '110101001101', I: '101101001101', J: '101011001101',
+  K: '110101010011', L: '101101010011', M: '110110101001', N: '101011010011', O: '110101101001',
+  P: '101101101001', Q: '101010110011', R: '110101011001', S: '101101011001', T: '101011011001',
+  U: '110010101011', V: '100110101011', W: '110011010101', X: '100101101011', Y: '110010110101',
+  Z: '100110110101', '-': '100101011011', '.': '110010101101', ' ': '100110101101', '*': '100101101101',
+};
+function barcode39(text, height = 9, unit = 0.28) {
+  const chars = ('*' + String(text).toUpperCase().replace(/[^0-9A-Z\-. ]/g, '') + '*').split('');
+  let x = 0;
+  const rects = [];
+  for (const ch of chars) {
+    const pat = C39[ch] || C39['-'];
+    for (let i = 0; i < pat.length; i += 1) {
+      const w = (pat[i] === '1' ? 1 : 1) * unit * (i % 2 === 0 ? 1 : 1);
+      if (pat[i] === '1') rects.push(`<rect x="${(x).toFixed(2)}" y="0" width="${w.toFixed(2)}" height="${height}"/>`);
+      x += w;
+    }
+    x += unit; // مسافة بين الحروف
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${x.toFixed(1)}mm" height="${height}mm" viewBox="0 0 ${x.toFixed(1)} ${height}" preserveAspectRatio="none" style="display:block"><g fill="#111">${rects.join('')}</g></svg>`;
+}
+
+// خريطة كود اللوح → رقم اللوح في تخطيط القص
+function sheetIndexOf(project) {
+  const { rows } = panelList(project);
+  const byKey = new Map();
+  for (const r of rows) {
+    const k = `${r.mat}|${r.thk}`;
+    if (!byKey.has(k)) byKey.set(k, []);
+    byKey.get(k).push(r);
+  }
+  const map = new Map();
+  for (const parts of byKey.values()) {
+    const best = packBest(parts, SHEETS[0], {});
+    for (const sh of best.sheets) for (const pl of sh.placements) map.set(pl.part.code, sh.index);
+  }
+  return map;
+}
+
+// ورقة ليبلات: شبكة ٣×٨ على A4 — كل ليبل بلوح واحد
+function labelsPage() {
+  const p = state.project;
+  const { rows } = panelList(p);
+  const sheetMap = sheetIndexOf(p);
+  const wallName = (id) => {
+    const w = (p.room.walls || []).find((x) => x.id === id);
+    return (w && w.name) || '';
+  };
+  const cell = (r) => `<div style="border:0.3mm dashed #999;border-radius:2mm;padding:1.6mm;box-sizing:border-box;height:32mm;overflow:hidden">
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <div style="font-weight:800;font-size:11pt">${escapeHtml(r.code)}</div>
+        <div style="font-size:7.5pt;color:#333">لوح ${sheetMap.get(r.code) || '—'} · ${escapeHtml(r.unitCode)}</div>
+      </div>
+      <div style="font-size:8pt;font-weight:600;margin-top:0.4mm">${escapeHtml(r.name)} · ${escapeHtml(r.unitLabel)}${r.wall ? ' · ' + escapeHtml(wallName(r.wall)) : ''}</div>
+      <div style="font-size:9.5pt;font-weight:700;margin-top:0.6mm">${r.len} × ${r.wid} سم · ${r.thk * 10} مم</div>
+      <div style="font-size:7.5pt;color:#333;margin-top:0.3mm">${escapeHtml(r.mat)} · ${escapeHtml(r.finish || 'بدون تشطيب')} · حواف: ${edgeText(r.edges)}</div>
+      <div style="margin-top:0.8mm">${barcode39(r.code, 8, 0.22)}</div>
+    </div>`;
+  const cells = rows.map(cell).join('');
+  return `<div style="width:210mm;background:#fff;padding:8mm;box-sizing:border-box;font:9pt system-ui,sans-serif;color:#1b1b1b">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.5mm solid #333;padding-bottom:2mm;margin-bottom:2.5mm">
+      <div style="font-weight:700;font-size:13pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')} — ليبلات الألواح</div>
+      <div style="font-size:8.5pt">${escapeHtml(p.name || 'مشروع')} · ${rows.length} لوح · ${new Date().toLocaleDateString('ar-EG')}</div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:2.5mm">${cells}</div>
+    <div style="font-size:7.5pt;color:#555;margin-top:3mm">اقطع الليبل ولسقه على اللوح بعد القص · الكود P### هو نفس الكود في قائمة الألواح وتخطيط القص · حواف: ف/ت/ي/ش</div>
+  </div>`;
+}
+
+// ——— تصدير DXF (R12) لكل الألواح بطبقة لكل لوح ———
+function dxfExport() {
+  const p = state.project;
+  const { rows } = panelList(p);
+  // نفس الرصّ بالظبط: كل قطعة في مكانها على اللوح
+  const byKey = new Map();
+  for (const r of rows) {
+    const k = `${r.mat}|${r.thk}`;
+    if (!byKey.has(k)) byKey.set(k, []);
+    byKey.get(k).push(r);
+  }
+  const packed = [];
+  for (const [k, parts] of byKey) {
+    const best = packBest(parts, SHEETS[0], {});
+    best.sheets.forEach((sh) => packed.push({ key: k, sheet: sh }));
+  }
+  const lines = ['0', 'SECTION', '2', 'ENTITIES'];
+  const addRect = (x, y, w, h, layer) => {
+    const pts = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+    for (let i = 0; i < 4; i += 1) {
+      const a = pts[i], b = pts[(i + 1) % 4];
+      lines.push('0', 'LINE', '8', layer, '10', a[0].toFixed(2), '20', a[1].toFixed(2), '11', b[0].toFixed(2), '21', b[1].toFixed(2));
+    }
+  };
+  let sheetNo = 0;
+  let yOffset = 0;
+  const groups = new Map();
+  for (const pk of packed) {
+    sheetNo += 1;
+    const layer = `SHEET_${String(sheetNo).padStart(2, '0')}`;
+    // إطار اللوح
+    addRect(0, yOffset, SHEETS[0].w * 10, SHEETS[0].h * 10, layer);
+    for (const pl of pk.sheet.placements) {
+      const x = pl.x * 10;
+      const y = yOffset + (SHEETS[0].h - pl.y - pl.h) * 10;
+      addRect(x, y, pl.w * 10, pl.h * 10, layer);
+      if (pl.part.code) {
+        lines.push('0', 'TEXT', '8', layer, '10', (x + 5).toFixed(2), '20', (y + 5).toFixed(2), '40', '10', '1', pl.part.code);
+      }
+    }
+    yOffset += SHEETS[0].h * 10 + 150;   // اللوح اللي بعده فوقه بمسافة
+  }
+  lines.push('0', 'ENDSEC', '0', 'EOF');
+  const text = lines.join('\n');
+  downloadText(text, `${(p.name || 'orbit').replace(/[\\/:*?"<>|]+/g, '-')}-panels.dxf`, 'application/dxf');
+  toast(`DXF اتصدّر — ${rows.length} قطعة في ${packed.length} لوح/طبقة`);
+}
+
+function csvExportPanels() {
+  const p = state.project;
+  const { rows } = panelList(p);
+  const sheetMap = sheetIndexOf(p);
+  const head = ['code', 'unit', 'unit_type', 'wall', 'name', 'len_cm', 'wid_cm', 'thk_mm', 'material', 'finish', 'edges', 'sheet'];
+  const lines = [head.join(',')];
+  for (const r of rows) {
+    lines.push([r.code, r.unitCode, r.unitLabel, (p.room.walls.find(w => w.id === r.wall) || {}).name || '', r.name, r.len, r.wid, r.thk * 10, r.mat, r.finish || '', edgeText(r.edges), sheetMap.get(r.code) || ''].join(','));
+  }
+  downloadText('\ufeff' + lines.join('\r\n'), `${(p.name || 'orbit').replace(/[\\/:*?"<>|]+/g, '-')}-panels.csv`, 'text/csv;charset=utf-8');
+  toast('CSV اتصدّر');
+}
+
+function downloadText(text, name, mime) {
+  const blob = new Blob([text], { type: mime || 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 800);
+}
+
+if (typeof window !== 'undefined') window.__okProd = { dxfExport, csvExportPanels, labelsPage, panelList, sheetIndexOf };
+
 function cutListPage() {
   const p = state.project;
   const { groups, board } = cutListData();
@@ -2804,10 +2953,19 @@ function documentsModal() {
     <div class="menu-list">
       ${Object.keys(DOCS).map(k => `<button data-doc="${k}">${DOCS[k].title}</button>`).join('')}
       <button data-doc="csv">قائمة قطع CSV (تنزيل)</button>
+      <button data-export="dxf">تصدير DXF للماكينة (لكل الألواح)</button>
+      <button data-export="panelscsv">تصدير CSV بكل الألواح</button>
     </div>
     <div class="modal-actions"><button class="btn ghost" id="docClose">إغلاق</button></div>`);
   $('#docClose').addEventListener('click', closeModal);
   $('#modalCard').addEventListener('click', (e) => {
+    const ex = e.target.closest('[data-export]');
+    if (ex) {
+      closeModal();
+      if (ex.dataset.export === 'dxf') setTimeout(dxfExport, 120);
+      else setTimeout(csvExportPanels, 120);
+      return;
+    }
     const b = e.target.closest('[data-doc]');
     if (!b) return;
     closeModal();
