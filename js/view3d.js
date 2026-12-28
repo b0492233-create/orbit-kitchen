@@ -112,7 +112,7 @@ export function open3D(container, project, geo, opts = {}) {
   scene.add(floor);
 
   const groundGeo = new THREE.PlaneGeometry(6000, 6000);
-  const groundMat = new THREE.MeshStandardMaterial({ color: '#252c34', roughness: 1, metalness: 0 });
+  const groundMat = new THREE.MeshStandardMaterial({ color: night ? '#1a2028' : '#d9d4cc', roughness: 1, metalness: 0 });   // أرضية الاستوديو بره الغرفة — فاتحة نهارًا
   const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -1.2;

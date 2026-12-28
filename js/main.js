@@ -129,7 +129,8 @@ function normalize(p) {
   while (q.room.angles.length < q.room.walls.length) q.room.angles.push(90);
   q.room.angles = q.room.angles.map(a => Number(a) || 90);
   q.room.height = Number(q.room.height) || 280;
-  q.units = (q.units || []).filter(u => TYPES[u.type]).map(u => ({
+  // لو نوع الوحدة غير معروف (ملف مستورد بإصدار تاني) بنحولها لأرضي بدل ما تختفي
+  q.units = (q.units || []).map(u => (TYPES[u.type] ? u : Object.assign({}, u, { type: 'base', _coerced: true }))).map(u => ({
     id: u.id || uid(),
     type: u.type,
     wallId: q.room.walls.some(w => w.id === u.wallId) ? u.wallId : q.room.walls[0].id,
