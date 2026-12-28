@@ -468,7 +468,9 @@ export function open3D(container, project, geo, opts = {}) {
     const drRows = drawerRows(u, t, project);
     if (!drRows.length) {
     // ضلف الباب: كل ضلفة قطعة منفصلة بفاصل واضح (مش سطح واحد ملزوق)
-    const dOff = d / 2 + 1.1;
+    // اتجاه الوش: الوحدة مركّبة على خط الحيط+نص العمق، فالوش بيطلع في اتجاه -z المحلي
+    const F = -1;
+    const dOff = F * (d / 2 + 1.1);
     const unitPivots = [];
     if (showFronts) {
     const faceH = Math.max(4, h - PLINTH - 6);
@@ -501,7 +503,7 @@ export function open3D(container, project, geo, opts = {}) {
       for (const hy of hPos) {
         const cup = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, 1.1, 12), M.__hinge);
         cup.rotation.z = Math.PI / 2;
-        const cLocal = new THREE.Vector3(hingeX + (hingeLeft ? 2.4 : -2.4), (hy - faceH / 2), dOff - 2.6);
+        const cLocal = new THREE.Vector3(hingeX + (hingeLeft ? 2.4 : -2.4), (hy - faceH / 2), dOff - F * 2.6);
         cLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
         cup.position.copy(mesh.position).add(cLocal);
         cup.position.y = yBase + PLINTH + hy;
@@ -509,7 +511,7 @@ export function open3D(container, project, geo, opts = {}) {
         cup.castShadow = true;
         group.add(cup);
         const arm = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.6, 1.4), M.__hinge);
-        const aLocal = new THREE.Vector3(hingeX + (hingeLeft ? 0.6 : -0.6), (hy - faceH / 2), dOff - 3.4);
+        const aLocal = new THREE.Vector3(hingeX + (hingeLeft ? 0.6 : -0.6), (hy - faceH / 2), dOff - F * 3.4);
         aLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
         arm.position.copy(mesh.position).add(aLocal);
         arm.position.y = yBase + PLINTH + hy;
@@ -522,7 +524,7 @@ export function open3D(container, project, geo, opts = {}) {
     if (!M.__seam) M.__seam = new THREE.MeshStandardMaterial({ color: '#2a231c', roughness: 0.85 });
     for (const lf of leaves3d.slice(1)) {
       const seam = new THREE.Mesh(new THREE.BoxGeometry(0.35, faceH, 0.5), M.__seam);
-      const seamLocal = new THREE.Vector3((lf.x - 0.1) - w / 2, 0, dOff + 1.05);
+      const seamLocal = new THREE.Vector3((lf.x - 0.1) - w / 2, 0, dOff + F * 1.05);
       seamLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
       seam.position.copy(mesh.position).add(seamLocal);
       seam.position.y = yBase + PLINTH + faceH / 2;
@@ -543,7 +545,7 @@ export function open3D(container, project, geo, opts = {}) {
       }
       const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, Math.min(26, w - 12), 14), M.handle);
       hb.rotation.z = Math.PI / 2;
-      const hbLocal = new THREE.Vector3(0, 0, dOff + 1.8);
+      const hbLocal = new THREE.Vector3(0, 0, dOff + F * 1.8);
       hbLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
       hb.position.copy(mesh.position).add(hbLocal);
       hb.position.y = yBase + 7;
@@ -556,7 +558,7 @@ export function open3D(container, project, geo, opts = {}) {
     const hG = new THREE.CylinderGeometry(0.85, 0.85, hLen, 14);
     const handle = new THREE.Mesh(hG, M.handle);
     handle.castShadow = true;
-    const hLocal = new THREE.Vector3(Math.max(0, w / 2 - 7), 0, dOff + 1.4);
+    const hLocal = new THREE.Vector3(Math.max(0, w / 2 - 7), 0, dOff + F * 1.4);
     hLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
     handle.position.copy(mesh.position).add(hLocal);
     handle.position.y = yBase + h * 0.62;
@@ -567,7 +569,7 @@ export function open3D(container, project, geo, opts = {}) {
     for (const sgn2 of [-1, 1]) {
       const st2 = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.9, 8), M.handle);
       st2.rotation.x = Math.PI / 2;
-      const sl = new THREE.Vector3(Math.max(0, w / 2 - 7), 0, dOff + 0.9);
+      const sl = new THREE.Vector3(Math.max(0, w / 2 - 7), 0, dOff + F * 0.9);
       sl.x += sgn2 * (hLen / 2 - 2.2);
       sl.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
       st2.position.copy(mesh.position).add(sl);
@@ -588,7 +590,7 @@ export function open3D(container, project, geo, opts = {}) {
       const fg = rbox(Math.max(4, w - 4), Math.max(3, r.h - 1.4), 2, 0.55);
       const front = new THREE.Mesh(fg, doorMat);
       front.castShadow = true; front.receiveShadow = true;
-      const fl = new THREE.Vector3(0, 0, d / 2 + 1.1);
+      const fl = new THREE.Vector3(0, 0, F * (d / 2 + 1.1));
       fl.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
       front.position.copy(mesh.position).add(fl);
       front.position.y = yBase + r.y0 + r.h / 2;
@@ -600,7 +602,7 @@ export function open3D(container, project, geo, opts = {}) {
       const hbw = Math.min(30, Math.max(10, w - 14));
       const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, hbw, 14), M.handle);
       hb.rotation.z = Math.PI / 2;
-      const hl = new THREE.Vector3(0, 0, d / 2 + 3.0);
+      const hl = new THREE.Vector3(0, 0, F * (d / 2 + 3.0));
       hl.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
       hb.position.copy(mesh.position).add(hl);
       hb.position.y = yBase + r.y1 - Math.max(2.4, Math.min(5, r.h * 0.24));
