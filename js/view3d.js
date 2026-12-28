@@ -356,6 +356,29 @@ export function open3D(container, project, geo, opts = {}) {
     mesh.position.set(cx, yBase + PLINTH + (h - PLINTH) / 2, -cy);
     mesh.rotation.y = Math.atan2(-wall.dir.y, wall.dir.x) * -1 + (Number(u.rot) || 0) * Math.PI / 180;
     group.add(mesh);
+    // جسم الوحدة = هيكل مفتوح من قدام (جنبين + قمة + قاع + ظهر) عشان الرفوف تبان لما الباب يتفتح
+    {
+      const bt = 1.8;
+      const body = new THREE.Group();
+      body.position.copy(mesh.position);
+      body.rotation.copy(mesh.rotation);
+      const W2 = w, H2 = h - PLINTH, D2 = d;
+      const panels = [
+        [bt, H2, D2, -W2 / 2 + bt / 2, 0, 0],
+        [bt, H2, D2, W2 / 2 - bt / 2, 0, 0],
+        [W2 - 2 * bt, bt, D2, 0, H2 / 2 - bt / 2, 0],
+        [W2 - 2 * bt, bt, D2, 0, -H2 / 2 + bt / 2, 0],
+        [W2 - 2 * bt, Math.max(4, H2 - 2 * bt), bt, 0, 0, -D2 / 2 + bt / 2],
+      ];
+      for (const [pw, ph2, pd, px, py, pz] of panels) {
+        const pm = new THREE.Mesh(new THREE.BoxGeometry(pw, ph2, pd), mat);
+        pm.position.set(px, py, pz);
+        pm.castShadow = true; pm.receiveShadow = true;
+        body.add(pm);
+      }
+      mesh.visible = false;   // المكعب القديم بقى مرساة للتحويلات بس
+      group.add(body);
+    }
     // أرجل قابلة للتعديل: 4 قطع في الأركان تحت الوحدة
     if (u.legs && !isWallUnit(u)) {
       if (!M.__leg) M.__leg = new THREE.MeshStandardMaterial({ color: '#2b2b2b', roughness: 0.55, metalness: 0.15 });
@@ -446,6 +469,7 @@ export function open3D(container, project, geo, opts = {}) {
     if (!drRows.length) {
     // ضلف الباب: كل ضلفة قطعة منفصلة بفاصل واضح (مش سطح واحد ملزوق)
     const dOff = d / 2 + 1.1;
+    const unitPivots = [];
     if (showFronts) {
     const faceH = Math.max(4, h - PLINTH - 6);
     const leaves3d = doorLeaves(u);
@@ -470,6 +494,7 @@ export function open3D(container, project, geo, opts = {}) {
       const item = { pivot, angle: 0, target: 0, dir: hingeLeft ? -1 : 1 };
       door.userData.openable = item;
       openables.push(item);
+      unitPivots.push(pivot);
       // مفصلة ظاهرة على حرف الباب — ثابتة على الجسم والباب بيلف حوالينها
       if (!M.__hinge) M.__hinge = new THREE.MeshStandardMaterial({ color: '#b9bec4', metalness: 0.95, roughness: 0.32, envMapIntensity: 1.1 });
       const hPos = hingePositions(faceH, project);
@@ -538,6 +563,7 @@ export function open3D(container, project, geo, opts = {}) {
     handle.rotation.copy(mesh.rotation);
     group.add(handle);
     // مشبكان صغيران يربطان البار بالباب
+    const stubs = [];
     for (const sgn2 of [-1, 1]) {
       const st2 = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.9, 8), M.handle);
       st2.rotation.x = Math.PI / 2;
@@ -549,6 +575,13 @@ export function open3D(container, project, geo, opts = {}) {
       st2.rotation.copy(mesh.rotation);
       st2.rotation.x = Math.PI / 2;
       group.add(st2);
+      stubs.push(st2);
+    }
+    // المقبض بيتحرك مع الضلفة (مش ثابت على الجسم)
+    const hp = unitPivots[unitPivots.length - 1];
+    if (hp && handle.parent === group) {
+      hp.attach(handle);
+      for (const st2 of stubs) if (st2.parent === group) hp.attach(st2);
     }
     }
     if (showFronts) for (const r of drRows) {
