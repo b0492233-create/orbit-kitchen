@@ -232,7 +232,7 @@ export function elevationSVG(project, geo, wall, { paper, scale, label }) {
     parts.push(`<text x="${(u.offset + u.width / 2 + margin).toFixed(2)}" y="${(Number(Y(yB + h)) - fsSm * 0.5).toFixed(2)}" font-size="${fsSm.toFixed(2)}" text-anchor="middle" fill="#33415c" stroke="#fff" stroke-width="${(0.45 / k).toFixed(2)}" paint-order="stroke">${Math.round(u.width)}</text>`);
   }
   const wallName = label || (wall && wall.name) || '';
-  if (wallName) parts.push(`<text x="${margin.toFixed(2)}" y="${(margin - 6).toFixed(2)}" font-size="${(4.2 / k).toFixed(2)}" font-weight="700" fill="#243040">${esc(wallName)} — طول ${Math.round(wall.len)} سم</text>`);
+  if (wallName) parts.push(`<text x="${(margin + 3).toFixed(2)}" y="${(margin + 7).toFixed(2)}" font-size="${(3.6 / k).toFixed(2)}" font-weight="700" fill="#243040" stroke="#fff" stroke-width="${(0.6 / k).toFixed(2)}" paint-order="stroke">${esc(wallName)} — طول ${Math.round(wall.len)} سم</text>`);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${drawWmm.toFixed(1)}mm" height="${drawHmm.toFixed(1)}mm" viewBox="${(-padL).toFixed(1)} 0 ${viewW.toFixed(1)} ${viewH.toFixed(1)}" style="display:block">
   <rect x="${(-padL).toFixed(1)}" y="0" width="100%" height="100%" fill="#fff"/>
   <g font-family="system-ui,sans-serif">${parts.join('\n')}</g>
