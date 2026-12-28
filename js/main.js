@@ -12,6 +12,7 @@ import { nestGroups, packBest, SHEETS } from './nesting.js';
 import { listOffcuts, addOffcut, removeOffcut, clearOffcuts, leftoversFromSheets, consumeOffcuts } from './offcuts.js';
 import { getWorkshop, resetWorkshop, SHEET_SIZES, ASSEMBLY, sheetOf } from './workshop.js';
 import { readStock, saveStock, addPanel, addAcc, removePanel, removeAcc, setLabour, demoStock, costOf, applyConsumption, ACC, accLabel } from './inventory.js';
+import { currentRole, setRole, can, docAllowed, roleLabel, ROLES, hasPin, setPin, checkPin } from './roles.js';
 import { projectHardware, unitHardware, hingePositions, unitDrilling, DRILL } from './hardware.js';
 import { setLang, observeDom, currentLanguage } from './i18n.js';
 import * as store from './storage.js';
@@ -498,6 +499,7 @@ function undo() {
 /* ---------------- تشغيل ---------------- */
 async function init() {
   bindUI();
+  applyRole();
   const savedLang = localStorage.getItem('orbitKitchen.lang') || 'ar';
   setLang(savedLang);
   setCatalogLang(savedLang);
@@ -1712,7 +1714,7 @@ function bindUI() {
   if (typeof window !== 'undefined') { window.__okClientImage = clientImage; window.__okSaveImage = saveImage; }
   const bqi = $('#btnHQ'); if (bqi) bqi.addEventListener('click', () => clientImage());
   const bsi = $('#btnSaveImg'); if (bsi) bsi.addEventListener('click', () => { const v = state.mode; saveImage(v === 'three' ? 'three' : v === 'elevation' ? 'elevation' : 'plan'); });
-  const bc = $('#btnClient'); if (bc) bc.addEventListener('click', () => { closeModal(); clientExport(); });
+  const bc = $('#btnClient'); if (bc) bc.addEventListener('click', () => { if (!can('clientExport')) { toast('الدور الحالي مش مسموح له بالتصدير للعميل'); return; } closeModal(); clientExport(); });
   { const bh = $('#btnHelp'); if (bh) bh.addEventListener('click', () => helpModal()); }
   $('#btnSettings').addEventListener('click', settingsModal);
   $('#btnNew').addEventListener('click', newProjectModal);
@@ -1920,22 +1922,25 @@ function moreMenu() {
       <button id="mImport">استيراد مشروع من ملف</button>
       <button id="mDemo">${isEn() ? 'Open the sample project' : 'فتح المثال الجاهز'}</button>
       <button id="mInfo">بيانات المشروع والعميل</button>
-      <button id="mSettings">إعدادات (العملة والأسعار)</button>
+      ${can('settings') ? '<button id="mSettings">إعدادات (العملة والأسعار)</button>' : ''}
       <button id="mStats">إحصائيات المشروع</button>
       <button id="mDxf">استيراد غرفة من ملف DXF</button>
       <button id="mDocs">المستندات (فاتورة، أمر شراء، قوائم قطع، رسم رخامة)</button>
       <button id="mUndo">تراجع عن آخر تعديل</button>
       <button id="mHome">الشاشة الرئيسية</button>
-      <button id="mCrm">حالة العميل وعروض السعر</button>
-      <button id="mOffcuts">مخزون بواقي الألواح</button>
-      <button id="mStock">المخزون والتكلفة الفعلية</button>
-      <button id="mWorkshop">قواعد الورشة</button>
+      ${can('crm') ? '<button id="mCrm">حالة العميل وعروض السعر</button>' : ''}
+      ${can('stock') ? '<button id="mOffcuts">مخزون بواقي الألواح</button>' : ''}
+      ${can('stock') ? '<button id="mStock">المخزون والتكلفة الفعلية</button>' : ''}
+      ${can('rules') ? '<button id="mWorkshop">قواعد الورشة</button>' : ''}
+      <button id="mRole">المستخدم والدور (${roleLabel(currentRole())})</button>
       <button id="mAbout">${isEn() ? 'About' : 'عن البرنامج'}</button>
     </div>
     <div class="modal-actions"><button class="btn ghost" id="mClose">إغلاق</button></div>`);
   $('#mClose').addEventListener('click', closeModal);
   const mWs = $('#mWorkshop');
   if (mWs) mWs.addEventListener('click', () => { closeModal(); workshopModal(); });
+  const mRoleBtn = $('#mRole');
+  if (mRoleBtn) mRoleBtn.addEventListener('click', () => { closeModal(); switchRoleModal(); });
   const mStk = $('#mStock');
   if (mStk) mStk.addEventListener('click', () => { closeModal(); stockModal(); });
   const mOff = $('#mOffcuts');
@@ -2178,6 +2183,7 @@ function helpModal() {
 
 /* ---------------- صفحة الأصناف والأسعار ---------------- */
 function pricesPage() {
+  if (!can('prices')) { toast('الأسعار مش مسموحة للدور الحالي'); return; }
   const p = state.project;
   if (!p) return;
   const prices = Object.assign({}, DEFAULT_PRICES, p.prices || {});
@@ -2488,6 +2494,7 @@ const DOCS = {
 function printDoc(kind) {
   const doc = DOCS[kind];
   if (!doc) return;
+  if (!docAllowed(kind)) { toast('الدور الحالي مش مسموح له بالمستند ده'); return; }
   let area = document.getElementById('printArea');
   if (!area) {
     area = document.createElement('div');
@@ -2925,6 +2932,7 @@ const VER_STATUS = [
 const crmLabel = (list, k) => (list.find((x) => x[0] === k) || [k, k])[1];
 
 function crmModal() {
+  if (!can('crm')) { toast('سجل العملاء متاح للمدير والمبيعات'); return; }
   const p = state.project;
   p.crm = p.crm || { status: 'new', note: '', followUp: '', versions: [] };
   const q = computeQuote(p);
@@ -3052,6 +3060,7 @@ function nestWithOffcuts(project, sheetIn) {
 
 // مخزون البواقي: عرض/إضافة/حذف + توليد من القص الحالي
 function offcutsModal() {
+  if (!can('stock')) { toast('مخزون البواقي متاح للمدير بس'); return; }
   const render = () => {
     const list = listOffcuts().sort((a, b) => b.len * b.wid - a.len * a.wid);
     const rows = list.map((o) => `<tr>
@@ -3133,6 +3142,7 @@ function offcutsPage() {
 
 // ——— شاشة قواعد الورشة: كل أرقام التصنيع في مكان واحد ———
 function workshopModal() {
+  if (!can('rules')) { toast('قواعد الورشة متاحة للمدير والمبيعات والورشة'); return; }
   const p = state.project;
   const w = getWorkshop(p);
   const bandH = (i) => (w.hinge.table[i] ? w.hinge.table[i].count : [2, 3, 4, 5][i]);
@@ -4445,6 +4455,7 @@ function shortageLine(cost) {
 }
 
 function stockModal() {
+  if (!can('stock')) { toast('المخزون متاح للمدير بس'); return; }
   const p = state.project;
   const cur = curLabel((p.settings && p.settings.currency) || 'ج.م');
   const render = () => {
@@ -4605,3 +4616,88 @@ function costPage() {
     <div style="font-size:7.5pt;color:#555;margin-top:4mm">التكلفة محسوبة من رصيد المخزون وأسعاره الفعلية (شاشة المخزون والتكلفة) — مش من معامل تقديري. سعر البيع من المقايسة.</div>
   </div>`;
 }
+
+// ——— المستخدمون والأدوار محليًا ———
+function applyRole() {
+  const role = currentRole();
+  document.body.dataset.role = role;
+  const qTab = document.querySelector('.tab[data-tab="quote"]');
+  if (qTab) qTab.style.display = can('prices') ? '' : 'none';
+  if (qTab && !can('prices') && qTab.classList.contains('active')) {
+    const roomTab = document.querySelector('.tab[data-tab="room"]');
+    if (roomTab) roomTab.click();
+  }
+  const client = $('#btnClient');
+  if (client) client.style.display = can('clientExport') ? '' : 'none';
+  const settings = $('#btnSettings');
+  if (settings) settings.style.display = can('settings') ? '' : 'none';
+  const info = $('#btnInfo');
+  if (info) info.style.display = can('design') ? '' : 'none';
+  let chip = $('#btnRole');
+  if (!chip) {
+    chip = document.createElement('button');
+    chip.id = 'btnRole';
+    chip.className = 'btn ghost role-chip';
+    chip.title = 'تبديل المستخدم';
+    chip.addEventListener('click', (e) => { e.stopPropagation(); setTimeout(() => switchRoleModal(), 0); });
+    const box = document.querySelector('.top-actions');
+    if (box) box.prepend(chip);
+  }
+  chip.textContent = roleLabel(role);
+  const quoteBody = $('#tab-quote');
+  if (quoteBody && !can('prices') && !quoteBody.classList.contains('hidden')) {
+    const roomTab = document.querySelector('.tab[data-tab="room"]');
+    if (roomTab) roomTab.click();
+  }
+}
+
+async function enterRole(key) {
+  if (hasPin(key)) {
+    const v = window.prompt(`اكتب PIN ${roleLabel(key)}`);
+    if (v === null) return;
+    if (!(await checkPin(key, v))) { toast('PIN غلط'); return; }
+  }
+  setRole(key);
+  applyRole();
+  closeModal();
+  toast(`دخلت كـ${roleLabel(key)}`);
+}
+
+function switchRoleModal() {
+  const cur = currentRole();
+  const rows = ROLES.map((r) => `<tr>
+    <td><b>${r.label}</b><span class="sub">${r.desc}</span></td>
+    <td class="num">${r.key === cur ? 'الحالي' : ''}</td>
+    <td class="num">${hasPin(r.key) ? 'PIN' : '—'}</td>
+    <td class="num">${r.key === cur ? '' : `<button class="mini" data-role="${r.key}">دخول</button>`}</td></tr>`).join('');
+  openModal(`
+    <h3>المستخدم والدور</h3>
+    <p class="hintline">الصلاحيات على الجهاز ده · الدور بيتحفظ وبيتطبق كل مرة تفتح البرنامج</p>
+    <table class="qtable"><thead><tr><th>الدور</th><th></th><th>PIN</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+    ${can('settings') ? `<div class="grid2 ws-grid" style="margin-top:10px">
+      <label class="field"><span>PIN للمدير (فاضي = يلغيه)</span><input type="password" id="pinAdmin" inputmode="numeric" placeholder="••••"></label>
+      <label class="field"><span>PIN للمبيعات</span><input type="password" id="pinSales" inputmode="numeric" placeholder="••••"></label>
+      <label class="field"><span>PIN للورشة</span><input type="password" id="pinWorkshop" inputmode="numeric" placeholder="••••"></label>
+    </div>
+    <div class="modal-actions" style="flex-wrap:wrap;gap:8px">
+      <button class="btn primary" id="pinSave">حفظ الـPIN</button>
+      <button class="btn ghost" id="roleClose">إغلاق</button>
+    </div>` : `<div class="modal-actions"><button class="btn ghost" id="roleClose">إغلاق</button></div>`}`);
+  $('#roleClose').addEventListener('click', closeModal);
+  document.querySelectorAll('[data-role]').forEach((b) => b.addEventListener('click', () => enterRole(b.dataset.role)));
+  const save = $('#pinSave');
+  if (save) save.addEventListener('click', async () => {
+    for (const [id, key] of [['pinAdmin', 'admin'], ['pinSales', 'sales'], ['pinWorkshop', 'workshop']]) {
+      const el = $('#' + id);
+      if (!el) continue;
+      const v = el.value.trim();
+      if (v) await setPin(key, v);
+      else if (hasPin(key)) {
+        if (window.confirm(`ألغي PIN ${roleLabel(key)}؟`)) await setPin(key, '');
+      }
+    }
+    toast('الـPIN اتحفظ');
+    switchRoleModal();
+  });
+}
+window.__roles = { applyRole, switchRoleModal, currentRole, can, ROLES, enterRole };

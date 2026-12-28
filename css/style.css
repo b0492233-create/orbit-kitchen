@@ -505,3 +505,7 @@ input:focus,select:focus{outline:2px solid var(--accent-soft);border-color:var(-
 
 /* تنبيه نقص الخام */
 .stk-warn{border:1px solid #1F3A5F;background:#EDF1F7;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px;font-weight:700;color:#1F3A5F}
+
+/* شريحة الدور في الهيدر */
+.role-chip{font-size:12px;font-weight:700;letter-spacing:.2px;border:1px solid #1F3A5F !important;color:#1F3A5F !important;background:#EDF1F7 !important;padding:4px 10px !important}
+body[data-role="workshop"] .tab[data-tab="quote"]{display:none !important}
