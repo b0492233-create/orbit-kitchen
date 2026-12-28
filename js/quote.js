@@ -72,7 +72,7 @@ export function computeQuote(project) {
   const decorMap = new Map();
   for (const d of (project.decor || [])) {
     const def = DECOR[d.type] || {};
-    const e = decorMap.get(d.type) || { key: 't:' + d.type, label: def.label || d.type, count: 0, price: 0 };
+    const e = decorMap.get(d.type) || { key: 't:' + d.type, label: def.label || d.type, count: 0, price: Number(def.price) || 0 };
     e.count += Number(d.qty) || 1;
     if (Number(d.price) > 0) e.price = Number(d.price);
     decorMap.set(d.type, e);
