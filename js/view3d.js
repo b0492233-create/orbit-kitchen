@@ -534,10 +534,10 @@ export function open3D(container, project, geo, opts = {}) {
       const topMat = TOP_MATS[topKey] || M.marble;
       const tm = topMat.clone();
       tm.map = topMat.map ? topMat.map.clone() : null;
-      if (tm.map) { tm.map.repeat.set(Math.max(1, w / 120), 1); tm.map.needsUpdate = true; }
-      // اللون المختار بيخفّف مش بيطمس عروق الرخامة
-      if (tfin) tm.color = new THREE.Color(tfin.color).lerp(new THREE.Color(0xffffff), 0.3);
-      else if (project.settings && project.settings.topColor) tm.color = new THREE.Color(project.settings.topColor).lerp(new THREE.Color(0xffffff), 0.3);
+      if (tm.map) { tm.map.repeat.set(Math.max(1.5, w / 90), Math.max(1, (d + 3) / 90)); tm.map.needsUpdate = true; }
+      // لون المشروع زي ما هو بالظبط — العروق بتتقوّى بالتكرار والتباين مش بتخفيف اللون
+      if (tfin) tm.color = new THREE.Color(tfin.color);
+      else if (project.settings && project.settings.topColor) tm.color = new THREE.Color(project.settings.topColor);
       tm.roughnessMap = null; tm.metalnessMap = null;
       tm.roughness = (topKey === 'marble' || topKey === 'quartz' || topKey === 'granite') ? 0.3 : Math.min(0.6, Math.max(0.28, Number(topMat.roughness) || 0.5));
       if (topKey === 'marble' || topKey === 'quartz') { if ('clearcoat' in tm) { tm.clearcoat = 0.22; tm.clearcoatRoughness = 0.18; } }
