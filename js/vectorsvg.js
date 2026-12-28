@@ -187,33 +187,50 @@ export function elevationSVG(project, geo, wall, { paper, scale, label }) {
   const parts = [];
   const X = (t) => (t + margin).toFixed(2);
   const Y = (y) => (H - y + margin).toFixed(2);
-  parts.push(`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(wall.len)}" y2="${Y(0)}" stroke="#2f3a46" stroke-width="2"/>`);
-  parts.push(`<line x1="${X(0)}" y1="${Y(H)}" x2="${X(wall.len)}" y2="${Y(H)}" stroke="#2f3a46" stroke-width="1.2"/>`);
-  parts.push(`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(0)}" y2="${Y(H)}" stroke="#2f3a46" stroke-width="1.2"/>`);
-  parts.push(`<line x1="${X(wall.len)}" y1="${Y(0)}" x2="${X(wall.len)}" y2="${Y(H)}" stroke="#2f3a46" stroke-width="1.2"/>`);
+
+  // الأجهزة على الحيطة دي — بتتحسب الأول عشان أي حاجة وراها تتقص
+  const decos = (project.decor || []).filter(d => d.wallId === wall.id).map(d => {
+    const def = decorDef(d);
+    if (!def) return null;
+    const yB = def.y == null ? (d.type === 'sink' || d.type === 'hob' ? 85 : 0) : Number(def.y);
+    return { d, def, x: Number(d.offset) || 0, y: yB, w: def.w, h: Number(def.h) || 40 };
+  }).filter(Boolean);
+
+  // الوحدات والأبواب/الشبابيك — بتترسم جوه قناع، وأي جهاز بيقص اللي وراه
+  const behind = [];
   for (const u of project.units.filter(u => u.wallId === wall.id)) {
     const t = TYPES[u.type] || TYPES.base;
     const yB = (u.type === 'wall' ? 145 : 0) + (Number(u.dy) || 0);
     const h = u.type === 'wall' ? t.height : (Number(u.height) || t.height);
-    parts.push(`<rect x="${X(u.offset)}" y="${Y(yB + h)}" width="${u.width}" height="${h}" fill="${u.color || t.color}" fill-opacity="0.9" stroke="#5b4a38" stroke-width="0.6"/>`);
+    behind.push(`<rect x="${X(u.offset)}" y="${Y(yB + h)}" width="${u.width}" height="${h}" fill="${u.color || t.color}" fill-opacity="0.9" stroke="#5b4a38" stroke-width="0.6"/>`);
     if (u.type === 'base') {
-      parts.push(`<rect x="${X(u.offset)}" y="${Y(yB + h + 4)}" width="${u.width}" height="5" fill="${(project.settings && project.settings.topColor) || '#3d3831'}" stroke="#5b4a38" stroke-width="0.45"/>`);
+      behind.push(`<rect x="${X(u.offset)}" y="${Y(yB + h + 4)}" width="${u.width}" height="5" fill="${(project.settings && project.settings.topColor) || '#3d3831'}" stroke="#5b4a38" stroke-width="0.45"/>`);
     }
   }
   for (const o of project.openings.filter(o => o.wallId === wall.id)) {
     const yb = Number(o.sill) || 0, oh = Number(o.height) || 120;
-    parts.push(`<rect x="${X(o.offset)}" y="${Y(yb + oh)}" width="${o.width}" height="${oh}" fill="#eaf1f7" stroke="#3c4a58" stroke-width="0.7"/>`);
+    behind.push(`<rect x="${X(o.offset)}" y="${Y(yb + oh)}" width="${o.width}" height="${oh}" fill="#eaf1f7" stroke="#3c4a58" stroke-width="0.7"/>`);
   }
-  // الأجهزة والقطع على الحيطة (بأبعادها وارتفاعها)
-  for (const d of (project.decor || []).filter(d => d.wallId === wall.id)) {
-    const def = decorDef(d);
-    if (!def) continue;
-    const yB = def.y == null ? (d.type === 'sink' ? 85 : d.type === 'hob' ? 85 : 0) : def.y;
-    const hh = Number(def.h) || 40;
-    parts.push(`<rect x="${X(Number(d.offset) || 0)}" y="${Y(yB + hh)}" width="${def.w}" height="${hh}" fill="${def.color || '#cfd4da'}" fill-opacity="0.95" stroke="#5b6470" stroke-width="0.55"/>`);
-    const lblTxt = def.label || '';
-    const fsD = Math.min(3.0 / k, (def.w * 0.9) / Math.max(3, lblTxt.length * 0.62)).toFixed(2);
-    if (def.w > 22) parts.push(`<text x="${(Number(d.offset) + def.w / 2 + margin).toFixed(2)}" y="${Y(yB + hh / 2)}" font-size="${fsD}" text-anchor="middle" fill="#243040" stroke="#fff" stroke-width="${(0.4 / k).toFixed(2)}" paint-order="stroke">${esc(lblTxt)}</text>`);
+
+  parts.push(`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(wall.len)}" y2="${Y(0)}" stroke="#2f3a46" stroke-width="2"/>`);
+  parts.push(`<line x1="${X(0)}" y1="${Y(H)}" x2="${X(wall.len)}" y2="${Y(H)}" stroke="#2f3a46" stroke-width="1.2"/>`);
+  parts.push(`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(0)}" y2="${Y(H)}" stroke="#2f3a46" stroke-width="1.2"/>`);
+  parts.push(`<line x1="${X(wall.len)}" y1="${Y(0)}" x2="${X(wall.len)}" y2="${Y(H)}" stroke="#2f3a46" stroke-width="1.2"/>`);
+  const maskId = 'em' + Math.random().toString(36).slice(2, 8);
+  if (decos.length) {
+    const holes = decos.map(o => `<rect x="${X(o.x)}" y="${Y(o.y + o.h)}" width="${o.w}" height="${o.h}" fill="#000"/>`).join('');
+    parts.push(`<defs><mask id="${maskId}" maskUnits="userSpaceOnUse" x="${(-padL).toFixed(1)}" y="0" width="${viewW.toFixed(1)}" height="${viewH.toFixed(1)}"><rect x="${(-padL).toFixed(1)}" y="0" width="${viewW.toFixed(1)}" height="${viewH.toFixed(1)}" fill="#fff"/>${holes}</mask></defs>`);
+    parts.push(`<g mask="url(#${maskId})">${behind.join('')}</g>`);
+  } else {
+    parts.push(behind.join(''));
+  }
+
+  // الأجهزة فوق — بترسم فوق أي حاجة في نفس المدى (بتغطيها)
+  for (const o of decos) {
+    parts.push(`<rect x="${X(o.x)}" y="${Y(o.y + o.h)}" width="${o.w}" height="${o.h}" fill="${o.def.color || '#cfd4da'}" fill-opacity="0.98" stroke="#3f4852" stroke-width="0.7"/>`);
+    const lblTxt = o.def.label || '';
+    const fsD = Math.max(1.5 / k, Math.min(3.0 / k, (o.w * 0.9) / Math.max(3, lblTxt.length * 0.62)));
+    if (o.w > 22) parts.push(`<text x="${(o.x + o.w / 2 + margin).toFixed(2)}" y="${Y(o.y + o.h / 2)}" font-size="${fsD.toFixed(2)}" text-anchor="middle" fill="#182430" stroke="#fff" stroke-width="${(0.4 / k).toFixed(2)}" paint-order="stroke">${esc(lblTxt)}</text>`);
   }
   // المقاسات — الطول الكلي والارتفاع الكلي وعرض كل وحدة
   const fsDim = 3.6 / k, fsSm = 3.0 / k, sw = 0.35 / k;

@@ -62,6 +62,48 @@ export function decorDef(d) {
   return { ...def, w: Number(d.w) || def.w, d: Number(d.d) || def.d, h: Number(d.h) || def.h };
 }
 
+// ——— حساب المساحة الفاضية على الحيطة ———
+export function isFloorItem(def) { return !!def && Number(def.y) === 0; }
+
+// المسافات المشغولة على حيطة: الوحدات + الأجهزة التانية
+export function occupiedSpans(project, wallId, { excludeId = null, withUnits = true } = {}) {
+  const spans = [];
+  if (withUnits) {
+    for (const u of project.units || []) {
+      if (u.wallId !== wallId) continue;
+      spans.push([Number(u.offset) || 0, (Number(u.offset) || 0) + (Number(u.width) || 0)]);
+    }
+  }
+  for (const d of project.decor || []) {
+    if (d.wallId !== wallId || d.id === excludeId) continue;
+    const def = decorDef(d);
+    if (!def) continue;
+    const a = Number(d.offset) || 0;
+    spans.push([a, a + def.w]);
+  }
+  return spans.sort((x, y) => x[0] - y[0]);
+}
+
+// بدايات المساحات الفاضية اللي تكفي العرض المطلوب
+export function freeSlots(project, wallLen, wallId, width, opts = {}) {
+  const spans = occupiedSpans(project, wallId, opts);
+  const out = [];
+  let cursor = 0;
+  for (const [a, b] of spans) {
+    if (a - cursor >= width) out.push(cursor);
+    cursor = Math.max(cursor, b);
+  }
+  if (wallLen - cursor >= width) out.push(cursor);
+  return out;
+}
+
+export function decorOverlaps(project, wallId, offset, width, opts = {}) {
+  for (const [a, b] of occupiedSpans(project, wallId, opts)) {
+    if (offset < b - 0.01 && offset + width > a + 0.01) return true;
+  }
+  return false;
+}
+
 // مآخذ الكهرباء المطلوبة للأجهزة — محسوبة من الأجهزة نفسها، مش رموز مخزّنة
 export function powerSockets(project) {
   const out = [];

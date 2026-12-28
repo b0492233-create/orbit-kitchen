@@ -446,6 +446,56 @@ export function open3D(container, project, geo, opts = {}) {
     e.rotation.copy(m.rotation);
     scene.add(e);
 
+    // تفاصيل وجه الجهاز: أبواب، فواصل، مقابض، لوحة تحكم
+    const DET = { fridge: 1, freezer: 1, washer: 1, dishwasher: 1, ovenBuilt: 1, ovenFree: 1, microwave: 1 };
+    if (DET[d.type]) {
+      m.castShadow = true;
+      m.receiveShadow = true;
+      const gp = new THREE.Group();
+      gp.position.copy(m.position);
+      gp.rotation.copy(m.rotation);
+      scene.add(gp);
+      // اتجاه +z المحلي في إحداثيات المسقط، عشان نعرف الوش اللي جوّه الأوضة
+      const lz = { x: Math.sin(m.rotation.y), y: -Math.cos(m.rotation.y) };
+      const sgn = (wall.normal.x * lz.x + wall.normal.y * lz.y) >= 0 ? 1 : -1;
+      const fz = sgn * (def.d / 2 + 0.4);
+      const seamMat = new THREE.MeshStandardMaterial({ color: '#8d949c', metalness: 0.55, roughness: 0.45 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: '#23262b', metalness: 0.45, roughness: 0.5 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: '#1b1e24', metalness: 0.72, roughness: 0.12 });
+      const addD = (geo, mat, x, y, z) => { const q = new THREE.Mesh(geo, mat); q.position.set(x, y, z); q.castShadow = true; gp.add(q); return q; };
+      const seamH = (y) => addD(new THREE.BoxGeometry(def.w * 0.985, 0.8, 0.5), seamMat, 0, y, fz);
+      const barH = (x, y, w) => addD(new THREE.BoxGeometry(w, 2.6, 2.6), M.handle, x, y, fz + sgn * 2.4);
+      const barV = (x, y, h) => addD(new THREE.BoxGeometry(2.6, h, 2.6), M.handle, x, y, fz + sgn * 2.4);
+      const half = def.h / 2;
+      if (d.type === 'fridge') {
+        const sy = half * 0.22;
+        seamH(sy);
+        barV(-(def.w / 2 - 8), sy + half * 0.30, Math.min(34, half * 0.55));
+        barV(def.w / 2 - 8, sy - half * 0.30, Math.min(34, half * 0.55));
+      } else if (d.type === 'freezer') {
+        seamH(half - 7);
+        barH(0, half - 14, def.w * 0.42);
+      } else if (d.type === 'washer') {
+        addD(new THREE.BoxGeometry(def.w * 0.94, 9, 0.8), darkMat, 0, half - 8, fz);
+        const rr = Math.min(def.w, def.h) * 0.29;
+        const ring = addD(new THREE.TorusGeometry(rr, 1.6, 8, 28), seamMat, 0, -def.h * 0.06, fz + sgn * 0.5);
+        ring.rotation.y = sgn > 0 ? 0 : Math.PI;
+        const dglass = addD(new THREE.CylinderGeometry(rr - 1.4, rr - 1.4, 1.2, 28), glassMat, 0, -def.h * 0.06, fz);
+        dglass.rotation.x = Math.PI / 2;
+        addD(new THREE.BoxGeometry(3, 3, 2.4), seamMat, def.w * 0.36, half - 8, fz + sgn * 2.2);
+      } else if (d.type === 'dishwasher') {
+        addD(new THREE.BoxGeometry(def.w * 0.94, 9, 0.8), darkMat, 0, half - 8, fz);
+        barH(0, half - 20, def.w * 0.56);
+      } else if (d.type === 'ovenBuilt' || d.type === 'ovenFree') {
+        addD(new THREE.BoxGeometry(def.w * 0.82, def.h * 0.5, 0.9), glassMat, 0, -def.h * 0.06, fz);
+        barH(0, def.h * 0.36, def.w * 0.86);
+        addD(new THREE.BoxGeometry(def.w * 0.9, 6, 0.8), darkMat, 0, half - 5, fz);
+      } else if (d.type === 'microwave') {
+        addD(new THREE.BoxGeometry(def.w * 0.62, def.h * 0.62, 0.9), glassMat, -def.w * 0.12, 0, fz);
+        barV(def.w * 0.36, 0, def.h * 0.6);
+      }
+    }
+
     if (d.type === 'hood') {
       const chH = Math.max(10, H - (150 + def.h));
       const ch = new THREE.Mesh(new THREE.BoxGeometry(def.w * 0.5, chH, def.d * 0.5), new THREE.MeshStandardMaterial({ color: '#b8bcc0', metalness: 0.95, roughness: 0.28 }));

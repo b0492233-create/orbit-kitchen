@@ -3,7 +3,7 @@ window.addEventListener('error', (e) => window.__errs.push(String(e.message || e
 window.addEventListener('unhandledrejection', (e) => window.__errs.push('rejection ' + String(e.reason)));
 
 import { buildRoom, money, fmtM, fmtArea, wallPoint } from './geometry.js';
-import { TYPES, TYPE_ORDER, DEFAULT_PRICES, DECOR, EDGE_PROFILES, typeLabel, setCatalogLang, registerCustomDecor, powerSockets, decorDef } from './catalog.js';
+import { TYPES, TYPE_ORDER, DEFAULT_PRICES, DECOR, EDGE_PROFILES, typeLabel, setCatalogLang, registerCustomDecor, powerSockets, decorDef, isFloorItem, freeSlots, decorOverlaps } from './catalog.js';
 import { computeQuote } from './quote.js';
 import { toDisplay, toCm, fmtLen, fmtArea as fmtAreaU } from './units.js';
 import { setLang, observeDom, currentLanguage } from './i18n.js';
@@ -203,28 +203,29 @@ function demoProject() {
     id: uid(), type, wallId, offset, width,
     depth: TYPES[type].depth, height: TYPES[type].height,
   });
-  // صف أرضي: ثلاجة في الأول + وحدات + حوض + بوتاجاز
-  add('base', w1, 0, 60);
-  add('base', w1, 60, 60);
-  add('base', w1, 120, 60);
-  add('base', w1, 180, 80);
-  add('base', w1, 260, 60);
-  // وحدات علوية فوق نفس الصف (ما عدا فوق الشفاط)
-  add('wall', w1, 0, 60);
-  add('wall', w1, 60, 60);
-  add('wall', w1, 120, 60);
-  add('wall', w1, 180, 80);
-  // الوحدة الطويلة (الثلاجة) على الحيطة الجانبية عند الركن
+  // صف أرضي: ثلاجة في الأول، ثم وحدات، ثم غسالة أطباق وفريزر وغسالة
+  add('base', w1, 70, 60);
+  add('base', w1, 130, 60);
+  add('base', w1, 190, 80);
+  // وحدات علوية فوق الصف (ما عدا فوق الشفاط)
+  add('wall', w1, 70, 60);
+  add('wall', w1, 130, 60);
+  add('wall', w1, 330, 60);
+  // الوحدة الطويلة على الحيطة الجانبية عند الركن
   add('tall', w2, 210, 70);
   // ديكور وأجهزة
   p.decor = p.decor || [];
   const dec = (type, wallId, offset) => p.decor.push({ id: uid(), type, wallId, offset, qty: 1, price: 0 });
-  dec('sink', w1, 90);    // فوق الوحدة ٧٠–١٣٠
-  dec('hob', w1, 260);    // فوق الوحدة ٢٧٠–٣٣٠
-  dec('hood', w1, 260);
+  dec('fridge', w1, 0);          // ٠–٧٠
+  dec('sink', w1, 80);           // فوق الوحدة ٧٠–١٣٠
+  dec('hob', w1, 200);           // فوق الوحدة ١٩٠–٢٧٠
+  dec('hood', w1, 200);
+  dec('dishwasher', w1, 270);    // ٢٧٠–٣٣٠ تحت الرخامة
+  dec('freezer', w1, 330);       // ٣٣٠–٣٩٠
+  dec('washer', w1, 390);        // ٣٩٠–٤٥٠
   // شباك على الحيطة المقابلة + باب على الحيطة الجانبية
   p.openings = p.openings || [];
-  p.openings.push({ id: uid(), type: 'window', wallId: w1, offset: 330, width: 130, height: 125, sill: 100 });
+  p.openings.push({ id: uid(), type: 'window', wallId: w3, offset: 330, width: 130, height: 125, sill: 100 });
   p.openings.push({ id: uid(), type: 'door', wallId: walls[3].id, offset: 120, width: 90, height: 210, sill: 0 });
   return p;
 }
@@ -342,6 +343,21 @@ function moveUnit(id, patch) {
 function moveDecor(id, patch) {
   const d = state.project.decor.find(x => x.id === id);
   if (!d) return;
+  const def = decorDef(d);
+  const wallId = patch.wallId || d.wallId;
+  const wall = state.geo.walls.find(w => w.id === wallId);
+  if (!def || !wall) return;
+  let off = Number(patch.offset);
+  if (!isFinite(off)) return;
+  const opts = { excludeId: d.id, withUnits: isFloorItem(def) };
+  if (decorOverlaps(state.project, wallId, off, def.w, opts)) {
+    // أقرب مساحة فاضية على نفس الحيطة، وإلا نرجّع الجهاز مكانه
+    const slots = freeSlots(state.project, wall.len, wallId, def.w, opts);
+    if (!slots.length) { toast('مفيش مساحة فاضية على الحيطة دي', 2200); return; }
+    off = slots.reduce((best, s) => (Math.abs(s - off) < Math.abs(best - off) ? s : best), slots[0]);
+  }
+  off = Math.max(0, Math.min(Math.max(0, wall.len - def.w), off));
+  patch = { ...patch, offset: off };
   if (Date.now() - state.lastPush > 700) pushHistory();
   Object.assign(d, patch);
   state.selection = { kind: 'decor', id: id };
@@ -1125,33 +1141,22 @@ function bindUI() {
     const b = e.target.closest('[data-decor]');
     if (!b) return;
     const d = DECOR[b.dataset.decor];
-    const wall = state.geo.walls.find(w => w.id === state.wallId) || state.geo.walls[0];
-    pushHistory();
-    // مكان فاضي: آخر الحيطة المختارة، ولو مفيش مساحة نختار أوسع حيطة فاضية
-    const endOn = (w) => {
-      let e = 10;
-      for (const x of state.project.decor) {
-        const xd = decorDef(x);
-        if (!xd || x.wallId !== w.id) continue;
-        e = Math.max(e, (Number(x.offset) || 0) + xd.w + 5);
-      }
-      for (const u of state.project.units) {
-        if (u.wallId !== w.id) continue;
-        e = Math.max(e, (Number(u.offset) || 0) + (Number(u.width) || 0) + 5);
-      }
-      return e;
-    };
-    let target = wall, off = wall ? endOn(wall) : 10;
-    if (!target || off + d.w > target.len) {
-      let best = null;
-      for (const w of state.geo.walls) {
-        const e = endOn(w);
-        if (e + d.w <= w.len && (!best || w.len - e > best.free)) best = { w, e, free: w.len - e };
-      }
-      if (best) { target = best.w; off = best.e; }
-      else if (target) off = Math.max(0, target.len - d.w);
+    const cur = state.geo.walls.find(w => w.id === state.wallId) || state.geo.walls[0];
+    const opts = { withUnits: isFloorItem(d) };
+    // أول مساحة فاضية تكفي العرض: الحيطة المختارة الأول، وبعدها باقي الحيطان
+    const order = cur ? [cur, ...state.geo.walls.filter(w => w.id !== cur.id)] : state.geo.walls.slice();
+    let target = null, off = 0;
+    for (const w of order) {
+      const slots = freeSlots(state.project, w.len, w.id, d.w, opts);
+      if (slots.length) { target = w; off = slots[0]; break; }
     }
-    state.project.decor.push({ id: uid(), type: d.key, wallId: target ? target.id : null, offset: Math.round(off / 5) * 5, qty: 1, price: d.price || 0 });
+    if (!target) {
+      toast(`مفيش مساحة على الحيطة — ${Math.round(cur ? cur.len : 0)} سم مش كفاية، شيل وحدة أو غيّر الحيطة`, 3200);
+      return;
+    }
+    pushHistory();
+    state.project.decor.push({ id: uid(), type: d.key, wallId: target.id, offset: Math.round(off / 5) * 5, qty: 1, price: d.price || 0 });
+    state.wallId = target.id;
     state.dirty = true;
     commit();
     toast('تمت إضافة ' + d.label);
