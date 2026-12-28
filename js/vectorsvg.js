@@ -4,6 +4,13 @@ import { unitCorners } from './geometry.js';
 
 const SYM_COLOR = { socket: '#c0392b', water: '#1f6fb2', gas: '#c9a227', switch: '#2f8f4e' };
 const SYM_LABEL = { socket: 'كهرباء', water: 'مياه', gas: 'غاز', switch: 'مفتاح' };
+
+// مفتاح الألوان (legend) — بيتحط أسفل الورقة في إطار العنوان
+export function legendHTML(project, lang) {
+  const items = Object.keys(SYM_COLOR).map(t =>
+    `<span style="display:inline-flex;align-items:center;gap:3px;margin-inline-end:8px"><span style="width:4mm;height:4mm;border:0.35mm solid ${SYM_COLOR[t]};background:#fff;border-radius:50%;display:inline-block;position:relative"><span style="position:absolute;inset:1.1mm;background:${SYM_COLOR[t]};border-radius:50%;display:block"></span></span><span style="font-size:7.5pt;color:#222">${SYM_LABEL[t]}</span></span>`).join('');
+  return `<div style="margin-top:1.2mm;display:flex;flex-wrap:wrap;align-items:center">${items}</div>`;
+}
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function bboxOf(geo) {
@@ -35,9 +42,10 @@ function sheet(paper, inner) {
 export function planSVG(project, geo, { paper, scale, lang }) {
   const k = 10 / scale; // مم لكل سم
   const bb = bboxOf(geo);
-  const margin = 18; // سم حول الرسم
+  const margin = 22; // سم حول الرسم
+  const pad = (7 + (3.6 / k) * 2.2);  // مساحة إضافية للمقاسات اللي بره الحدود
   const viewW = bb.w + margin * 2, viewH = bb.h + margin * 2;
-  const drawWmm = viewW * k, drawHmm = viewH * k;
+  const drawWmm = (viewW + pad * 2) * k, drawHmm = (viewH + pad * 2) * k;
   const parts = [];
 
   // الحيطان
@@ -67,24 +75,43 @@ export function planSVG(project, geo, { paper, scale, lang }) {
     const py = wall.a.y + wall.dir.y * (Number(sy.offset) || 0) + wall.normal.y * 4;
     const col = SYM_COLOR[sy.type] || '#c0392b';
     const X = (px - bb.minX + margin).toFixed(2), Y = (py - bb.minY + margin).toFixed(2);
-    parts.push(`<g transform="translate(${X} ${Y})"><circle r="6" fill="#fff" stroke="${col}" stroke-width="1.2"/><circle r="2.6" fill="${col}"/><text x="8" y="2.2" font-size="5" fill="${col}">${esc(SYM_LABEL[sy.type] || '')}</text></g>`);
+    const r1 = (2.6 / k), r2 = (1.15 / k), sw = (0.4 / k), fsS = (2.8 / k);
+    parts.push(`<g transform="translate(${X} ${Y})"><circle r="${r1.toFixed(2)}" fill="#fff" stroke="${col}" stroke-width="${sw.toFixed(2)}"/><circle r="${r2.toFixed(2)}" fill="${col}"/><text x="${(r1 * 1.35).toFixed(2)}" y="${(fsS * 0.36).toFixed(2)}" font-size="${fsS.toFixed(2)}" font-weight="600" fill="${col}" stroke="#fff" stroke-width="${(0.45 / k).toFixed(2)}" paint-order="stroke">${esc(SYM_LABEL[sy.type] || '')}</text></g>`);
   }
 
-  // المقاسات
-  // مقاسات الحيطان
+  // المقاسات — كل مقاس مرة واحدة، بره الحيطة، بخط مقروء من متر
+  const cx = bb.minX + bb.w / 2, cy = bb.minY + bb.h / 2;
+  const fsDim = (3.6 / k).toFixed(2);      // ٣.٦ مم على الورق
+  const fsBig = (4.0 / k).toFixed(2);
+  const drawn = new Set();
   for (const w of geo.walls) {
-    const mx = ((w.a.x + w.b.x) / 2 - bb.minX + margin), my = ((w.a.y + w.b.y) / 2 - bb.minY + margin);
-    const nx = w.normal ? w.normal.x : 0, ny = w.normal ? w.normal.y : 0;
-    parts.push(`<text x="${(mx + nx * 9).toFixed(2)}" y="${(my + ny * 9).toFixed(2)}" font-size="5.4" text-anchor="middle" fill="#334">${Math.round(w.len)}</text>`);
+    const len = Math.round(w.len);
+    if (!len || drawn.has(len)) continue;   // مفيش تكرار
+    drawn.add(len);
+    const mx = (w.a.x + w.b.x) / 2, my = (w.a.y + w.b.y) / 2;
+    let nx = w.normal ? w.normal.x : 0, ny = w.normal ? w.normal.y : 0;
+    if (!nx && !ny) { const dx = w.b.x - w.a.x, dy = w.b.y - w.a.y, L = Math.hypot(dx, dy) || 1; nx = dy / L; ny = -dx / L; }
+    if ((mx - cx) * nx + (my - cy) * ny < 0) { nx = -nx; ny = -ny; }   // بره الغرفة
+    const off = 5.5 + Number(fsDim) * 1.75;   // بره الحيطة بمسافة تكفي نص الخط
+    const X = (mx + nx * off - bb.minX + margin).toFixed(2);
+    const Y = (my + ny * off - bb.minY + margin + Number(fsDim) * 0.36).toFixed(2);
+    parts.push(`<text x="${X}" y="${Y}" font-size="${fsDim}" font-weight="600" text-anchor="middle" fill="#1f2933" stroke="#fff" stroke-width="${(0.6 / k).toFixed(2)}" paint-order="stroke">${len}</text>`);
   }
-  const dimY = bb.h + margin + 8;
-  parts.push(`<line x1="${margin}" y1="${dimY}" x2="${margin + bb.w}" y2="${dimY}" stroke="#b96a2c" stroke-width="0.5"/>`);
-  parts.push(`<text x="${margin + bb.w / 2}" y="${dimY - 2}" font-size="6" text-anchor="middle" fill="#b96a2c">${Math.round(bb.w)} cm</text>`);
-  parts.push(`<line x1="${margin - 8}" y1="${margin}" x2="${margin - 8}" y2="${margin + bb.h}" stroke="#b96a2c" stroke-width="0.5"/>`);
-  parts.push(`<text x="${margin - 10}" y="${margin + bb.h / 2}" font-size="6" text-anchor="middle" fill="#b96a2c" transform="rotate(-90 ${margin - 10} ${margin + bb.h / 2})">${Math.round(bb.h)} cm</text>`);
+  // المقاس الكلي (مرة واحدة، بعيد بره الرسم)
+  const wLen = Math.round(bb.w), hLen = Math.round(bb.h);
+  const dimY = bb.h + margin + 13;
+  if (!drawn.has(wLen)) {
+    parts.push(`<line x1="${margin}" y1="${dimY}" x2="${margin + bb.w}" y2="${dimY}" stroke="#b96a2c" stroke-width="${(0.35 / k).toFixed(2)}"/>`);
+    parts.push(`<text x="${margin + bb.w / 2}" y="${(dimY - 1.5).toFixed(2)}" font-size="${fsBig}" text-anchor="middle" fill="#b96a2c">${wLen}</text>`);
+  }
+  if (!drawn.has(hLen)) {
+    const lx = margin - 12;
+    parts.push(`<line x1="${lx}" y1="${margin}" x2="${lx}" y2="${margin + bb.h}" stroke="#b96a2c" stroke-width="${(0.35 / k).toFixed(2)}"/>`);
+    parts.push(`<text x="${(lx - 1.6).toFixed(2)}" y="${margin + bb.h / 2}" font-size="${fsBig}" text-anchor="middle" fill="#b96a2c" transform="rotate(-90 ${(lx - 1.6).toFixed(2)} ${margin + bb.h / 2})">${hLen}</text>`);
+  }
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${drawWmm.toFixed(1)}mm" height="${drawHmm.toFixed(1)}mm" viewBox="0 0 ${viewW.toFixed(1)} ${viewH.toFixed(1)}" style="display:block">
-  <rect width="100%" height="100%" fill="#fff"/>
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${drawWmm.toFixed(1)}mm" height="${drawHmm.toFixed(1)}mm" viewBox="${(-pad).toFixed(1)} ${(-pad).toFixed(1)} ${(viewW + pad * 2).toFixed(1)} ${(viewH + pad * 2).toFixed(1)}" style="display:block">
+  <rect x="${(-pad).toFixed(1)}" y="${(-pad).toFixed(1)}" width="100%" height="100%" fill="#fff"/>
   <g font-family="system-ui,sans-serif">${parts.join('\n')}</g>
 </svg>`;
   return { svg, drawWmm, drawHmm };
@@ -94,7 +121,9 @@ export function elevationSVG(project, geo, wall, { paper, scale }) {
   const k = 10 / scale;
   const H = project.room.height || 270;
   const margin = 18;
-  const viewW = wall.len + margin * 2, viewH = H + margin * 2;
+  const fsD0 = 3.6 / k;
+  const padL = fsD0 * 2.2, padB = fsD0 * 2.4;
+  const viewW = wall.len + margin * 2 + padL, viewH = H + margin * 2 + padB;
   const drawWmm = viewW * k, drawHmm = viewH * k;
   const parts = [];
   const X = (t) => (t + margin).toFixed(2);
@@ -113,8 +142,24 @@ export function elevationSVG(project, geo, wall, { paper, scale }) {
     const yb = Number(o.sill) || 0, oh = Number(o.height) || 120;
     parts.push(`<rect x="${X(o.offset)}" y="${Y(yb + oh)}" width="${o.width}" height="${oh}" fill="#eaf1f7" stroke="#3c4a58" stroke-width="0.7"/>`);
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${drawWmm.toFixed(1)}mm" height="${drawHmm.toFixed(1)}mm" viewBox="0 0 ${viewW.toFixed(1)} ${viewH.toFixed(1)}" style="display:block">
-  <rect width="100%" height="100%" fill="#fff"/>
+  // المقاسات — الطول الكلي والارتفاع الكلي وعرض كل وحدة
+  const fsDim = 3.6 / k, fsSm = 3.0 / k, sw = 0.35 / k;
+  const dimY = H + margin + 12;
+  parts.push(`<line x1="${X(0)}" y1="${dimY.toFixed(2)}" x2="${X(wall.len)}" y2="${dimY.toFixed(2)}" stroke="#b96a2c" stroke-width="${sw.toFixed(2)}"/>`);
+  parts.push(`<line x1="${X(0)}" y1="${(dimY - 2).toFixed(2)}" x2="${X(0)}" y2="${(dimY + 2).toFixed(2)}" stroke="#b96a2c" stroke-width="${sw.toFixed(2)}"/>`);
+  parts.push(`<line x1="${X(wall.len)}" y1="${(dimY - 2).toFixed(2)}" x2="${X(wall.len)}" y2="${(dimY + 2).toFixed(2)}" stroke="#b96a2c" stroke-width="${sw.toFixed(2)}"/>`);
+  parts.push(`<text x="${(margin + wall.len / 2).toFixed(2)}" y="${(dimY + fsDim * 1.35).toFixed(2)}" font-size="${fsDim.toFixed(2)}" font-weight="600" text-anchor="middle" fill="#b96a2c">${Math.round(wall.len)}</text>`);
+  const lx = margin - 9;
+  parts.push(`<line x1="${lx.toFixed(2)}" y1="${Y(0)}" x2="${lx.toFixed(2)}" y2="${Y(H)}" stroke="#b96a2c" stroke-width="${sw.toFixed(2)}"/>`);
+  parts.push(`<text x="${(lx - fsDim * 0.55).toFixed(2)}" y="${Y(H / 2)}" font-size="${fsDim.toFixed(2)}" font-weight="600" text-anchor="middle" fill="#b96a2c" transform="rotate(-90 ${(lx - fsDim * 0.55).toFixed(2)} ${Y(H / 2)})">${Math.round(H)}</text>`);
+  for (const u of project.units.filter(u => u.wallId === wall.id)) {
+    if (Number(u.width) < 45) continue;
+    const yB = (u.type === 'wall' ? 145 : 0) + (Number(u.dy) || 0);
+    const h = u.type === 'wall' ? (TYPES[u.type] ? TYPES[u.type].height : 145) : (Number(u.height) || (TYPES[u.type] ? TYPES[u.type].height : 90));
+    parts.push(`<text x="${(u.offset + u.width / 2 + margin).toFixed(2)}" y="${(Number(Y(yB + h)) - fsSm * 0.5).toFixed(2)}" font-size="${fsSm.toFixed(2)}" text-anchor="middle" fill="#33415c" stroke="#fff" stroke-width="${(0.45 / k).toFixed(2)}" paint-order="stroke">${Math.round(u.width)}</text>`);
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${drawWmm.toFixed(1)}mm" height="${drawHmm.toFixed(1)}mm" viewBox="${(-padL).toFixed(1)} 0 ${viewW.toFixed(1)} ${viewH.toFixed(1)}" style="display:block">
+  <rect x="${(-padL).toFixed(1)}" y="0" width="100%" height="100%" fill="#fff"/>
   <g font-family="system-ui,sans-serif">${parts.join('\n')}</g>
 </svg>`;
   return { svg, drawWmm, drawHmm };

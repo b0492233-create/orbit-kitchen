@@ -11,3 +11,14 @@
 | metal | metal_plate_02 | Metal Plate 02 | Rob Tuytel | [2000, 2000] | CC0 |
 
 https://polyhaven.com/a/<المعرّف> — نسخ 1k للويب.
+
+## بيئات HDRI
+
+| الملف | معرّف Poly Haven | النوع | الترخيص |
+|---|---|---|---|
+| studio_small_09.hdr | studio_small_09 | استوديو محايد (الافتراضي) | CC0 |
+| lebombo.hdr | lebombo | داخلي دافي | CC0 |
+| brown_photostudio_02.hdr | brown_photostudio_02 | استوديو دافي | CC0 |
+| venice_sunset.hdr | venice_sunset | خارجي/غروب | CC0 |
+
+https://polyhaven.com/a/<المعرّف> — نسخ 1k.

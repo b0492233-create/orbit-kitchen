@@ -8,7 +8,7 @@ import { computeQuote } from './quote.js';
 import { toDisplay, toCm, fmtLen, fmtArea as fmtAreaU } from './units.js';
 import { setLang, observeDom, currentLanguage } from './i18n.js';
 import * as store from './storage.js';
-import { planSVG, elevationSVG } from './vectorsvg.js';
+import { planSVG, elevationSVG , legendHTML } from './vectorsvg.js';
 import { PlanView } from './plan2d.js';
 import { open3D, close3D, isOpen, snapshot3D, panorama3D, vrStatus3D, startVR3D } from './view3d.js';
 
@@ -2337,10 +2337,14 @@ function printScaled(paperKey, scaleN, kind) {
   st.textContent = `@page { size: ${paper.w}mm ${paper.h}mm; margin: 0 } * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }`;
   // متجهات أولًا (مقياس مضمون)، وصورة نقطية كاحتياطي
   let html = '';
-  const tb = (label) => `<div style="position:absolute;left:12mm;right:12mm;bottom:12mm;height:22mm;border:0.3mm solid #333;font:9pt system-ui,sans-serif;padding:2mm 3mm;box-sizing:border-box;background:#fff">
-      <div style="font-weight:600">أوربت كيتشن — Orbit Kitchen</div>
-      <div style="font-size:8pt;color:#222">${escapeHtml(state.project.name || 'مشروع')}${state.project.info && state.project.info.client ? ' · العميل: ' + escapeHtml(state.project.info.client) : ''}</div>
-      <div style="font-size:7.5pt;color:#444">${label} · ${paperKey} · ${new Date().toLocaleDateString('ar-EG')}</div>
+  const tb = (label) => `<div style="position:absolute;left:12mm;right:12mm;bottom:12mm;min-height:30mm;border:0.35mm solid #333;font:9pt system-ui,sans-serif;padding:2mm 3mm;box-sizing:border-box;background:#fff">
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <div style="font-weight:700;font-size:10pt">أوربت كيتشن — Orbit Kitchen</div>
+        <div style="font-size:8pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
+      </div>
+      <div style="font-size:8.5pt;color:#111;margin-top:0.6mm">المشروع: ${escapeHtml(state.project.name || 'مشروع')}${state.project.info && state.project.info.client ? ' · العميل: ' + escapeHtml(state.project.info.client) : ''}</div>
+      <div style="font-size:7.5pt;color:#333;margin-top:0.4mm">${label} · ${paperKey}</div>
+      <div style="font-size:7.5pt;color:#222;margin-top:0.8mm"><strong>المفتاح:</strong>${legendHTML(state.project)}</div>
     </div>`;
   if (kind === 'three') {
     const shot = snapshot3D(2);
@@ -2356,15 +2360,28 @@ function printScaled(paperKey, scaleN, kind) {
   }
   try {
     const wall = state.geo.walls.find(w => w.id === state.wallId) || state.geo.walls[0];
-    const r = kind === 'elevation'
-      ? elevationSVG(state.project, state.geo, wall, { paper, scale: scaleN })
-      : planSVG(state.project, state.geo, { paper, scale: scaleN });
-    const titleBlock = `<div style="position:absolute;left:12mm;right:12mm;bottom:12mm;height:22mm;border:0.3mm solid #333;font:9pt system-ui,sans-serif;padding:2mm 3mm;box-sizing:border-box">
-      <div style="font-weight:600">أوربت كيتشن — Orbit Kitchen</div>
-      <div style="font-size:8pt;color:#222">${escapeHtml(state.project.name || 'مشروع')}${state.project.info && state.project.info.client ? ' · العميل: ' + escapeHtml(state.project.info.client) : ''}</div>
-      <div style="font-size:7.5pt;color:#444">${kind === 'elevation' ? 'واجهة — Elevation' : 'مسقط علوي — Plan'} · مقياس ${'1:' + scaleN} · ${paperKey} · ${new Date().toLocaleDateString('ar-EG')}</div>
+    const availW = paper.w - 26, availH = paper.h - 12 - 12 - 36;   // مكان إطار العنوان
+    const build = (sc) => kind === 'elevation'
+      ? elevationSVG(state.project, state.geo, wall, { paper, scale: sc })
+      : planSVG(state.project, state.geo, { paper, scale: sc });
+    let sc = scaleN, r = build(sc), fits = false;
+    for (const cand of [scaleN, 25, 50, 75, 100, 150, 200]) {
+      if (cand < scaleN) continue;
+      const t = build(cand);
+      if (t.drawWmm <= availW && t.drawHmm <= availH) { sc = cand; r = t; fits = true; break; }
+    }
+    if (!fits) { toast(`الرسم أكبر من مقاس ${paperKey} حتى بمقياس 1:200 — اطبعه على A3`); }
+    else if (sc !== scaleN) { toast(`الرسم مش داخل على ${paperKey} بمقياس 1:${scaleN} — اتبعت بمقياس 1:${sc}`); }
+    const titleBlock = `<div style="position:absolute;left:12mm;right:12mm;bottom:12mm;min-height:30mm;border:0.35mm solid #333;font:9pt system-ui,sans-serif;padding:2mm 3mm;box-sizing:border-box;background:#fff">
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <div style="font-weight:700;font-size:10pt">أوربت كيتشن — Orbit Kitchen</div>
+        <div style="font-size:8pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
+      </div>
+      <div style="font-size:8.5pt;color:#111;margin-top:0.6mm">المشروع: ${escapeHtml(state.project.name || 'مشروع')}${state.project.info && state.project.info.client ? ' · العميل: ' + escapeHtml(state.project.info.client) : ''}${state.project.info && state.project.info.phone ? ' · ' + escapeHtml(state.project.info.phone) : ''}</div>
+      <div style="font-size:7.5pt;color:#333;margin-top:0.4mm">${kind === 'elevation' ? 'واجهة — Elevation' : 'مسقط علوي — Plan'} · مقياس ${'1:' + sc} · ${paperKey} · ${Math.round(wall.len || 0)} سم</div>
+      <div style="font-size:7.5pt;color:#222;margin-top:0.8mm"><strong>المفتاح:</strong>${legendHTML(state.project)}</div>
     </div>`;
-    html = `<div style="position:relative;width:${paper.w}mm;height:${paper.h}mm;background:#fff;overflow:hidden"><div style="position:absolute;left:12mm;top:12mm">${r.svg}</div>${titleBlock}</div>`;
+    html = `<div style="position:relative;width:${paper.w}mm;height:${paper.h}mm;background:#fff;overflow:hidden"><div style="position:absolute;left:0;right:0;top:12mm;bottom:46mm;display:flex;align-items:center;justify-content:center">${r.svg}</div>${titleBlock}</div>`;
   } catch (e) {
     const img = renderPlanPrint(paperKey, scaleN, kind);
     html = `<img src="${img}" style="width:${paper.w}mm;height:${paper.h}mm;display:block">`;
@@ -2381,6 +2398,8 @@ function printScaledModal() {
   openModal(`
     <h3>طباعة هندسية بمقياس</h3>
     <p class="sub">الرسم بيتطبع بمقاس ورقة حقيقي ومقياس مضبوط مع إطار عنوان.</p>
+    <p class="warnline" style="background:#fff4e5;border:1px solid #e0a458;border-radius:8px;padding:8px 10px;font-size:13px;color:#7a4a12;margin:8px 0">الطباعة بالألوان — لو طبعت أبيض وأسود الرموز مش هتتفرق. اختار طباعة ملوّنة من إعدادات الطابعة.</p>
+    <p class="hintline">لو الرسم كبير على A4، اختار A3 أو مقياس أصغر — البرنامج بيكبّر المقياس تلقائيًا لو الرسم مش داخل، وبيقولك المقياس اللي اتطبع بيه في إطار العنوان.</p>
     <label class="field"><span>العرض</span>
       <select id="psKind">
         <option value="plan">مسقط علوي</option>
@@ -2402,6 +2421,13 @@ function printScaledModal() {
   $('#psOk').addEventListener('click', () => {
     const kind = $('#psKind').value, paper = $('#psPaper').value, sc = Number($('#psScale').value) || 20;
     closeModal();
-    setTimeout(() => printScaled(paper, sc, kind), 120);
+    if (kind === 'three') {
+      // لازم المنظور ثلاثي الأبعاد يكون مفتوح ومحمّل قبل أخذ الصورة
+      const tab = document.querySelector('.vtab[data-view="three"]');
+      if (tab) tab.click();
+      setTimeout(() => printScaled(paper, sc, kind), 2600);
+    } else {
+      setTimeout(() => printScaled(paper, sc, kind), 120);
+    }
   });
 }
