@@ -214,6 +214,7 @@ function normalize(p) {
 
 function demoProject() {
   const p = blankProject('مثال — مطبخ على شكل L');
+  p.id = 'sample-l-kitchen';   // id ثابت: فتح المثال أكتر من مرة بيحدّث نفس المشروع بدل ما يعمل نسخة مكررة
   p.room.height = 270;
   // غرفة مستطيلة واسعة (480×360) عشان المنظور الداخلي يبان زي صورة معمارية
   const { walls, angles } = wallsFromPoints([[0, 0], [480, 0], [480, 360], [0, 360]]);

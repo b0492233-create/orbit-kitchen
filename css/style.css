@@ -128,7 +128,7 @@ input:focus,select:focus{outline:2px solid var(--accent-soft); border-color:var(
 .unit-row .nm{font-weight:700}
 .unit-row .dim{color:var(--muted);font-variant-numeric:tabular-nums;font-size:var(--fs-xs)}
 .unit-row .sp{margin-inline-start:auto;display:flex;gap:4px}
-.unit-row .sp button{color:var(--muted);padding:4px 4px;border-radius:4px;font-size:var(--fs-md)}
+.unit-row .sp button{color:var(--muted);padding:4px 4px;border-radius:4px;font-size:var(--fs-md);min-width:34px;min-height:34px;display:inline-flex;align-items:center;justify-content:center}
 .unit-row .sp button:hover{background:#efe7db;color:var(--ink)}
 .empty{font-size:var(--fs-sm);color:var(--muted);padding:8px;text-align:center;border:1px dashed var(--line-2);border-radius:var(--r-sm)}
 
@@ -225,6 +225,11 @@ input:focus,select:focus{outline:2px solid var(--accent-soft); border-color:var(
 }
 @media (max-width:900px){
   #btnUndo { display:none; }
+  /* مساحة لمس مريحة على الموبايل: شرائح المقاسات وأزرار الحذف */
+  .widths .chip{min-height:34px;padding:6px 10px}
+  .unit-row .sp button{min-width:36px;min-height:36px}
+  .tab,.vtab{min-height:34px}
+  button.mini{min-height:30px}
   .app{
     grid-template-columns:1fr;
     grid-template-rows:52px minmax(0,1fr) 44dvh;
