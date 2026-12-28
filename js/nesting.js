@@ -1,4 +1,4 @@
-// توزيع القطع على ألواح (nesting) — خوارزمية skyline / bottom-left مع دوران مسموح
+// توزيع القطع على ألواح (nesting) — skyline + shelf/guillotine، كيرف وتشذيب قابلين للتعديل
 // كل المقاسات بالسنتيمتر. اللوح الافتراضي 244×122 سم (2440×1220 مم).
 
 export const SHEETS = [
@@ -6,10 +6,9 @@ export const SHEETS = [
   { key: '305x122', label: '3050×1220 مم', w: 305, h: 122 },
 ];
 
-const EPS = 1e-6;
+export const DEFAULTS = { kerf: 0.3, trim: 0.5 };   // ٣ مم كيرف · ٥ مم تشذيب من كل ضلع
 
-// سكاي لاين: قائمة مقاطع {x, w, y}
-function makeSkyline(w) { return [{ x: 0, w, y: 0 }]; }
+const EPS = 1e-6;
 
 function heightAt(sky, x0, x1) {
   let y = 0;
@@ -21,17 +20,16 @@ function heightAt(sky, x0, x1) {
   return y;
 }
 
-function raiseSkyline(sky, x0, x1, y, sheetW) {
+function raiseSkyline(sky, x0, x1, y, W) {
   const out = [];
   for (const s of sky) {
     const a = Math.max(x0, s.x);
     const b = Math.min(x1, s.x + s.w);
-    if (b - a <= EPS) { out.push(s); continue; }        // مقطاع مش متأثر
+    if (b - a <= EPS) { out.push(s); continue; }
     if (s.x < a - EPS) out.push({ x: s.x, w: a - s.x, y: s.y });
     out.push({ x: a, w: b - a, y });
     if (s.x + s.w > b + EPS) out.push({ x: b, w: s.x + s.w - b, y: s.y });
   }
-  // دمج المقاطع المتساوية في الارتفاع والمتلاصقة
   out.sort((p, q) => p.x - q.x);
   const merged = [];
   for (const s of out) {
@@ -39,95 +37,170 @@ function raiseSkyline(sky, x0, x1, y, sheetW) {
     if (last && Math.abs(last.y - s.y) < EPS && Math.abs(last.x + last.w - s.x) < EPS) last.w += s.w;
     else merged.push({ ...s });
   }
-  return merged.filter((s) => s.w > EPS && s.x < sheetW - EPS);
+  return merged.filter((s) => s.w > EPS && s.x < W - EPS);
 }
 
-/**
- * توزيع قائمة قطع على ألواح.
- * @param {Array} parts [{len, wid, qty, key, name, mat, thk, noRotate}]
- * @param {{w:number,h:number}} sheet
- * @param {number} gap مسافة القص بين القطع (سم)
- */
-export function packSheets(parts, sheet, gap = 0.6, grainAxis = 'x', sortMode = 'area') {
-  const SW = sheet.w;
-  const SH = sheet.h;
-  // نفرد الكميات
-  const list = [];
-  for (const p of parts) {
-    const qty = Math.max(1, Number(p.qty) || 1);
-    for (let i = 0; i < qty; i += 1) list.push({ ...p, wid: Number(p.wid) || 1, len: Number(p.len) || 1 });
-  }
-  if (sortMode === 'long') list.sort((a, b) => Math.max(b.len, b.wid) - Math.max(a.len, a.wid) || b.len * b.wid - a.len * a.wid);
-  else list.sort((a, b) => b.len * b.wid - a.len * a.wid);
+const SORTS = {
+  area: (a, b) => b.len * b.wid - a.len * a.wid,
+  long: (a, b) => Math.max(b.len, b.wid) - Math.max(a.len, a.wid) || b.len * b.wid - a.len * a.wid,
+  wide: (a, b) => Math.max(b.len, b.wid) - Math.max(a.len, a.wid) || b.wid - a.wid,
+  tall: (a, b) => Math.max(b.len, b.wid) - Math.max(a.len, a.wid) || b.len - a.len,
+};
 
-  const sheets = [];
-  let cur = null;
-  const newSheet = () => {
-    cur = { index: sheets.length + 1, sky: makeSkyline(SW), placements: [], used: 0 };
-    sheets.push(cur);
-  };
-  newSheet();
+// اتجاهات مسموحة للقطعة حسب العرق
+function orientsFor(p, grainAxis) {
+  if (p.noRotate) return [[p.len, p.wid]];
+  if (p.grain) return grainAxis === 'x' ? [[p.len, p.wid]] : [[p.wid, p.len]];
+  return [[p.len, p.wid], [p.wid, p.len]];
+}
 
-  const tryPlace = (p) => {
-    // اتجاه العرق: عرق اللوح لازم يمشي في اتجاه واحد على اللوح كله
-    let orients;
-    if (p.noRotate) orients = [[p.len, p.wid]];
-    else if (p.grain) orients = grainAxis === 'x' ? [[p.len, p.wid]] : [[p.wid, p.len]];
-    else orients = [[p.len, p.wid], [p.wid, p.len]];
+function packSkyline(list, W, H, kerf, grainAxis) {
+  const sky = [{ x: 0, w: W, y: 0 }];
+  const out = [];
+  const skipped = [];
+  let used = 0;
+  for (const p of list) {
     let best = null;
-    for (const [w0, h0] of orients) {
-      const w = w0 + gap;
-      const h = h0 + gap;
-      if (w > SW + EPS || h > SH + EPS) continue;
-      for (const s of cur.sky) {
+    for (const [w0, h0] of orientsFor(p, grainAxis)) {
+      const w = w0 + kerf;
+      const h = h0 + kerf;
+      if (w > W + EPS || h > H + EPS) continue;
+      for (const s of sky) {
         const x = s.x;
-        if (x + w > SW + EPS) continue;
-        const y = heightAt(cur.sky, x, x + w);
-        if (y + h > SH + EPS) continue;
-        const score = y * 1000 + x; // أسفل ثم يسار
+        if (x + w > W + EPS) continue;
+        const y = heightAt(sky, x, x + w);
+        if (y + h > H + EPS) continue;
+        const score = y * 1000 + x;
         if (!best || score < best.score) best = { x, y, w, h, w0, h0, score, rotated: w0 !== p.len };
       }
     }
-    return best;
-  };
+    if (!best) { skipped.push(p); continue; }
+    out.push({ part: p, x: best.x, y: best.y, w: best.w0, h: best.h0, rotated: best.rotated });
+    used += best.w0 * best.h0;
+    const ns = raiseSkyline(sky, best.x, best.x + best.w, best.y + best.h, W);
+    sky.length = 0; sky.push(...ns);
+  }
+  return { placements: out, used, skipped };
+}
 
-  const unplaced = [];
+function packShelf(list, W, H, kerf, grainAxis) {
+  const out = [];
+  const skipped = [];
+  let x = 0, y = 0, rowH = 0, used = 0;
   for (const p of list) {
-    let spot = tryPlace(p);
-    if (!spot) {
-      newSheet();
-      spot = tryPlace(p);
+    const opts = orientsFor(p, grainAxis);
+    let placed = null;
+    for (const [w0, h0] of opts) {
+      if (w0 > W + EPS || h0 > H + EPS) continue;
+      if (x + w0 + kerf > W + EPS) continue;            // محتاج سطر جديد
+      if (y + h0 + kerf > H + EPS) continue;            // محتاج لوح جديد
+      placed = { w0, h0 };
+      break;
     }
-    if (!spot) { unplaced.push(p); continue; }
-    cur.placements.push({ part: p, x: spot.x, y: spot.y, w: spot.w0, h: spot.h0, rotated: spot.rotated });
-    cur.used += spot.w0 * spot.h0;
-    cur.sky = raiseSkyline(cur.sky, spot.x, spot.x + spot.w, spot.y + spot.h, SW);
+    if (!placed) {
+      // سطر جديد
+      if (x > EPS) { y += rowH + kerf; x = 0; rowH = 0; }
+      for (const [w0, h0] of opts) {
+        if (w0 > W + EPS || h0 > H + EPS) continue;
+        if (y + h0 + kerf > H + EPS) continue;          // اللوح خلص
+        placed = { w0, h0 };
+        break;
+      }
+      if (!placed) { skipped.push(p); continue; }
+    }
+    out.push({ part: p, x, y, w: placed.w0, h: placed.h0, rotated: placed.w0 !== p.len });
+    used += placed.w0 * placed.h0;
+    x += placed.w0 + kerf;
+    rowH = Math.max(rowH, placed.h0);
+  }
+  return { placements: out, used, skipped };
+}
+
+/**
+ * توزيع قائمة قطع على ألواح باستراتيجية واحدة.
+ * @param {Array} parts [{len,wid,qty,grain}]
+ * @param {{w:number,h:number}} sheet
+ * @param {{kerf?:number,trim?:number,grainAxis?:'x'|'y',sort?:string,strategy?:'skyline'|'shelf'}} opt
+ */
+export function packSheets(parts, sheet, opt = {}) {
+  const kerf = opt.kerf == null ? DEFAULTS.kerf : Number(opt.kerf);
+  const trim = opt.trim == null ? DEFAULTS.trim : Number(opt.trim);
+  const grainAxis = opt.grainAxis || 'x';
+  const strategy = opt.strategy || 'skyline';
+  const sort = opt.sort || 'area';
+  const W = sheet.w - 2 * trim;
+  const H = sheet.h - 2 * trim;
+
+  const list = [];
+  let seq = 0;
+  for (const p of parts) {
+    const qty = Math.max(1, Number(p.qty) || 1);
+    for (let i = 0; i < qty; i += 1) {
+      seq += 1;
+      list.push({ ...p, wid: Number(p.wid) || 1, len: Number(p.len) || 1, __id: `${p.key || p.name || 'p'}#${seq}` });
+    }
+  }
+  list.sort(SORTS[sort] || SORTS.area);
+
+  const packer = strategy === 'shelf' ? packShelf : packSkyline;
+  const sheets = [];
+  let rest = list;
+  let guard = 0;
+  while (rest.length && guard++ < 500) {
+    const r = packer(rest, W, H, kerf, grainAxis);
+    if (!r || !r.placements.length) { rest = (r && r.skipped && r.skipped.length) ? r.skipped : rest; break; }
+    sheets.push({
+      index: sheets.length + 1,
+      placements: r.placements.map((pl) => ({ ...pl, x: pl.x + trim, y: pl.y + trim })),
+      used: r.used,
+    });
+    const placedSet = new Set(r.placements.map((pl) => pl.part.__id));
+    rest = rest.filter((p) => !placedSet.has(p.__id));
   }
 
-  const sheetArea = SW * SH;
-  const result = sheets.map((s) => ({
+  const sheetArea = sheet.w * sheet.h;
+  const out = sheets.map((s) => ({
     index: s.index,
-    w: SW,
-    h: SH,
+    w: sheet.w,
+    h: sheet.h,
     placements: s.placements,
     used: Math.round(s.used),
     waste: Math.round((1 - s.used / sheetArea) * 1000) / 10,
     count: s.placements.length,
   }));
-  const totalUsed = result.reduce((a, s) => a + s.used, 0);
+  const totalUsed = out.reduce((a, s) => a + s.used, 0);
   return {
     sheet,
-    sheets: result,
-    unplaced,
-    sheetCount: result.length,
-    usedArea: Math.round(totalUsed / 100) / 100,          // م²
-    sheetArea: Math.round((sheetArea * result.length) / 100) / 100,
-    wastePct: result.length ? Math.round((1 - totalUsed / (sheetArea * result.length)) * 1000) / 10 : 0,
+    sheets: out,
+    unplaced: rest.map((p) => p.name || 'قطعة'),
+    sheetCount: out.length,
+    usedArea: Math.round(totalUsed / 100) / 100,
+    sheetArea: Math.round((sheetArea * out.length) / 100) / 100,
+    wastePct: out.length ? Math.round((1 - totalUsed / (sheetArea * out.length)) * 1000) / 10 : 0,
+    usePct: out.length ? Math.round((totalUsed / (sheetArea * out.length)) * 1000) / 10 : 0,
+    opt: { kerf, trim, grainAxis, sort, strategy },
   };
 }
 
+/** أفضل توزيع: كل الاستراتيجيات × الترتيبات × اتجاه العرق */
+export function packBest(parts, sheet, opt = {}) {
+  const kerf = opt.kerf == null ? DEFAULTS.kerf : Number(opt.kerf);
+  const trim = opt.trim == null ? DEFAULTS.trim : Number(opt.trim);
+  const combos = [];
+  for (const strategy of ['skyline', 'shelf']) {
+    for (const grainAxis of ['x', 'y']) {
+      for (const sort of Object.keys(SORTS)) {
+        const r = packSheets(parts, sheet, { kerf, trim, grainAxis, sort, strategy });
+        combos.push(r);
+      }
+    }
+  }
+  combos.sort((a, b) => (a.unplaced.length - b.unplaced.length) || (a.sheetCount - b.sheetCount) || (a.wastePct - b.wastePct));
+  return combos[0];
+}
+
 /** تجميع قطع المشروع بحسب المادة والسماكة ثم توزيعها */
-export function nestGroups(groups, sheet, gap = 0.6) {
+export function nestGroups(groups, sheet, opt = {}) {
   const byKey = new Map();
   for (const g of groups) {
     for (const p of g.panels) {
@@ -140,12 +213,8 @@ export function nestGroups(groups, sheet, gap = 0.6) {
   const out = [];
   for (const [k, parts] of byKey) {
     const [mat, thk] = k.split('|');
-    // نجرب اتجاه العرق × ترتيب الفرز ونختار الأفضل (أقل ألواح ثم أقل هالك)
-    const combos = [];
-    for (const ax of ['x', 'y']) for (const sm of ['area', 'long']) combos.push({ ax, sm, r: packSheets(parts, sheet, gap, ax, sm) });
-    combos.sort((a, b) => (a.r.sheetCount - b.r.sheetCount) || (a.r.wastePct - b.r.wastePct));
-    const best = combos[0];
-    out.push({ key: k, mat, thk: Number(thk), grainAxis: best.ax, sortMode: best.sm, ...best.r });
+    const best = packBest(parts, sheet, opt);
+    out.push({ key: k, mat, thk: Number(thk), ...best });
   }
   return out;
 }

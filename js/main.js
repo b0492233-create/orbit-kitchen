@@ -9,6 +9,7 @@ import { toDisplay, toCm, fmtLen, fmtArea as fmtAreaU } from './units.js';
 import { drawerCount, drawerRows, drawerBand, equalHeights, DRAWER_MAX } from './drawers.js';
 import { unitPanels, projectPanels, panelsSummary, edgeText, MATERIALS, FINISHES, TH } from './panels.js';
 import { nestGroups, SHEETS } from './nesting.js';
+import { projectHardware, unitHardware, hingePositions } from './hardware.js';
 import { setLang, observeDom, currentLanguage } from './i18n.js';
 import * as store from './storage.js';
 import { planSVG, elevationSVG , legendHTML } from './vectorsvg.js';
@@ -2427,6 +2428,7 @@ const DOCS = {
   cutlist: { title: 'قائمة قص للنجار (A4)', build: cutListPage },
   panels: { title: 'قائمة ألواح للورشة (A4)', build: panelsPage },
   nesting: { title: 'تخطيط القص على الألواح (A4)', build: nestingPage },
+  hardware: { title: 'الاكسسوار والحفر (A4)', build: hardwarePage },
 };
 
 function printDoc(kind) {
@@ -2547,10 +2549,17 @@ function nestingPage() {
   const sheet = SHEETS[0];
   const res = nestGroups(groups, sheet);
   const alt = nestGroups(groups, SHEETS[1]);
+  // أفضل مقاس لكل مادة على حدة (أقل مساحة ألواح = أقل تكلفة)
+  const bestPer = res.map((g, i) => {
+    const a = alt[i];
+    const areaA = g.sheetCount * SHEETS[0].w * SHEETS[0].h;
+    const areaB = a.sheetCount * SHEETS[1].w * SHEETS[1].h;
+    return { mat: g.mat, thk: g.thk, pick: areaB < areaA ? SHEETS[1].label : SHEETS[0].label, save: Math.round((1 - Math.min(areaA, areaB) / Math.max(areaA, areaB)) * 1000) / 10 };
+  });
   const totals = res.reduce((a, g) => ({ sheets: a.sheets + g.sheetCount, used: a.used + g.usedArea, area: a.area + g.sheetArea }), { sheets: 0, used: 0, area: 0 });
   const altTotals = alt.reduce((a, g) => ({ sheets: a.sheets + g.sheetCount, used: a.used + g.usedArea, area: a.area + g.sheetArea }), { sheets: 0, used: 0, area: 0 });
   const pct = (u, a) => (a ? Math.round((1 - u / a) * 1000) / 10 : 0);
-  const summaryRows = res.map((g) => `<tr><td>${escapeHtml(g.mat)}</td><td class="c">${g.thk * 10} مم</td><td class="c">${g.sheetCount}</td><td class="c">${g.usedArea}</td><td class="c">${g.wastePct}%</td></tr>`).join('');
+  const summaryRows = res.map((g) => `<tr><td>${escapeHtml(g.mat)}</td><td class="c">${g.thk * 10} مم</td><td class="c">${g.sheetCount}</td><td class="c">${g.usedArea}</td><td class="c">${g.usePct}%</td><td class="c">${g.wastePct}%</td></tr>`).join('');
   const altRows = alt.map((g) => `<tr><td>${escapeHtml(g.mat)}</td><td class="c">${g.thk * 10} مم</td><td class="c">${g.sheetCount}</td><td class="c">${g.wastePct}%</td></tr>`).join('');
 
   const sheetSVG = (g, sh) => {
@@ -2580,15 +2589,87 @@ function nestingPage() {
       <div style="font-size:9pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
     </div>
     <div style="font-weight:700;font-size:12pt;margin-bottom:1mm">تخطيط القص على الألواح</div>
-    <div style="font-size:8.5pt;color:#333;margin-bottom:2.5mm">المشروع: ${escapeHtml(p.name || 'مشروع')} · لوح ${sheet.label} · إجمالي الألواح: <b>${totals.sheets}</b> · الهالك: <b>${pct(totals.used, totals.area)}%</b> · مساحة مستخدمة ${Math.round(totals.used * 100) / 100} م²</div>
+    <div style="font-size:8.5pt;color:#333;margin-bottom:2.5mm">المشروع: ${escapeHtml(p.name || 'مشروع')} · لوح ${sheet.label} · إجمالي الألواح: <b>${totals.sheets}</b> · الاستغلال: <b>${Math.round(totals.used / totals.area * 1000) / 10}%</b> · الهالك: <b>${pct(totals.used, totals.area)}%</b> · مساحة مستخدمة ${Math.round(totals.used * 100) / 100} م²</div>
     <table style="width:100%;border-collapse:collapse;font-size:8.5pt;margin-bottom:3mm">
-      <thead><tr><th>المادة</th><th>السماكة</th><th>عدد الألواح</th><th>مساحة مستخدمة (م²)</th><th>الهالك</th></tr></thead>
+      <thead><tr><th>المادة</th><th>السماكة</th><th>عدد الألواح</th><th>مساحة مستخدمة (م²)</th><th>الاستغلال</th><th>الهالك</th></tr></thead>
       <tbody>${summaryRows}</tbody>
     </table>
-    <div style="font-size:8.5pt;margin-bottom:2mm"><b>لو غيّرنا مقاس اللوح إلى ${SHEETS[1].label}:</b> ${altTotals.sheets} لوح · هالك ${pct(altTotals.used, altTotals.area)}% (${totals.sheets > altTotals.sheets ? 'أوفر بـ' + (totals.sheets - altTotals.sheets) + ' لوح' : 'مش أوفر'})</div>
+    <div style="font-size:8.5pt;margin-bottom:1mm"><b>لو غيّرنا مقاس اللوح إلى ${SHEETS[1].label}:</b> ${altTotals.sheets} لوح · استغلال ${Math.round(altTotals.used / altTotals.area * 1000) / 10}% · هالك ${pct(altTotals.used, altTotals.area)}% · مساحة ألواح ${Math.round(altTotals.area * 100) / 100} م² (${totals.sheets > altTotals.sheets ? 'أوفر بـ' + (totals.sheets - altTotals.sheets) + ' لوح' : 'مش أوفر'})</div>
+    <div style="font-size:8.5pt;margin-bottom:2mm"><b>الأنسب لكل مادة:</b> ${bestPer.map((b) => `${b.mat} ${b.thk * 10}مم → ${b.pick}`).join(' · ')}</div>
     <div style="font-size:8pt;color:#555;margin-bottom:3mm">الترتيب: أسفل-يسار (skyline) · فاصل قص ٦ مم · اتجاه العرق محترم (القطع اللي عليها عرق مابتتلفّش)</div>
     ${sheetsHTML}
     <div style="font-size:8pt;color:#555;margin-top:3mm">راجع اتجاه العرق والتشطيب قبل القص · الهالك محسوب على مساحة اللوح كاملة</div>
+  </div>`;
+}
+
+
+// ورقة الاكسسوار والحفر: أعداد المفصلات/المسارات/المقابض لكل وحدة + إجمالي المشروع
+function hardwarePage() {
+  const p = state.project;
+  const { rows, sum } = projectHardware(p);
+  const wallName = (id) => {
+    const w = (p.room.walls || []).find((x) => x.id === id);
+    return (w && w.name) || '';
+  };
+  const body = rows.map((r, i) => {
+    const u = r.unit;
+    const leaves = Math.max(0, r.handles - r.slides);
+    return `<tr>
+      <td class="c">U${String(i + 1).padStart(2, '0')}</td>
+      <td>${escapeHtml(r.label)} ${Math.round(u.width)}×${Math.round(u.depth)}×${Math.round(u.height)}</td>
+      <td class="c">${escapeHtml(wallName(u.wallId))}</td>
+      <td class="c">${leaves}</td>
+      <td class="c">${r.hinges}</td>
+      <td class="c">${r.slides}</td>
+      <td class="c">${r.handles}</td>
+      <td class="c">${r.shelfPins}</td>
+      <td class="c">${r.legs}</td>
+      <td style="font-size:7.5pt">${escapeHtml(r.notes.join(' · '))}</td>
+    </tr>`;
+  }).join('');
+  const list = [
+    ['مفصلات ١١٠° (ضلف)', sum.hinges, 'قطعة'],
+    ['مسار أدراج (زوج)', sum.slides, 'زوج'],
+    ['مقابض', sum.handles, 'قطعة'],
+    ['حوامل رفوف (طقم ٤)', Math.ceil(sum.shelfPins / 4), 'طقم'],
+    ['أرجل/قواعد', sum.legs, 'قطعة'],
+  ].map(([n, q, u]) => `<tr><td>${n}</td><td class="c">${q}</td><td class="c">${u}</td></tr>`).join('');
+  // مواضع المفصلات لأول ٣ وحدات فيها أبواب
+  const hingeRows = rows.filter((r) => r.hinges).slice(0, 6).map((r, i) => {
+    const h = Math.round((r.unit.height || 85) - 0.3);
+    return `<tr><td class="c">U${String(rows.indexOf(r) + 1).padStart(2, '0')}</td><td class="c">${h}</td><td class="c">${r.hinges}</td><td class="c">${hingePositions(h).map((x) => Math.round(x)).join(' · ')}</td></tr>`;
+  }).join('');
+
+  return `<div style="width:210mm;min-height:297mm;background:#fff;padding:9mm;box-sizing:border-box;font:9pt system-ui,sans-serif;color:#1b1b1b">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.5mm solid #333;padding-bottom:2mm;margin-bottom:2.5mm">
+      <div style="font-weight:700;font-size:14pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
+      <div style="font-size:9pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
+    </div>
+    <div style="font-weight:700;font-size:12pt;margin-bottom:1mm">الاكسسوار والحفر</div>
+    <div style="font-size:8.5pt;color:#333;margin-bottom:2.5mm">المشروع: ${escapeHtml(p.name || 'مشروع')}${p.info && p.info.client ? ' · العميل: ' + escapeHtml(p.info.client) : ''} · الوحدات: ${rows.length}</div>
+    <table style="width:100%;border-collapse:collapse;font-size:8.2pt">
+      <thead><tr><th>كود</th><th>الوحدة</th><th>الحيطة</th><th>ضلف</th><th>مفصلات</th><th>مسارات</th><th>مقابض</th><th>حوامل</th><th>أرجل</th><th>ملاحظات</th></tr></thead>
+      <tbody>${body}
+        <tr class="tot"><td colspan="3">الإجمالي</td><td class="c">—</td><td class="c">${sum.hinges}</td><td class="c">${sum.slides}</td><td class="c">${sum.handles}</td><td class="c">${sum.shelfPins}</td><td class="c">${sum.legs}</td><td></td></tr>
+      </tbody>
+    </table>
+    <div style="display:flex;gap:6mm;margin-top:5mm">
+      <div style="flex:1">
+        <div style="font-weight:700;font-size:10pt;margin-bottom:1mm">قائمة شراء الاكسسوار</div>
+        <table style="width:100%;border-collapse:collapse;font-size:8.5pt"><thead><tr><th>البند</th><th>العدد</th><th>الوحدة</th></tr></thead><tbody>${list}</tbody></table>
+      </div>
+      <div style="flex:1">
+        <div style="font-weight:700;font-size:10pt;margin-bottom:1mm">مواضع المفصلات (سم من أسفل الضلفة)</div>
+        <table style="width:100%;border-collapse:collapse;font-size:8.5pt"><thead><tr><th>الوحدة</th><th>ارتفاع الضلفة</th><th>العدد</th><th>المواضع</th></tr></thead><tbody>${hingeRows}</tbody></table>
+      </div>
+    </div>
+    <div style="font-size:7.5pt;color:#555;margin-top:4mm">قاعدة المفصلات: حتى ٩٠ سم = ٢ · حتى ١٦٠ = ٣ · حتى ٢٠٠ = ٤ · أعلى من كده = ٥. المسارات زوج لكل درج. الحوامل ٤ لكل رف.</div>
+    <style>
+      table thead th{border-bottom:0.4mm solid #333;padding:1.2mm 1mm;text-align:right;font-size:8pt;background:#faf8f4}
+      table td{border-bottom:0.2mm solid #ddd;padding:0.9mm 1mm;font-size:8.2pt}
+      table td.c{text-align:center}
+      tr.tot td{font-weight:700;background:#f2efe9}
+    </style>
   </div>`;
 }
 
