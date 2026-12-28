@@ -29,7 +29,7 @@ export function open3D(container, project, geo, opts = {}) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.98;
+  renderer.toneMappingExposure = 1.12;
   renderer.setSize(width, height);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.xr.enabled = true;
@@ -56,7 +56,7 @@ export function open3D(container, project, geo, opts = {}) {
   };
   const addContact = (parent, cx, cy, cz, w, d, rotY, y = 0.5) => {
     const mat = new THREE.MeshBasicMaterial({
-      map: contactTex(), transparent: true, opacity: 0.55, depthWrite: false, depthTest: true,
+      map: contactTex(), transparent: true, opacity: 0.75, depthWrite: false, depthTest: true,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
     });
     const side = Math.max(w, d) + 46;
@@ -149,7 +149,7 @@ export function open3D(container, project, geo, opts = {}) {
     scene.background = new THREE.Color('#0b0f14');
     scene.fog = new THREE.Fog('#0b0f14', 1200, 4200);
   }
-  const hemi = new THREE.HemisphereLight(night ? '#8fa8c8' : '#ffffff', night ? '#2a2118' : '#6b5b48', night ? 0.35 : 0.30);
+  const hemi = new THREE.HemisphereLight(night ? '#8fa8c8' : '#ffffff', night ? '#2a2118' : '#6b5b48', night ? 0.4 : 0.55);
   scene.add(hemi);
   const dir = new THREE.DirectionalLight(night ? '#9fb6d6' : '#fff4e2', night ? 0.22 : 0.16);
   dir.position.set(420, 620, 260);
@@ -161,7 +161,7 @@ export function open3D(container, project, geo, opts = {}) {
   dir.shadow.camera.top = 600;
   dir.shadow.camera.bottom = -600;
   scene.add(dir);
-  const fill = new THREE.DirectionalLight('#cfe0ff', 0.08);
+  const fill = new THREE.DirectionalLight('#cfe0ff', 0.34);
   fill.position.set(-320, 300, -420);
   scene.add(fill);
 
@@ -371,10 +371,10 @@ export function open3D(container, project, geo, opts = {}) {
       doorMat.roughness = Math.max(0.34, Math.min(0.44, dfin.roughness || 0.38));
       doorMat.metalness = 0.02;
       if ('clearcoat' in doorMat) { doorMat.clearcoat = 0.3; doorMat.clearcoatRoughness = 0.14; }
-      doorMat.envMapIntensity = 0.9;
+      doorMat.envMapIntensity = 1.15;
       doorMat.color.offsetHSL(0, 0, 0.018); // الباب أفتح شعرة من الجسم
       mat.map = null;
-      mat.color = new THREE.Color(dfin.color).multiplyScalar(0.94);
+      mat.color = new THREE.Color(dfin.color).multiplyScalar(0.97);
       mat.roughness = 0.58; mat.metalness = 0.02;
       mat.bumpMap = lb; mat.bumpScale = 0.4;
       mat.needsUpdate = true;
@@ -611,7 +611,7 @@ export function open3D(container, project, geo, opts = {}) {
     if (d.type === 'sink') dmat = M.steel;
     else if (d.type === 'hob') dmat = new THREE.MeshStandardMaterial({ color: '#141416', roughness: 0.94, metalness: 0.04 });
     else if (d.type === 'hood') dmat = new THREE.MeshStandardMaterial({ color: '#b8bcc0', metalness: 0.95, roughness: 0.28 });
-    else if (d.type === 'fridge' || d.type === 'washer' || d.type === 'dishwasher' || d.type === 'freezer') dmat = new THREE.MeshStandardMaterial({ color: def.color || '#e2e6ea', metalness: 0.5, roughness: 0.32 });
+    else if (d.type === 'fridge' || d.type === 'washer' || d.type === 'dishwasher' || d.type === 'freezer') dmat = new THREE.MeshPhysicalMaterial({ color: def.color || '#f4f6f8', metalness: 0.04, roughness: 0.34, clearcoat: 0.45, clearcoatRoughness: 0.12, envMapIntensity: 1.1 });
     else if (d.type === 'heater') dmat = new THREE.MeshStandardMaterial({ color: '#eef0f2', metalness: 0.2, roughness: 0.45 });
     else if (d.type === 'ovenBuilt' || d.type === 'ovenFree' || d.type === 'microwave') dmat = new THREE.MeshStandardMaterial({ color: '#2b2f36', metalness: 0.65, roughness: 0.3 });
     else dmat = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.5, metalness: 0.1 });
