@@ -90,6 +90,8 @@ export function open3D(container, project, geo, opts = {}) {
   const quality = opts.quality || (project.settings && project.settings.quality) || (mobile ? 'fast' : 'realistic');
   const hi = quality !== 'fast' && !mobile;
   const M = pbrMaterials(quality);
+  // معدن المقابض: معدن حقيقي بلمعة عالية وانعكاس بيئة قوي (كان بيقرا بار أبيض)
+  if (M.handle) { M.handle.metalness = 1; M.handle.roughness = 0.2; M.handle.color = new THREE.Color('#c9ccd1'); M.handle.envMapIntensity = 2.2; M.handle.needsUpdate = true; }
   const isWallUnit = (u) => u && (u.type === 'wall' || u.type === 'cornerWall' || u.type === 'cornerWall45');
   // ---- خامات وألوان يختارها المستخدم (بتتحفظ مع المشروع) ----
   const FIN = (project.settings && project.settings.finish) || {};
@@ -149,7 +151,7 @@ export function open3D(container, project, geo, opts = {}) {
     scene.background = new THREE.Color('#0b0f14');
     scene.fog = new THREE.Fog('#0b0f14', 1200, 4200);
   }
-  const hemi = new THREE.HemisphereLight(night ? '#8fa8c8' : '#ffffff', night ? '#2a2118' : '#6b5b48', night ? 0.4 : 0.55);
+  const hemi = new THREE.HemisphereLight(night ? '#8fa8c8' : '#ffffff', night ? '#2a2118' : '#c9c3b8', night ? 0.4 : 0.55);
   scene.add(hemi);
   const dir = new THREE.DirectionalLight(night ? '#9fb6d6' : '#fff4e2', night ? 0.22 : 0.16);
   dir.position.set(420, 620, 260);
