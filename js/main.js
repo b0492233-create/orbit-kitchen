@@ -256,6 +256,7 @@ function scheduleAutosave() {
 }
 
 function commit(opts = {}) {
+  setTimeout(syncAppBrandName, 0);
   const p = state.project;
   state.geo = buildRoom(p.room);
   if (!state.geo.walls.some(w => w.id === state.wallId)) {
@@ -2401,6 +2402,7 @@ const DOCS = {
   parts: { title: 'قائمة وحدات', build: docPartsList },
   cutting: { title: 'قائمة قطع', build: docCuttingList },
   worktop: { title: 'رسم رخامة', build: docWorktop },
+  cutlist: { title: 'قائمة قص للنجار (A4)', build: cutListPage },
 };
 
 function printDoc(kind) {
@@ -2418,6 +2420,85 @@ function printDoc(kind) {
     window.print();
     document.body.classList.remove('printing');
   }, 60);
+}
+
+// ورقة قائمة قص للنجار: كل قطعة بمقاساتها، مجمّعة بالحيطة وبالنوع، والأدراج بنود منفصلة
+function cutListData() {
+  const p = state.project;
+  const board = (p.settings && p.settings.board) || 'MDF ١٨ مم';
+  const rows = new Map();
+  const put = (kind, name, w, d, h, wallName, finish) => {
+    const key = [kind, name, Math.round(w), Math.round(d), Math.round(h), wallName, finish].join('|');
+    const r = rows.get(key) || { kind, name, w: Math.round(w), d: Math.round(d), h: Math.round(h), wallName, finish, count: 0 };
+    r.count += 1;
+    rows.set(key, r);
+  };
+  for (const u of p.units) {
+    const wall = p.room.walls.find(w => w.id === u.wallId) || {};
+    const t = TYPES[u.type] || TYPES.base;
+    const finish = u.color || '';
+    put('وحدة', t.label, u.width, u.depth, u.height, wall.name || '', finish);
+    for (const r of drawerRows(u, t, p)) put('درج', `درج — ${t.label}`, Math.max(10, u.width - 4), Math.max(10, u.depth - 2), r.h, wall.name || '', finish);
+  }
+  // الرخامة والبلاك: قطعة لكل حيطة بطول الوحدات الأرضية عليها
+  for (const w of p.room.walls) {
+    const baseCm = p.units.filter(u => u.wallId === w.id && (u.type === 'base' || u.type === 'drawers' || u.type === 'cornerBase' || u.type === 'corner45' || u.type === 'cornerCarousel')).reduce((s, u) => s + (Number(u.width) || 0), 0);
+    if (!baseCm) continue;
+    put('رخامة', 'سطح عمل (رخامة)', baseCm, 60, 4, w.name || '', '');
+    put('بلاك', 'بلاك (قاعدة)', baseCm, 12, 12, w.name || '', '');
+  }
+  const list = [...rows.values()];
+  const groups = [];
+  for (const wall of p.room.walls) {
+    const items = list.filter(r => r.wallName === (wall.name || ''));
+    if (items.length) groups.push({ title: wall.name || '', items });
+  }
+  const orphan = list.filter(r => !groups.some(g => g.title === r.wallName));
+  if (orphan.length) groups.push({ title: 'بدون حيطة', items: orphan });
+  return { groups, board };
+}
+
+function cutListPage() {
+  const p = state.project;
+  const { groups, board } = cutListData();
+  const th = '<th>الكود</th><th>القطعة</th><th>العرض</th><th>العمق</th><th>الارتفاع</th><th>العدد</th><th>اللوح</th><th>اللون/التشطيب</th>';
+  let n = 0;
+  const body = groups.map(g => {
+    const head = `<tr class="gh"><td colspan="8">${escapeHtml(g.title)}</td></tr>`;
+    const rows = g.items.map(r => {
+      n += 1;
+      const code = `${r.kind === 'وحدة' ? 'U' : r.kind === 'درج' ? 'D' : r.kind === 'رخامة' ? 'T' : 'P'}-${String(n).padStart(2, '0')}`;
+      return `<tr><td class="c">${code}</td><td>${escapeHtml(r.name)}</td><td class="c">${r.w}</td><td class="c">${r.d}</td><td class="c">${r.h}</td><td class="c">${r.count}</td><td>${escapeHtml(r.kind === 'رخامة' || r.kind === 'بلاك' ? (r.kind === 'رخامة' ? 'رخام/كوارتز' : 'بلاك') : board)}</td><td>${r.finish ? `<span class="sw" style="background:${escapeHtml(r.finish)}"></span>` : 'افتراضي'}</td></tr>`;
+    }).join('');
+    return head + rows;
+  }).join('');
+  const totalPieces = groups.reduce((s, g) => s + g.items.reduce((a, r) => a + r.count, 0), 0);
+  return `<div style="position:relative;width:210mm;height:297mm;background:#fff;padding:10mm 10mm 44mm;box-sizing:border-box;font:10pt system-ui,sans-serif;color:#1b1b1b">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.5mm solid #333;padding-bottom:2mm;margin-bottom:3mm">
+      <div style="font-weight:700;font-size:14pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
+      <div style="font-size:9pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
+    </div>
+    <div style="font-weight:700;font-size:12pt;margin-bottom:1mm">قائمة قص للنجار</div>
+    <div style="font-size:9pt;color:#333;margin-bottom:3mm">المشروع: ${escapeHtml(p.name || 'مشروع')}${p.info && p.info.client ? ' · العميل: ' + escapeHtml(p.info.client) : ''} · عدد القطع: ${totalPieces} · المقاسات صافية بالسنتيمتر (من غير خصم حواف)</div>
+    <table style="width:100%;border-collapse:collapse;font-size:9pt">
+      <thead><tr>${th}</tr></thead>
+      <tbody>${body}</tbody>
+    </table>
+    <div style="position:absolute;left:0;right:0;bottom:0;height:40mm;border-top:0.5mm solid #333;font:9pt system-ui,sans-serif;padding:2mm 10mm;box-sizing:border-box">
+      <div style="font-weight:700;font-size:11pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
+      ${(brand() && (brand().phones || brand().address)) ? `<div style="font-size:8.5pt;color:#333">${escapeHtml([brand().address, brand().phones].filter(Boolean).join(' · '))}</div>` : ''}
+      <div style="font-size:9pt;margin-top:0.8mm">المشروع: ${escapeHtml(p.name || 'مشروع')}${p.info && p.info.client ? ' · العميل: ' + escapeHtml(p.info.client) : ''}</div>
+      <div style="font-size:8.5pt;color:#333;margin-top:0.5mm">قائمة قص — Cut list · A4 · المقاسات صافية (بدون خصم حواف)</div>
+      <div style="font-size:8.5pt;color:#555;margin-top:1mm">اللوح الافتراضي: ${escapeHtml(board)} · للورشة: راجع المقاسات على الطبيعة قبل القص</div>
+    </div>
+    <style>
+      table thead th{border-bottom:0.4mm solid #333;padding:1.4mm 1mm;text-align:right;font-size:8.5pt}
+      table td{border-bottom:0.2mm solid #ddd;padding:1.2mm 1mm;font-size:9pt}
+      table td.c{text-align:center}
+      tr.gh td{background:#f2efe9;font-weight:700;font-size:9.5pt}
+      .sw{display:inline-block;width:4mm;height:3mm;border:0.2mm solid #888;vertical-align:middle;margin-inline-end:1mm;border-radius:0.5mm}
+    </style>
+  </div>`;
 }
 
 function cuttingCSV() {
@@ -2653,7 +2734,7 @@ function settingsModal() {
       topMaterial: state.project.settings.topMaterial || 'marble',
       topColor: state.project.settings.topColor || '#3d3831',
       wallPaint: ($('#setPaint') && $('#setPaint').value) || state.project.settings.wallPaint || '#f3f2ef',
-      brand: readBrandForm(),
+      brand: (() => { const b = readBrandForm(); setTimeout(syncAppBrandName, 0); return b; })(),
       wallThickness: Number(($('#setWallT') || {}).value || 10),
       hqQuality: ($('#setHq') || {}).value || 'high',
     });
@@ -3047,9 +3128,10 @@ function printScaled(paperKey, scaleN, kind) {
   let html = '';
   const tb = (label) => `<div style="position:absolute;left:0;right:0;bottom:0;height:40mm;border-top:0.5mm solid #333;font:9pt system-ui,sans-serif;line-height:1.3;padding:2mm 9mm;box-sizing:border-box;background:#fff">
       <div style="display:flex;justify-content:space-between;align-items:baseline">
-        <div style="font-weight:700;font-size:11pt">أوربت كيتشن — Orbit Kitchen</div>
+        <div style="font-weight:700;font-size:11pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
         <div style="font-size:8pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
       </div>
+      ${(brand() && (brand().phones || brand().address)) ? `<div style="font-size:8pt;color:#333;margin-top:0.3mm">${escapeHtml([brand().address, brand().phones].filter(Boolean).join(' · '))}</div>` : ''}
       <div style="font-size:9.5pt;color:#111;margin-top:0.6mm">المشروع: ${escapeHtml(state.project.name || 'مشروع')}${state.project.info && state.project.info.client ? ' · العميل: ' + escapeHtml(state.project.info.client) : ''}</div>
       <div style="font-size:7.5pt;color:#333;margin-top:0.4mm">${label} · ${paperKey}</div>
       <div style="font-size:8.5pt;color:#222;margin-top:0.6mm"><strong>المفتاح:</strong>${legendHTML(state.project)}</div>
@@ -3118,6 +3200,15 @@ function printScaled(paperKey, scaleN, kind) {
 
 /* ---------------- البراندنج: بيانات الشركة لكل عميل ---------------- */
 const BRAND_KEY = 'orbitKitchen.brands.v1';
+// اسم الشركة في شريط البرنامج — بيتحدّث مع الملف النشط
+function syncAppBrandName() {
+  const el = document.querySelector('.brand-name');
+  if (!el) return;
+  const name = (brand() && brand().company) || 'أوربت كيتشن';
+  el.textContent = name;
+  document.title = `${name} — تصميم المطابخ`;
+}
+
 function brand() {
   const b = (state.project && state.project.settings && state.project.settings.brand) || {};
   return {
@@ -3482,6 +3573,7 @@ function printScaledModal() {
     <p class="sub">الرسم بيتطبع بمقاس ورقة حقيقي ومقياس مضبوط مع إطار عنوان.</p>
     <p class="warnline" style="background:#fff4e5;border:1px solid #e0a458;border-radius:8px;padding:8px 10px;font-size:13px;color:#7a4a12;margin:8px 0">الطباعة بالألوان — لو طبعت أبيض وأسود الرموز مش هتتفرق. اختار طباعة ملوّنة من إعدادات الطابعة.</p>
     <p class="hintline">لو الرسم كبير على A4، اختار A3 أو مقياس أصغر — البرنامج بيكبّر المقياس تلقائيًا لو الرسم مش داخل، وبيقولك المقياس اللي اتطبع بيه في إطار العنوان.</p>
+    <p style="background:#eef4ec;border:1px solid #9dbb92;border-radius:8px;padding:8px 10px;font-size:13px;color:#2f4a26;margin:8px 0;line-height:1.55"><strong>في نافذة الطباعة اللي هتفتح:</strong> اختار الطابعة، وخلي «الهوامش / Margins» = <b>بلا / None</b>، وشيل علامة <b>«ملاءمة الصفحة / Fit to page»</b>، وخلي «المقياس / Scale» = <b>100%</b>. لو غيّرت أي واحدة منهم الرسم هيتصغّر والمقاس يبوظ.</p>
     <label class="field"><span>العرض</span>
       <select id="psKind">
         <option value="plan">مسقط علوي</option>

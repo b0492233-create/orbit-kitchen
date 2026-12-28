@@ -242,13 +242,14 @@ export function elevationSVG(project, geo, wall, { paper, scale, label }) {
   const k = 10 / scale;
   const H = project.room.height || 270;
   const margin = 14;
+  const topPad = 11;   // شريط فوق الرسم لاسم الحيطة — عشان ميتقصش ولا يتراكب مع إطار الحيطة
   const fsD0 = 3.6 / k;
   const padL = fsD0 * 2.2, padB = fsD0 * 2.4;
-  const viewW = wall.len + margin * 2 + padL, viewH = H + margin * 2 + padB;
+  const viewW = wall.len + margin * 2 + padL, viewH = H + margin * 2 + padB + topPad;
   const drawWmm = viewW * k, drawHmm = viewH * k;
   const parts = [];
   const X = (t) => (t + margin).toFixed(2);
-  const Y = (y) => (H - y + margin).toFixed(2);
+  const Y = (y) => (H - y + margin + topPad).toFixed(2);
 
   // الأجهزة على الحيطة دي — بتتحسب الأول عشان أي حاجة وراها تتقص
   const decos = (project.decor || []).filter(d => d.wallId === wall.id).map(d => {
@@ -325,7 +326,13 @@ export function elevationSVG(project, geo, wall, { paper, scale, label }) {
     parts.push(`<text x="${(u.offset + u.width / 2 + margin).toFixed(2)}" y="${ty}" font-size="${fsSm.toFixed(2)}" text-anchor="middle" fill="#33415c" stroke="#fff" stroke-width="${(0.45 / k).toFixed(2)}" paint-order="stroke">${Math.round(u.width)}</text>`);
   }
   const wallName = label || (wall && wall.name) || '';
-  if (wallName) parts.push(`<text x="${(margin + 3).toFixed(2)}" y="${(margin + 7).toFixed(2)}" font-size="${(3.6 / k).toFixed(2)}" font-weight="700" fill="#243040" stroke="#fff" stroke-width="${(0.6 / k).toFixed(2)}" paint-order="stroke">${esc(wallName)} — طول ${Math.round(wall.len)} سم</text>`);
+  if (wallName) {
+    const fsLbl = 3.6 / k;
+    const txt = `${wallName} — طول ${Math.round(wall.len)} سم`;
+    const boxW = Math.min(viewW - 4, txt.length * fsLbl * 0.62 + 4);
+    parts.push(`<rect x="${margin.toFixed(2)}" y="${(topPad - fsLbl - 3).toFixed(2)}" width="${boxW.toFixed(2)}" height="${(fsLbl + 2.4).toFixed(2)}" fill="#fff" stroke="none"/>`);
+    parts.push(`<text x="${(margin + 1.5).toFixed(2)}" y="${(topPad - 3.4).toFixed(2)}" font-size="${fsLbl.toFixed(2)}" font-weight="700" fill="#243040">${esc(txt)}</text>`);
+  }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${drawWmm.toFixed(1)}mm" height="${drawHmm.toFixed(1)}mm" viewBox="${(-padL).toFixed(1)} 0 ${viewW.toFixed(1)} ${viewH.toFixed(1)}" style="display:block">
   <rect x="${(-padL).toFixed(1)}" y="0" width="100%" height="100%" fill="#fff"/>
   <g font-family="system-ui,sans-serif">${parts.join('\n')}</g>
