@@ -71,7 +71,7 @@ function sheet(paper, inner) {
     <line x1="${m + 120}" y1="${paper.h - m - titleH}" x2="${m + 120}" y2="${paper.h - m}" stroke="#333" stroke-width="0.35"/>
     <text x="${m + 3}" y="${paper.h - m - titleH + 7}" font-size="4.2" fill="#111">أوربت كيتشن — Orbit Kitchen</text>
     <text x="${m + 3}" y="${paper.h - m - titleH + 14}" font-size="3.4" fill="#444">رسم هندسي بمقياس — Scale drawing</text>
-    <text x="${m + 3}" y="${paper.h - m - titleH + 21}" font-size="3.2" fill="#666">${esc(new Date().toLocaleDateString('ar-EG'))}</text>
+    <text x="${m + 3}" y="${paper.h - m - titleH + 21}" font-size="3.2" fill="#666">${esc(new Date().toLocaleDateString('ar-EG-u-nu-latn'))}</text>
   </g>`;
   return { m, titleH, title };
 }
@@ -203,7 +203,7 @@ export function planSVG(project, geo, { paper, scale, lang }) {
 
   // المقاسات — كل مقاس مرة واحدة، بره الحيطة، بخط مقروء من متر
   const cx = bb.minX + bb.w / 2, cy = bb.minY + bb.h / 2;
-  const fsDim = (3.6 / k).toFixed(2);      // ٣.٦ مم على الورق
+  const fsDim = (3.6 / k).toFixed(2);      // 3.6 مم على الورق
   const fsBig = (4.0 / k).toFixed(2);
   const drawn = new Set();
   for (const w of geo.walls) {

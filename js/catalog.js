@@ -29,11 +29,11 @@ export const TYPES = {
     widths: [90], color: '#e3d2ba', edge: '#c6a884', corner: true, like: 'wall',
   },
   corner45: {
-    key: 'corner45', label: 'ركنة ٤٥° أرضية', depth: 60, height: 85,
+    key: 'corner45', label: 'ركنة 45° أرضية', depth: 60, height: 85,
     widths: [90], color: '#d9b48f', edge: '#b98a5f', corner: true, diag: true, like: 'base',
   },
   cornerWall45: {
-    key: 'cornerWall45', label: 'ركنة ٤٥° علوية', depth: 35, height: 70,
+    key: 'cornerWall45', label: 'ركنة 45° علوية', depth: 35, height: 70,
     widths: [90], color: '#e8d8c1', edge: '#c6a884', corner: true, diag: true, like: 'wall',
   },
   cornerCarousel: {
@@ -164,10 +164,10 @@ export const DEFAULT_PRICES = {
   edge: 140,    // سعر المتر الطولي للحواف
   edgeRadius: 90,  // إضافة للمتر لتشكيل نصف قطر
   edgePolish: 45,  // إضافة للمتر للتجليخ
-  cornerBase: 4200,   // ركنة أرضية ٩٠×٩٠ (سعر المتر الطولي)
+  cornerBase: 4200,   // ركنة أرضية 90×90 (سعر المتر الطولي)
   cornerWall: 3200,   // ركنة علوية
-  corner45: 4600,     // ركنة ٤٥°
-  cornerWall45: 3400, // ركنة ٤٥° علوية
+  corner45: 4600,     // ركنة 45°
+  cornerWall45: 3400, // ركنة 45° علوية
   cornerCarousel: 5200, // ركنة كاروسيل
   cornerPlinth: 450,  // قاعدة ركنة
   currency: 'ج.م',

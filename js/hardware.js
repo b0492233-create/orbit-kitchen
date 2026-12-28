@@ -119,12 +119,12 @@ export function unitDrilling(u, project) {
     ]
     : asm === 'cam'
       ? [
-        { name: 'جانب × أرضية', count: 4, spec: 'كام ١٥ مم + قفل ٥ مم' },
-        { name: 'جانب × سقف/عارضة', count: 4, spec: 'كام ١٥ مم + قفل ٥ مم' },
+        { name: 'جانب × أرضية', count: 4, spec: 'كام 15 مم + قفل 5 مم' },
+        { name: 'جانب × سقف/عارضة', count: 4, spec: 'كام 15 مم + قفل 5 مم' },
       ]
       : [
-        { name: 'جانب × أرضية', count: 4, spec: 'مسامير خشب ٤×٥٠ مم + غراء' },
-        { name: 'جانب × سقف/عارضة', count: 4, spec: 'مسامير خشب ٤×٥٠ مم + غراء' },
+        { name: 'جانب × أرضية', count: 4, spec: 'مسامير خشب 4×50 مم + غراء' },
+        { name: 'جانب × سقف/عارضة', count: 4, spec: 'مسامير خشب 4×50 مم + غراء' },
       ];
   return { doorRows, drawerRows: drawerRowsD, joints, confirmat: w.confirmat, assembly: asm, hinge: w.hinge, slide: w.slide };
 }

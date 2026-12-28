@@ -42,7 +42,7 @@ export function removeOffcut(id) {
 export function clearOffcuts() { write([]); }
 
 /**
- * استخراج البواقي من نتيجة رصّ: شبكة ٥ سم ثم أكبر مستطيل فاضي متكرر.
+ * استخراج البواقي من نتيجة رصّ: شبكة 5 سم ثم أكبر مستطيل فاضي متكرر.
  * @returns {Array} [{mat, thk, len, wid}]
  */
 export function leftoversFromSheets(sheets, mat, thk, minSize = MIN_OFFCUT) {

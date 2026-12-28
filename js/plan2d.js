@@ -385,7 +385,7 @@ export class PlanView {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // علامة الركنة: قُطر للركنة ٤٥° أو مربع صغير في الزاوية
+    // علامة الركنة: قُطر للركنة 45° أو مربع صغير في الزاوية
     if (t.corner) {
       const cs = pts.map(q => ({ x: q.x, y: q.y }));
       ctx.save();
@@ -423,7 +423,7 @@ export class PlanView {
         const r = lf.w * s;
         const sgn = hingeLeft ? 1 : -1;
         const p1 = { x: H.x + ux * r * sgn, y: H.y + uy * r * sgn };   // مقفول
-        const p2 = { x: H.x + nx * r, y: H.y + ny * r };                // مفتوح ٩٠°
+        const p2 = { x: H.x + nx * r, y: H.y + ny * r };                // مفتوح 90°
         ctx.beginPath(); ctx.moveTo(H.x, H.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
         const a1 = Math.atan2(p1.y - H.y, p1.x - H.x);
         const a2 = Math.atan2(p2.y - H.y, p2.x - H.x);

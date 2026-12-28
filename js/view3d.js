@@ -91,7 +91,7 @@ export function open3D(container, project, geo, opts = {}) {
 
   const mobile = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 760px)').matches;
   const quality = opts.quality || (project.settings && project.settings.quality) || 'realistic';
-  // الموبايل بقى بياخد نفس جودة الوضع الواقعي (DPR لحد ٢×) — «جودة سريعة» هي اللي بتنزّل
+  // الموبايل بقى بياخد نفس جودة الوضع الواقعي (DPR لحد 2×) — «جودة سريعة» هي اللي بتنزّل
   const hi = quality !== 'fast';
   const M = pbrMaterials(quality);
   // معدن المقابض: معدن حقيقي بلمعة عالية وانعكاس بيئة قوي (كان بيقرا بار أبيض)
@@ -185,7 +185,7 @@ export function open3D(container, project, geo, opts = {}) {
   floorMat.side = THREE.DoubleSide;
   if (floorMat.map) {
     const ft = floorMat.map.clone();
-    ft.repeat.set(1 / 120, 1 / 120); // بلاطة ١٢٠ سم (الشيت الأصلي ١٢٠ سم)
+    ft.repeat.set(1 / 120, 1 / 120); // بلاطة 120 سم (الشيت الأصلي 120 سم)
     ft.needsUpdate = true;
     floorMat.map = ft;
     if (floorMat.normalMap) { const fn = floorMat.normalMap.clone(); fn.repeat.copy(ft.repeat); fn.needsUpdate = true; floorMat.normalMap = fn; }
@@ -349,7 +349,7 @@ export function open3D(container, project, geo, opts = {}) {
     mesh.position.set(cx, yBase + PLINTH + (h - PLINTH) / 2, -cy);
     mesh.rotation.y = Math.atan2(-wall.dir.y, wall.dir.x) * -1 + (Number(u.rot) || 0) * Math.PI / 180;
     group.add(mesh);
-    // أرجل قابلة للتعديل: ٤ قطع في الأركان تحت الوحدة
+    // أرجل قابلة للتعديل: 4 قطع في الأركان تحت الوحدة
     if (u.legs && !isWallUnit(u)) {
       if (!M.__leg) M.__leg = new THREE.MeshStandardMaterial({ color: '#2b2b2b', roughness: 0.55, metalness: 0.15 });
       const legH = 10;
@@ -384,7 +384,7 @@ export function open3D(container, project, geo, opts = {}) {
       }
     }
 
-    // بطانة (plinth): قطعة غاطسة ٥ سم للخلف، بلون غامق، تحت كل وحدة أرضية
+    // بطانة (plinth): قطعة غاطسة 5 سم للخلف، بلون غامق، تحت كل وحدة أرضية
     if (PLINTH > 0 && LIN.plinth !== false) {
       if (!M.__plinth) M.__plinth = new THREE.MeshStandardMaterial({ color: '#3b3733', roughness: 0.82, metalness: 0.02 });
       const kick = new THREE.Mesh(rbox(w - 3, PLINTH, d - 5, 0.35), M.__plinth);
@@ -827,7 +827,7 @@ export function open3D(container, project, geo, opts = {}) {
     }
 
     if (d.type === 'hob') {
-      // ٤ شعلات
+      // 4 شعلات
       for (let i = 0; i < 4; i++) {
         const r = 6 + (i % 2) * 2;
         if (!M.__iron) M.__iron = new THREE.MeshStandardMaterial({ color: '#26262a', metalness: 0.75, roughness: 0.5 });
@@ -858,7 +858,7 @@ export function open3D(container, project, geo, opts = {}) {
   const center = bb.isEmpty() ? new THREE.Vector3(0, 80, 0) : bb.getCenter(new THREE.Vector3());
   const size = bb.isEmpty() ? new THREE.Vector3(320, 280, 260) : bb.getSize(new THREE.Vector3());
 
-  // كاميرا جوّه الغرفة على ارتفاع نظر ١٦٠ سم، مع زوايا جاهزة
+  // كاميرا جوّه الغرفة على ارتفاع نظر 160 سم، مع زوايا جاهزة
   const units = project.units || [];
   const wallScore = {};
   units.forEach(u => { wallScore[u.wallId] = (wallScore[u.wallId] || 0) + (Number(u.width) || 60); });
@@ -890,7 +890,7 @@ export function open3D(container, project, geo, opts = {}) {
   const toCenter = new THREE.Vector2(mainWall.normal.x, mainWall.normal.y);
   if (toCenter.length() < 0.1) toCenter.set(centroid.x - focusX, centroid.y - focusY);
   toCenter.normalize();
-  // ---------- كاميرا: جوّه الغرفة على ١٦٠ سم، وإلا دولهاوس ----------
+  // ---------- كاميرا: جوّه الغرفة على 160 سم، وإلا دولهاوس ----------
   const planUnits = (project.units || []).map(u => {
     const w = geo.walls.find(x => x.id === u.wallId);
     if (!w) return null;
@@ -921,7 +921,7 @@ export function open3D(container, project, geo, opts = {}) {
   const uCenter = ub.isEmpty() ? new THREE.Vector3(focusX, 100, -focusY) : ub.getCenter(new THREE.Vector3());
   const kc = { x: uCenter.x, y: -uCenter.z };
 
-  // كاميرا على بعد ~٣ م من صف الرخامة، في الفراغ، ومش جوّه أي وحدة
+  // كاميرا على بعد ~3 م من صف الرخامة، في الفراغ، ومش جوّه أي وحدة
   const perp = { x: mainWall.normal.x, y: mainWall.normal.y };
   const pl = Math.hypot(perp.x, perp.y) || 1;
   perp.x /= pl; perp.y /= pl;
@@ -947,7 +947,7 @@ export function open3D(container, project, geo, opts = {}) {
       156,
       -(kc.y + mainWall.dir.y * farOff * 0.6)
     );
-    // ٧٨° زاوية أفقية (زاوية عدسة معمارية) — مش رأسية
+    // 78° زاوية أفقية (زاوية عدسة معمارية) — مش رأسية
     const aspect = Math.max(0.6, (camera.aspect || 1.6));
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan((80 * Math.PI / 180) / 2) / aspect));
     camera.near = 5;
@@ -1102,7 +1102,7 @@ export function open3D(container, project, geo, opts = {}) {
     src.traverse(o => {
       if (!o.isMesh || o.isInstancedMesh || o.isSprite || o.isLine || o.isPoints) return;
       if (o.visible === false) return;
-      // أي لوح أفقي فوق ٢٤٠ سم = سقف/غطاء → يتشال، وهنحط سقف جديد
+      // أي لوح أفقي فوق 240 سم = سقف/غطاء → يتشال، وهنحط سقف جديد
       o.updateWorldMatrix(true, false);
       const wy = o.matrixWorld.elements[13] || 0;
       const g0 = o.geometry;
@@ -1184,7 +1184,7 @@ export function open3D(container, project, geo, opts = {}) {
     return { data, ms, samples, meshes: rs.children.length };
   };
 
-  // بانوراما ٣٦٠ حقيقية: ٦ أوجه CubeCamera ثم إعادة إسقاط لتكوين equirectangular 2:1
+  // بانوراما 360 حقيقية: 6 أوجه CubeCamera ثم إعادة إسقاط لتكوين equirectangular 2:1
   S.panorama = () => {
     const size = 512;
     const rt = new THREE.WebGLCubeRenderTarget(size, {

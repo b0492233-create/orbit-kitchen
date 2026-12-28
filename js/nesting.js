@@ -6,7 +6,7 @@ export const SHEETS = [
   { key: '305x122', label: '3050×1220 مم', w: 305, h: 122 },
 ];
 
-export const DEFAULTS = { kerf: 0.3, trim: 0.5 };   // ٣ مم كيرف · ٥ مم تشذيب من كل ضلع
+export const DEFAULTS = { kerf: 0.3, trim: 0.5 };   // 3 مم كيرف · 5 مم تشذيب من كل ضلع
 
 const EPS = 1e-6;
 

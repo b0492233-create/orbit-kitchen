@@ -252,7 +252,7 @@ export function pbrMaterials(quality = 'realistic') {
 }
 
 
-// بلاط مترو (٣٠×١٠ سم) للظهر — خطوط فواصل واضحة
+// بلاط مترو (30×10 سم) للظهر — خطوط فواصل واضحة
 export function subwayTileTexture() {
   return memo('subway', () => {
     const { c, x } = canvas2d(512, 512);

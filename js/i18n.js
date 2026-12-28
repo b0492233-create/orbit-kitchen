@@ -34,7 +34,7 @@ export const DICT = {
     quote: 'عرض سعر', invoice: 'فاتورة', purchase: 'أمر شراء', parts: 'قائمة وحدات', cutting: 'قائمة قطع',
     worktop: 'رسم رخامة', csv: 'قائمة قطع CSV (تنزيل)', scaledPrint: 'طباعة هندسية بمقياس دقيق (A4/A3)',
     paper: 'الورقة', scale: 'المقياس', date: 'التاريخ', vat: 'ضريبة القيمة المضافة',
-    pano: 'بانوراما ٣٦٠', vr: 'وضع VR', night: 'إضاءة ليل/نهار', shot: 'تصدير صورة',
+    pano: 'بانوراما 360', vr: 'وضع VR', night: 'إضاءة ليل/نهار', shot: 'تصدير صورة',
   },
   en: {
     dir: 'ltr',

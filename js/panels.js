@@ -1,17 +1,17 @@
 // تفكيك الوحدة لألواح — أساس الإنتاج (مقاسات بالسنتيمتر)
-// القاعدة: الجوانب بارتفاع الوحدة كامل، والأرضية/السقف بينهم = العرض − ٢×السماكة.
+// القاعدة: الجوانب بارتفاع الوحدة كامل، والأرضية/السقف بينهم = العرض − 2×السماكة.
 // كل المقاسات صافية (من غير خصم شريط الحواف).
 import { TYPES } from './catalog.js';
 import { drawerRows } from './drawers.js';
 import { getWorkshop } from './workshop.js';
 
 export const TH = {
-  body: 1.8,   // جسم الوحدة ١٨ مم
-  door: 1.8,   // الواجهات ١٨ مم
-  back: 0.6,   // الظهر ٦ مم
-  shelf: 1.8,  // الرفوف ١٨ مم
+  body: 1.8,   // جسم الوحدة 18 مم
+  door: 1.8,   // الواجهات 18 مم
+  back: 0.6,   // الظهر 6 مم
+  shelf: 1.8,  // الرفوف 18 مم
   rail: 1.8,   // العوارض
-  drawerBox: 1.2, // جوانب الدرج ١٢ مم
+  drawerBox: 1.2, // جوانب الدرج 12 مم
 };
 
 export const MATERIALS = ['MDF', 'كونتر', 'HPL', 'بولي لاك'];
@@ -45,7 +45,7 @@ function mk(o) {
 }
 
 
-/** عدد ضلف الباب حسب عرض الوحدة: أقل من ٦٠ = ضلفة، ٦٠–١١٩ = ضلفتين، ١٢٠+ = ٣ */
+/** عدد ضلف الباب حسب عرض الوحدة: أقل من 60 = ضلفة، 60–119 = ضلفتين، 120+ = 3 */
 export function doorCountFor(u) {
   const W = num(u && u.width, 60);
   const n = Number(u && u.drawers) || 0;
@@ -137,7 +137,7 @@ export function unitPanels(u, project) {
     push({ key: 'shelf', name: 'رف', len: round1(inner - 0.2), wid: round1(D - backT - 2), thk: shelfT, edges: [true, false, false, false], qty: 1, grain: 'h' });
   }
 
-  // الظهر (٦ مم) — بين الجوانب وفوق الأرضية
+  // الظهر (6 مم) — بين الجوانب وفوق الأرضية
   push({ key: 'back', name: 'ظهر', len: inner, wid: round1(H - T), thk: backT, edges: [false, false, false, false], mat: mat });
 
   // ——— الواجهات ———

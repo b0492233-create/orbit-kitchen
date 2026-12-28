@@ -203,13 +203,13 @@ function normalize(p) {
 function demoProject() {
   const p = blankProject('مثال — مطبخ على شكل L');
   p.room.height = 270;
-  // غرفة مستطيلة واسعة (٤٨٠×٣٦٠) عشان المنظور الداخلي يبان زي صورة معمارية
+  // غرفة مستطيلة واسعة (480×360) عشان المنظور الداخلي يبان زي صورة معمارية
   const { walls, angles } = wallsFromPoints([[0, 0], [480, 0], [480, 360], [0, 360]]);
   p.room.walls = walls;
   p.room.angles = angles;
-  const w1 = walls[0].id;   // الحيطة الرئيسية (٤٨٠)
-  const w2 = walls[1].id;   // الحيطة اليمين (٣٦٠)
-  const w3 = walls[2].id;   // الحيطة المقابلة (٤٨٠)
+  const w1 = walls[0].id;   // الحيطة الرئيسية (480)
+  const w2 = walls[1].id;   // الحيطة اليمين (360)
+  const w3 = walls[2].id;   // الحيطة المقابلة (480)
   const add = (type, wallId, offset, width) => p.units.push({
     id: uid(), type, wallId, offset, width,
     depth: TYPES[type].depth, height: TYPES[type].height,
@@ -227,13 +227,13 @@ function demoProject() {
   // ديكور وأجهزة
   p.decor = p.decor || [];
   const dec = (type, wallId, offset) => p.decor.push({ id: uid(), type, wallId, offset, qty: 1, price: 0 });
-  dec('sink', w1, 10);           // فوق الوحدة ٠–١٢٠
-  dec('hob', w1, 130);           // فوق الوحدة ١٢٠–٢٠٠
+  dec('sink', w1, 10);           // فوق الوحدة 0–120
+  dec('hob', w1, 130);           // فوق الوحدة 120–200
   dec('hood', w1, 130);
-  dec('dishwasher', w1, 200);    // ٢٠٠–٢٦٠ تحت الرخامة
-  dec('freezer', w1, 260);       // ٢٦٠–٣٢٠
-  dec('washer', w1, 320);        // ٣٢٠–٣٨٠
-  dec('fridge', w1, 380);        // ٣٨٠–٤٥٠ — في الآخر بعيد عن الكاميرا
+  dec('dishwasher', w1, 200);    // 200–260 تحت الرخامة
+  dec('freezer', w1, 260);       // 260–320
+  dec('washer', w1, 320);        // 320–380
+  dec('fridge', w1, 380);        // 380–450 — في الآخر بعيد عن الكاميرا
   // شباك على الحيطة المقابلة + باب على الحيطة الجانبية
   p.openings = p.openings || [];
   p.openings.push({ id: uid(), type: 'window', wallId: w3, offset: 330, width: 130, height: 125, sill: 100 });
@@ -518,7 +518,7 @@ async function showWelcome() {
   const list = (await store.listProjects()).slice(0, 5);
   const recent = $('#wcRecent');
   recent.innerHTML = list.length
-    ? list.map(p => `<button data-open="${p.id}"><span>${escapeHtml(p.name)}</span><span class="dt">${new Date(p.updatedAt).toLocaleDateString('ar-EG', { dateStyle: 'medium' })} · ${p.unitCount || 0} وحدة</span></button>`).join('')
+    ? list.map(p => `<button data-open="${p.id}"><span>${escapeHtml(p.name)}</span><span class="dt">${new Date(p.updatedAt).toLocaleDateString('ar-EG-u-nu-latn', { dateStyle: 'medium' })} · ${p.unitCount || 0} وحدة</span></button>`).join('')
     : '<div class="empty">مفيش مشاريع محفوظة لسه — ابدأ بمشروع جديد أو افتح المثال</div>';
   recent.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', async () => {
     const pr = await store.getProject(b.dataset.open);
@@ -716,7 +716,7 @@ function refreshCatalog() {
         <div class="widths">${TYPES[t].widths.map(w => `<button class="chip" data-add="${t}" data-w="${w}">${w}</button>`).join('')}</div>
       </div>`).join('')
       + `<div class="cat-group">
-        <div class="cat-head"><strong>ركنة</strong><span>${isEn() ? 'corner units' : '٩٠×٩٠ — بتتحط في زاوية الحيطة'}</span></div>
+        <div class="cat-head"><strong>ركنة</strong><span>${isEn() ? 'corner units' : '90×90 — بتتحط في زاوية الحيطة'}</span></div>
         <div class="widths">${CORNER_ORDER.map(t => `<button class="chip" data-add="${t}" data-w="90">${TYPES[t].label}</button>`).join('')}</div>
       </div>`;
     wrap.dataset.built = '1';
@@ -810,10 +810,10 @@ function refreshEditor() {
     box.innerHTML = `
       <h4><span>${state.multi.size} وحدة محددة</span><button class="mini" id="bulkClear">إلغاء التحديد</button></h4>
       <div class="row nudge">
-        <button data-bulk="-10">◀ ١٠</button>
-        <button data-bulk="-5">◀ ٥</button>
-        <button data-bulk="5">٥ ▶</button>
-        <button data-bulk="10">١٠ ▶</button>
+        <button data-bulk="-10">◀ 10</button>
+        <button data-bulk="-5">◀ 5</button>
+        <button data-bulk="5">5 ▶</button>
+        <button data-bulk="10">10 ▶</button>
       </div>
       <div class="row">
         <button class="btn danger small block" id="bulkDel">حذف المحدد</button>
@@ -838,18 +838,18 @@ function refreshEditor() {
       <label>الحيطة<select data-u="wallId">${p.room.walls.map(w => `<option value="${w.id}"${w.id === sel.wallId ? ' selected' : ''}>${escapeHtml(w.name)}</option>`).join('')}</select></label>
       <label>سعر خاص للوحدة (اختياري)<input type="number" inputmode="numeric" min="0" step="50" value="${Number(sel.price) > 0 ? Math.round(sel.price) : ''}" data-u="price" placeholder="سعر المتر"></label>
       <label>لون الوحدة<input type="color" value="${sel.color || TYPES[sel.type].color}" data-u="color" style="padding:2px;height:38px"></label>
-      <label class="chk"><input type="checkbox" data-u="legs"${sel.legs ? ' checked' : ''}> أرجل قابلة للتعديل (٤ قطع)</label>
+      <label class="chk"><input type="checkbox" data-u="legs"${sel.legs ? ' checked' : ''}> أرجل قابلة للتعديل (4 قطع)</label>
     </div>
     <div class="drwrap">
-      <div class="drhead"><strong>الأدراج</strong><span>${drawerCount(sel) ? 'الوش متقسم أدراج — بيترسم في الواجهة والـ٣D' : 'باب واحد'}</span></div>
+      <div class="drhead"><strong>الأدراج</strong><span>${drawerCount(sel) ? 'الوش متقسم أدراج — بيترسم في الواجهة والـ3D' : 'باب واحد'}</span></div>
       <label>عدد الأدراج<select data-u="drawers">${Array.from({ length: DRAWER_MAX + 1 }, (_, n) => `<option value="${n}"${drawerCount(sel) === n ? ' selected' : ''}>${n === 0 ? 'مفيش' : n}</option>`).join('')}</select></label>
       ${drawerCount(sel) ? `<div class="drh">${drawerRows(sel, TYPES[sel.type], p).slice().reverse().map((r, k) => `<label>ارتفاع الدرج ${drawerCount(sel) - k} (${unitsOf()})<input type="number" inputmode="numeric" step="1" value="${Math.round(toDisplay(r.h, state.units) * 10) / 10}" data-dh="${drawerCount(sel) - 1 - k}"></label>`).join('')}</div>` : ''}
     </div>
     <div class="row nudge">
-      <button data-nudge="-10">◀ ١٠</button>
-      <button data-nudge="-5">◀ ٥</button>
-      <button data-nudge="5">٥ ▶</button>
-      <button data-nudge="10">١٠ ▶</button>
+      <button data-nudge="-10">◀ 10</button>
+      <button data-nudge="-5">◀ 5</button>
+      <button data-nudge="5">5 ▶</button>
+      <button data-nudge="10">10 ▶</button>
     </div>`;
 }
 
@@ -960,7 +960,7 @@ function renderStage() {
   threeWrap.classList.toggle('hidden', !isThree);
   c2.style.display = isThree ? 'none' : 'block';
   $('#hud').classList.remove('hidden');
-  // الشريط الجانبي على الموبايل: نثبّته جوه الشاشة بهامش ١٠px (الـCSS كان بيسيبه ملزوق في الطرف)
+  // الشريط الجانبي على الموبايل: نثبّته جوه الشاشة بهامش 10px (الـCSS كان بيسيبه ملزوق في الطرف)
   const pinHud = () => {
     const hud = $('#hud');
     if (!hud) return;
@@ -1094,7 +1094,7 @@ function bindUI() {
   $('#wallList').addEventListener('click', (e) => {
     const del = e.target.closest('[data-del]');
     if (del) {
-      if (state.project.room.walls.length <= 3) { toast('لازم ٣ حيطان على الأقل'); return; }
+      if (state.project.room.walls.length <= 3) { toast('لازم 3 حيطان على الأقل'); return; }
       pushHistory();
       const id = del.dataset.del;
       state.project.room.walls = state.project.room.walls.filter(w => w.id !== id);
@@ -1460,7 +1460,7 @@ function bindUI() {
       const others = rows.reduce((s, r, i) => (i === idx ? s : s + r.h), 0);
       const rest = band.h - v;
       if (rows.length > 1 && rest < 5 * (rows.length - 1)) {
-        toast('ارتفاع الدرج كبير — سيب ٥ سم على الأقل لكل درج');
+        toast('ارتفاع الدرج كبير — سيب 5 سم على الأقل لكل درج');
         return;
       }
       const scale = others > 0 ? rest / others : 0;
@@ -1639,7 +1639,7 @@ function bindUI() {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    toast(isEn() ? 'Panorama exported (2048x1024)' : 'تم تصدير البانوراما ٣٦٠');
+    toast(isEn() ? 'Panorama exported (2048x1024)' : 'تم تصدير البانوراما 360');
   });
 
   $('#btnVR').addEventListener('click', async () => {
@@ -1882,7 +1882,7 @@ async function openProjectsModal() {
     <div class="proj-item" data-open="${p.id}">
       <div class="meta">
         <div class="nm">${escapeHtml(p.name)}</div>
-        <div class="dt">${new Date(p.updatedAt).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' })} · ${p.unitCount || 0} وحدة</div>
+        <div class="dt">${new Date(p.updatedAt).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })} · ${p.unitCount || 0} وحدة</div>
       </div>
       <button class="btn ghost small" data-open="${p.id}">فتح</button>
       <button class="btn danger small" data-delproj="${p.id}">حذف</button>
@@ -1980,7 +1980,7 @@ function moreMenu() {
   on('#mAbout', () => {
     openModal(`
       <h3>أوربت كيتشن</h3>
-      <p class="sub">برنامج تصميم مطابخ — نسخة ١.٠</p>
+      <p class="sub">برنامج تصميم مطابخ — نسخة 1.0</p>
       <p class="hintline">رسم الغرفة، تركيب الوحدات على الحيطان، واجهة لكل حيطة، منظور ثلاثي الأبعاد، جدول كميات وأسعار، وحفظ المشاريع على جهازك. البرنامج بيشتغل من غير إنترنت.</p>
       <div class="modal-actions"><button class="btn ghost" id="abClose">إغلاق</button></div>`);
     $('#abClose').addEventListener('click', closeModal);
@@ -2005,7 +2005,7 @@ function printQuote() {
         <h1>عرض سعر — ${escapeHtml(p.name)}</h1>
         <div class="print-sub">${brand().company ? escapeHtml(brand().company) : 'أوربت كيتشن · تصميم مطابخ'}</div>
       </div>
-      <div class="print-date">${new Date().toLocaleDateString('ar-EG')}</div>
+      <div class="print-date">${new Date().toLocaleDateString('ar-EG-u-nu-latn')}</div>
     </div>
     <table class="print-table">
       <thead><tr><th>البند</th><th>العدد</th><th>الأمتار</th><th>سعر المتر</th><th>الإجمالي</th></tr></thead>
@@ -2074,7 +2074,7 @@ function pieceModal() {
   openModal(`
     <h3>قطعة مخصصة</h3>
     <p class="sub">أي جهاز أو قطعة مش في المكتبة — اسمها وأبعادها، وتتضاف للمكتبة وتتكرر زي باقي الأجهزة.</p>
-    <label class="field"><span>الاسم</span><input type="text" id="pcName" placeholder="مثال: غسالة فوق أوتوماتيك ٨ كيلو"></label>
+    <label class="field"><span>الاسم</span><input type="text" id="pcName" placeholder="مثال: غسالة فوق أوتوماتيك 8 كيلو"></label>
     <label class="field"><span>النوع</span>
       <select id="pcGrp">
         <option value="app">جهاز (بيحتاج مأخذ كهرباء)</option>
@@ -2122,11 +2122,11 @@ function pieceModal() {
 
 /* ---------------- جولة سريعة + مساعدة ---------------- */
 const TOUR_STEPS = [
-  { sel: '[data-tab="catalog"]', title: '١) منين تجيب القطع', text: 'تبويب «الكتالوج» فيه كل حاجة: أرضي، علوي، طويل، وأجهزة.' },
-  { sel: '#catWidths, .widths', title: '٢) نزّل قطعة على الحيطة', text: 'دوس على المقاس الجاهز (٤٠…١٢٠) فينزل على الحيطة فورًا، أو اكتب مقاسك في «مقاس مخصص».' },
-  { sel: '.vtab[data-view="plan"]', title: '٣) حرّك وغيّر المقاس', text: 'اسحب القطعة بالماوس على المسقط، ولوحة «تعديل» بتغيّر العرض والعمق والارتفاع.' },
-  { sel: '[data-tab="room"]', title: '٤) غيّر شكل المطبخ', text: 'من «الغرفة» → «قالب سريع»: خط مستقيم / شكل L / شكل U / حر، وكذلك سُمك الحيطة.' },
-  { sel: '.vtab[data-view="three"]', title: '٥) شوفه ٣D واطلع صورة', text: '«منظور 3D» للعرض، وزرار «صورة للعميل» في الشريط الجانبي بيطلع رندر بجودة عالية بالبراندنج.' },
+  { sel: '[data-tab="catalog"]', title: '1) منين تجيب القطع', text: 'تبويب «الكتالوج» فيه كل حاجة: أرضي، علوي، طويل، وأجهزة.' },
+  { sel: '#catWidths, .widths', title: '2) نزّل قطعة على الحيطة', text: 'دوس على المقاس الجاهز (40…120) فينزل على الحيطة فورًا، أو اكتب مقاسك في «مقاس مخصص».' },
+  { sel: '.vtab[data-view="plan"]', title: '3) حرّك وغيّر المقاس', text: 'اسحب القطعة بالماوس على المسقط، ولوحة «تعديل» بتغيّر العرض والعمق والارتفاع.' },
+  { sel: '[data-tab="room"]', title: '4) غيّر شكل المطبخ', text: 'من «الغرفة» → «قالب سريع»: خط مستقيم / شكل L / شكل U / حر، وكذلك سُمك الحيطة.' },
+  { sel: '.vtab[data-view="three"]', title: '5) شوفه 3D واطلع صورة', text: '«منظور 3D» للعرض، وزرار «صورة للعميل» في الشريط الجانبي بيطلع رندر بجودة عالية بالبراندنج.' },
 ];
 function tourDone() { return localStorage.getItem('orbitKitchen.tour.v1') === '1'; }
 function endTour() { localStorage.setItem('orbitKitchen.tour.v1', '1'); const o = document.getElementById('tour'); if (o) o.remove(); }
@@ -2344,7 +2344,7 @@ function docHead(title) {
       <h1>${escapeHtml(title)}</h1>
       <div class="print-sub">${escapeHtml(p.name)}${p.info.client ? (isEn() ? ' · Client: ' : ' · العميل: ') + escapeHtml(p.info.client) : ''}${p.info.phone ? ' · ' + escapeHtml(p.info.phone) : ''}</div>
     </div>
-    <div class="print-date">${new Date().toLocaleDateString(isEn() ? 'en-GB' : 'ar-EG')}</div>
+    <div class="print-date">${new Date().toLocaleDateString(isEn() ? 'en-GB' : 'ar-EG-u-nu-latn')}</div>
   </div>`;
 }
 
@@ -2378,10 +2378,10 @@ function docInvoice() {
     <thead><tr><th>${isEn() ? 'Item' : 'البند'}</th><th>${isEn() ? 'Qty' : 'العدد'}</th><th>${isEn() ? 'Quantity' : 'الكمية'}</th><th>${isEn() ? 'Price' : 'السعر'}</th><th>${isEn() ? 'Total' : 'الإجمالي'}</th></tr></thead>
     <tbody>${rows}
       <tr><td colspan="4">${isEn() ? 'Subtotal before VAT' : 'الإجمالي قبل الضريبة'}</td><td>${money(q.total)}</td></tr>
-      <tr><td colspan="4">${isEn() ? 'VAT 14%' : 'ضريبة القيمة المضافة ١٤٪'}</td><td>${money(vat)}</td></tr>
+      <tr><td colspan="4">${isEn() ? 'VAT 14%' : 'ضريبة القيمة المضافة 14٪'}</td><td>${money(vat)}</td></tr>
       <tr class="ptotal"><td colspan="4">${isEn() ? 'Total due' : 'الإجمالي المستحق'}</td><td>${money(q.total + vat)} ${curLabel(q.currency)}</td></tr>
     </tbody></table>
-    <div class="print-foot">${isEn() ? 'Payment: 50% on signing, the balance on delivery.' : 'الدفع: ٥٠٪ مقدم عند التعاقد، والباقي عند التسليم.'}</div>`;
+    <div class="print-foot">${isEn() ? 'Payment: 50% on signing, the balance on delivery.' : 'الدفع: 50٪ مقدم عند التعاقد، والباقي عند التسليم.'}</div>`;
 }
 
 function docPurchaseOrder() {
@@ -2420,11 +2420,11 @@ function docCuttingList() {
       <td>${w - 3}</td><td>${h - 3}</td><td>${d}</td><td>${w - 3}</td><td>${h - 3}</td><td>${d}</td></tr>`;
   }).join('');
   const c = isEn() ? ['Type', 'W', 'D', 'H', 'Door 1', 'Door 1', 'Side', 'Door 2', 'Door 2', 'Side']
-                   : ['النوع', 'ع', 'ع', 'ا', 'باب ١', 'باب ١', 'جنب', 'باب ٢', 'باب ٢', 'جنب'];
+                   : ['النوع', 'ع', 'ع', 'ا', 'باب 1', 'باب 1', 'جنب', 'باب 2', 'باب 2', 'جنب'];
   return docHead(isEn() ? 'Cutting list' : 'قائمة القطع') + `<table class="print-table">
     <thead><tr><th>#</th>${c.map(x => `<th>${x}</th>`).join('')}</tr></thead>
     <tbody>${rows}</tbody></table>
-    <div class="print-foot">${isEn() ? 'Sizes are nominal for initial fabrication (3 mm edge allowance).' : 'المقاسات تقريبية للتصنيع المبدئي (خصم ٣ مم للحواف).'}</div>`;
+    <div class="print-foot">${isEn() ? 'Sizes are nominal for initial fabrication (3 mm edge allowance).' : 'المقاسات تقريبية للتصنيع المبدئي (خصم 3 مم للحواف).'}</div>`;
 }
 
 function docWorktop() {
@@ -2454,7 +2454,7 @@ function canvasDoc(kind) {
   const p = state.project;
   const canvas = document.querySelector('#canvas2d');
   const img = canvas ? canvas.toDataURL('image/png') : '';
-  // المقياس: عرض الرسم على الورق ١٧ سم (A4 بهوامش ١ سم)
+  // المقياس: عرض الرسم على الورق 17 سم (A4 بهوامش 1 سم)
   const pxPerCm = plan && plan.view ? plan.view.scale : 0;
   const worldWidthCm = pxPerCm > 0 ? plan.w / pxPerCm : 0;
   const paperCm = 17;
@@ -2471,13 +2471,13 @@ function canvasDoc(kind) {
         <h1>${escapeHtml(title)} — ${escapeHtml(p.name)}</h1>
         <div class="print-sub">${p.info.client ? 'العميل: ' + escapeHtml(p.info.client) + ' · ' : ''}أوربت كيتشن</div>
       </div>
-      <div class="print-date">${new Date().toLocaleDateString('ar-EG')}</div>
+      <div class="print-date">${new Date().toLocaleDateString('ar-EG-u-nu-latn')}</div>
     </div>
     <div class="print-canvas"><img src="${img}" alt=""></div>
     <div class="print-titleblock">
       <div><strong>المشروع:</strong> ${escapeHtml(p.name)}</div>
       <div><strong>المقياس:</strong> ${label}</div>
-      <div><strong>التاريخ:</strong> ${new Date().toLocaleDateString('ar-EG')}</div>
+      <div><strong>التاريخ:</strong> ${new Date().toLocaleDateString('ar-EG-u-nu-latn')}</div>
       <div><strong>${isEn() ? 'Area:' : 'المساحة:'}</strong> ${fmtArea(state.geo ? state.geo.area : 0)} ${isEn() ? 'm²' : 'م²'}</div>
     </div>`;
 }
@@ -2523,7 +2523,7 @@ function printDoc(kind) {
 // ورقة قائمة قص للنجار: كل قطعة بمقاساتها، مجمّعة بالحيطة وبالنوع، والأدراج بنود منفصلة
 function cutListData() {
   const p = state.project;
-  const board = (p.settings && p.settings.board) || 'MDF ١٨ مم';
+  const board = (p.settings && p.settings.board) || 'MDF 18 مم';
   const rows = new Map();
   const put = (kind, name, w, d, h, wallName, finish) => {
     const key = [kind, name, Math.round(w), Math.round(d), Math.round(h), wallName, finish].join('|');
@@ -2587,7 +2587,7 @@ function panelsPage() {
   return `<div style="position:relative;width:210mm;min-height:297mm;background:#fff;padding:9mm 9mm 40mm;box-sizing:border-box;font:9pt system-ui,sans-serif;color:#1b1b1b">
     <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.5mm solid #333;padding-bottom:2mm;margin-bottom:2.5mm">
       <div style="font-weight:700;font-size:14pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
-      <div style="font-size:9pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
+      <div style="font-size:9pt;color:#333">${new Date().toLocaleDateString('ar-EG-u-nu-latn')}</div>
     </div>
     <div style="font-weight:700;font-size:12pt;margin-bottom:1mm">قائمة ألواح للورشة</div>
     ${sum.count ? '' : '<div style="margin:6mm 0;font-weight:700">مفيش ألواح — ضيف وحدات الأول من الكتالوج.</div>'}
@@ -2679,7 +2679,7 @@ function nestingPage() {
   return `<div style="position:relative;width:210mm;min-height:297mm;background:#fff;padding:9mm 9mm 12mm;box-sizing:border-box;font:9pt system-ui,sans-serif;color:#1b1b1b">
     <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.5mm solid #333;padding-bottom:2mm;margin-bottom:2.5mm">
       <div style="font-weight:700;font-size:14pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
-      <div style="font-size:9pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
+      <div style="font-size:9pt;color:#333">${new Date().toLocaleDateString('ar-EG-u-nu-latn')}</div>
     </div>
     <div style="font-weight:700;font-size:12pt;margin-bottom:1mm">تخطيط القص على الألواح</div>
     ${emptyNest}
@@ -2691,7 +2691,7 @@ function nestingPage() {
     <div style="font-size:8.5pt;margin-bottom:1mm"><b>لو غيّرنا مقاس اللوح إلى ${SHEETS[1].label}:</b> ${altTotals.sheets} لوح · استغلال ${Math.round(altTotals.used / altTotals.area * 1000) / 10}% · هالك ${pct(altTotals.used, altTotals.area)}% · مساحة ألواح ${Math.round(altTotals.area * 100) / 100} م² (${totals.sheets > altTotals.sheets ? 'أوفر بـ' + (totals.sheets - altTotals.sheets) + ' لوح' : 'مش أوفر'})</div>
     <div style="font-size:8.5pt;margin-bottom:2mm"><b>الأنسب لكل مادة:</b> ${bestPer.map((b) => `${b.mat} ${b.thk * 10}مم → ${b.pick} (${b.sheets} لوح)`).join(' · ')} — <b>الإجمالي بأفضل مقاس: ${bestTotal.sheets} لوح · استغلال ${bestUsePct}% · ${Math.round(bestTotal.area * 100) / 100} م²</b></div>
     <div style="font-size:8.5pt;margin-bottom:1mm">${nestO.usedOffcuts.length ? `<b>بواقي مستخدمة: ${nestO.usedOffcuts.length}</b> · وفر ${nestO.savedArea} م² قبل فتح لوح جديد` : 'مفيش بواقي في المخزون مطابقة — كل القطع على ألواح جديدة'}</div>
-    <div style="font-size:8pt;color:#555;margin-bottom:3mm">٣ استراتيجيات (skyline/shelf/maxrects) × ٤ ترتيبات × اتجاه العرق · كيرف ٣ مم · تشذيب ٥ مم · العرق محترم</div>
+    <div style="font-size:8pt;color:#555;margin-bottom:3mm">3 استراتيجيات (skyline/shelf/maxrects) × 4 ترتيبات × اتجاه العرق · كيرف 3 مم · تشذيب 5 مم · العرق محترم</div>
     ${sheetsHTML}
     <div style="font-size:8pt;color:#555;margin-top:3mm">راجع اتجاه العرق والتشطيب قبل القص · الهالك محسوب على مساحة اللوح كاملة</div>
   </div>`;
@@ -2723,13 +2723,13 @@ function hardwarePage() {
     </tr>`;
   }).join('');
   const list = [
-    ['مفصلات ١١٠° (ضلف)', sum.hinges, 'قطعة'],
+    ['مفصلات 110° (ضلف)', sum.hinges, 'قطعة'],
     ['مسار أدراج (زوج)', sum.slides, 'زوج'],
     ['مقابض', sum.handles, 'قطعة'],
-    ['حوامل رفوف (طقم ٤)', Math.ceil(sum.shelfPins / 4), 'طقم'],
+    ['حوامل رفوف (طقم 4)', Math.ceil(sum.shelfPins / 4), 'طقم'],
     ['أرجل/قواعد', sum.legs, 'قطعة'],
   ].map(([n, q, u]) => `<tr><td>${n}</td><td class="c">${q}</td><td class="c">${u}</td></tr>`).join('');
-  // مواضع المفصلات لأول ٣ وحدات فيها أبواب
+  // مواضع المفصلات لأول 3 وحدات فيها أبواب
   const hingeRows = rows.filter((r) => r.hinges).slice(0, 6).map((r, i) => {
     const h = Math.round((r.unit.height || 85) - 0.3);
     return `<tr><td class="c">U${String(rows.indexOf(r) + 1).padStart(2, '0')}</td><td class="c">${h}</td><td class="c">${r.hinges}</td><td class="c">${hingePositions(h, p).map((x) => Math.round(x)).join(' · ')}</td></tr>`;
@@ -2751,7 +2751,7 @@ function hardwarePage() {
   return `<div style="width:210mm;min-height:297mm;background:#fff;padding:9mm;box-sizing:border-box;font:9pt system-ui,sans-serif;color:#1b1b1b">
     <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.5mm solid #333;padding-bottom:2mm;margin-bottom:2.5mm">
       <div style="font-weight:700;font-size:14pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
-      <div style="font-size:9pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
+      <div style="font-size:9pt;color:#333">${new Date().toLocaleDateString('ar-EG-u-nu-latn')}</div>
     </div>
     <div style="font-weight:700;font-size:12pt;margin-bottom:1mm">الاكسسوار والحفر</div>
     ${(p.units || []).length ? '' : '<div style="margin:6mm 0;font-weight:700">مفيش وحدات — مفيش اكسسوار ولا حفر يتحسب.</div>'}
@@ -2777,8 +2777,8 @@ function hardwarePage() {
       <thead><tr><th>الوحدة</th><th>القطعة</th><th>الارتفاع (سم)</th><th>المواضع</th><th>الحفر</th></tr></thead>
       <tbody>${drillRows.join('') || '<tr><td colspan="5">مفيش أبواب ولا أدراج</td></tr>'}</tbody>
     </table>
-    <div style="font-size:7.5pt;color:#555;margin-top:1.5mm">${(() => { const ws = getWorkshop(p); return ws.assembly === 'confirmat' ? `كونفرماتيك ${ws.confirmat.dia}×${ws.confirmat.len} مم: ${ws.confirmat.perJoint} في كل وصلة، على ${ws.confirmat.fromEnds} مم من الأطراف.` : (ws.assembly === 'cam' ? 'تجميع كام وقفل: كام ١٥ مم + قفل ٥ مم في كل وصلة.' : 'تجميع خشب ومسامير: مسامير ٤×٥٠ مم + غراء.'); })()}</div>
-    <div style="font-size:7.5pt;color:#555;margin-top:4mm">قاعدة المفصلات: حتى ٩٠ سم = ٢ · حتى ١٦٠ = ٣ · حتى ٢٠٠ = ٤ · أعلى من كده = ٥. المسارات زوج لكل درج. الحوامل ٤ لكل رف.</div>
+    <div style="font-size:7.5pt;color:#555;margin-top:1.5mm">${(() => { const ws = getWorkshop(p); return ws.assembly === 'confirmat' ? `كونفرماتيك ${ws.confirmat.dia}×${ws.confirmat.len} مم: ${ws.confirmat.perJoint} في كل وصلة، على ${ws.confirmat.fromEnds} مم من الأطراف.` : (ws.assembly === 'cam' ? 'تجميع كام وقفل: كام 15 مم + قفل 5 مم في كل وصلة.' : 'تجميع خشب ومسامير: مسامير 4×50 مم + غراء.'); })()}</div>
+    <div style="font-size:7.5pt;color:#555;margin-top:4mm">قاعدة المفصلات: حتى 90 سم = 2 · حتى 160 = 3 · حتى 200 = 4 · أعلى من كده = 5. المسارات زوج لكل درج. الحوامل 4 لكل رف.</div>
     <style>
       table thead th{border-bottom:0.4mm solid #333;padding:1.2mm 1mm;text-align:right;font-size:8pt;background:#faf8f4}
       table td{border-bottom:0.2mm solid #ddd;padding:0.9mm 1mm;font-size:8.2pt}
@@ -2833,7 +2833,7 @@ function sheetIndexOf(project) {
   return map;
 }
 
-// ورقة ليبلات: شبكة ٣×٨ على A4 — كل ليبل بلوح واحد
+// ورقة ليبلات: شبكة 3×8 على A4 — كل ليبل بلوح واحد
 function labelsPage() {
   const p = state.project;
   const { rows } = panelList(p);
@@ -2856,7 +2856,7 @@ function labelsPage() {
   return `<div style="width:210mm;background:#fff;padding:8mm;box-sizing:border-box;font:9pt system-ui,sans-serif;color:#1b1b1b">
     <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.5mm solid #333;padding-bottom:2mm;margin-bottom:2.5mm">
       <div style="font-weight:700;font-size:13pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')} — ليبلات الألواح</div>
-      <div style="font-size:8.5pt">${escapeHtml(p.name || 'مشروع')} · ${rows.length} لوح · ${new Date().toLocaleDateString('ar-EG')}</div>
+      <div style="font-size:8.5pt">${escapeHtml(p.name || 'مشروع')} · ${rows.length} لوح · ${new Date().toLocaleDateString('ar-EG-u-nu-latn')}</div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:2.5mm">${cells}</div>
     <div style="font-size:7.5pt;color:#555;margin-top:3mm">اقطع الليبل ولسقه على اللوح بعد القص · الكود P### هو نفس الكود في قائمة الألواح وتخطيط القص · حواف: ف/ت/ي/ش</div>
@@ -3026,7 +3026,7 @@ function crmPage() {
   return `<div style="width:210mm;min-height:297mm;background:#fff;padding:9mm;box-sizing:border-box;font:9pt system-ui,sans-serif;color:#1b1b1b">
     <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.5mm solid #333;padding-bottom:2mm;margin-bottom:2.5mm">
       <div style="font-weight:700;font-size:14pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
-      <div style="font-size:9pt">${new Date().toLocaleDateString('ar-EG')}</div>
+      <div style="font-size:9pt">${new Date().toLocaleDateString('ar-EG-u-nu-latn')}</div>
     </div>
     <div style="font-weight:700;font-size:12pt;margin-bottom:2mm">سجل عروض السعر وحالة العميل</div>
     <table style="width:100%;border-collapse:collapse;font-size:9pt;margin-bottom:4mm">
@@ -3095,7 +3095,7 @@ function offcutsModal() {
       </table>
       <div class="grid2" style="margin-top:10px">
         <label class="field"><span>المادة</span><input type="text" id="offMat" value="MDF"></label>
-        <label class="field"><span>السماكة (مم)</span><select id="offThk"><option value="1.8">١٨</option><option value="1.2">١٢</option><option value="0.6">٦</option><option value="0.3">٣</option></select></label>
+        <label class="field"><span>السماكة (مم)</span><select id="offThk"><option value="1.8">18</option><option value="1.2">12</option><option value="0.6">6</option><option value="0.3">3</option></select></label>
         <label class="field"><span>الطول (سم)</span><input type="number" id="offLen" value="120"></label>
         <label class="field"><span>العرض (سم)</span><input type="number" id="offWid" value="60"></label>
       </div>
@@ -3140,17 +3140,17 @@ function offcutsPage() {
   return `<div style="width:210mm;min-height:297mm;background:#fff;padding:9mm;box-sizing:border-box;font:9pt system-ui,sans-serif;color:#1b1b1b">
     <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.5mm solid #333;padding-bottom:2mm;margin-bottom:2.5mm">
       <div style="font-weight:700;font-size:14pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
-      <div style="font-size:9pt">${new Date().toLocaleDateString('ar-EG')}</div>
+      <div style="font-size:9pt">${new Date().toLocaleDateString('ar-EG-u-nu-latn')}</div>
     </div>
     <div style="font-weight:700;font-size:12pt;margin-bottom:2mm">تقرير بواقي الألواح</div>
     <div style="font-size:8.5pt;margin-bottom:3mm">المشروع: ${escapeHtml(p.name || 'مشروع')} · بواقي مستخدمة: ${usedOffcuts.length} (وفر ${savedArea} م²) · بواقي مولّدة: ${generated.length} (${Math.round(genArea * 100) / 100} م²) · رصيد المخزون: ${balance.length} بقية (${Math.round(balArea * 100) / 100} م²)</div>
-    <div style="font-weight:700;font-size:10pt;margin:2mm 0 1mm">١) بواقي اتستخدمت قبل فتح لوح جديد</div>
+    <div style="font-weight:700;font-size:10pt;margin:2mm 0 1mm">1) بواقي اتستخدمت قبل فتح لوح جديد</div>
     <table style="width:100%;border-collapse:collapse;font-size:8.5pt"><thead><tr><th>المادة</th><th>السماكة</th><th>المقاس</th><th>القطعة</th><th>المساحة (م²)</th></tr></thead><tbody>${rowsUsed || '<tr><td colspan="5">مفيش بواقي مستخدمة</td></tr>'}</tbody></table>
-    <div style="font-weight:700;font-size:10pt;margin:4mm 0 1mm">٢) بواقي هتتولد من القص الحالي</div>
+    <div style="font-weight:700;font-size:10pt;margin:4mm 0 1mm">2) بواقي هتتولد من القص الحالي</div>
     <table style="width:100%;border-collapse:collapse;font-size:8.5pt"><thead><tr><th>المادة</th><th>السماكة</th><th>المقاس</th><th>المساحة (م²)</th></tr></thead><tbody>${rowsGen || '<tr><td colspan="4">مفيش</td></tr>'}</tbody></table>
-    <div style="font-weight:700;font-size:10pt;margin:4mm 0 1mm">٣) رصيد المخزون الحالي</div>
+    <div style="font-weight:700;font-size:10pt;margin:4mm 0 1mm">3) رصيد المخزون الحالي</div>
     <table style="width:100%;border-collapse:collapse;font-size:8.5pt"><thead><tr><th>المادة</th><th>السماكة</th><th>المقاس</th><th>المساحة (م²)</th><th>من مشروع</th></tr></thead><tbody>${rowsBal || '<tr><td colspan="5">المخزون فاضي</td></tr>'}</tbody></table>
-    <div style="font-size:7.5pt;color:#555;margin-top:4mm">أقل بقية مفيدة ٢٠×٢٠ سم · البواقي بتتحفظ من زرار «احفظ بواقي القص الحالي» في شاشة مخزون البواقي</div>
+    <div style="font-size:7.5pt;color:#555;margin-top:4mm">أقل بقية مفيدة 20×20 سم · البواقي بتتحفظ من زرار «احفظ بواقي القص الحالي» في شاشة مخزون البواقي</div>
   </div>`;
 }
 
@@ -3172,7 +3172,7 @@ function workshopModal() {
     <h3>قواعد الورشة</h3>
     <p class="hintline">الأرقام دي بتحكم قائمة الألواح والحفر والرصّ — محفوظة مع المشروع</p>
     <div class="br-section">
-      <h4>١) السماكات ومقاسات الخام</h4>
+      <h4>1) السماكات ومقاسات الخام</h4>
       <div class="grid2 ws-grid">
         <label class="field"><span>سماكة الجسم (مم)</span>${num('wsBody', w.thk.body)}</label>
         <label class="field"><span>سماكة الواجهات (مم)</span>${num('wsFront', w.thk.front)}</label>
@@ -3185,7 +3185,7 @@ function workshopModal() {
       </div>
     </div>
     <div class="br-section">
-      <h4>٢) المفصلات</h4>
+      <h4>2) المفصلات</h4>
       <div class="grid2 ws-grid">
         <label class="field"><span>قطر الكبس (مم)</span>${num('wsHingeDia', w.hinge.dia)}</label>
         <label class="field"><span>من حرف الضلفة (مم)</span>${num('wsHingeEdge', w.hinge.edge, 0.5)}</label>
@@ -3193,24 +3193,24 @@ function workshopModal() {
         <label class="field"><span>من وش الضلفة (مم)</span>${num('wsHingeFace', w.hinge.fromFace, 0.5)}</label>
       </div>
       <div class="grid2 ws-grid" style="margin-top:6px">
-        <label class="field"><span>عدد المفصلات حتى ٩٠ سم</span>${num('wsH90', bandH(0))}</label>
-        <label class="field"><span>حتى ١٦٠ سم</span>${num('wsH160', bandH(1))}</label>
-        <label class="field"><span>حتى ٢٠٠ سم</span>${num('wsH200', bandH(2))}</label>
-        <label class="field"><span>أعلى من ٢٠٠ سم</span>${num('wsH999', bandH(3))}</label>
+        <label class="field"><span>عدد المفصلات حتى 90 سم</span>${num('wsH90', bandH(0))}</label>
+        <label class="field"><span>حتى 160 سم</span>${num('wsH160', bandH(1))}</label>
+        <label class="field"><span>حتى 200 سم</span>${num('wsH200', bandH(2))}</label>
+        <label class="field"><span>أعلى من 200 سم</span>${num('wsH999', bandH(3))}</label>
       </div>
     </div>
     <div class="br-section">
-      <h4>٣) المسارات</h4>
+      <h4>3) المسارات</h4>
       <div class="grid2 ws-grid">
         <label class="field"><span>من قاع الدرج (مم)</span>${num('wsSlideUp', w.slide.fromBottom)}</label>
         <label class="field"><span>من المقدمة والخلف (مم)</span>${num('wsSlideEnds', w.slide.fromFront)}</label>
-        <label class="field"><span>مسار لدرج حتى ٤٥ سم عمق</span>${num('wsS45', bandD(0))}</label>
-        <label class="field"><span>مسار لدرج حتى ٥٥ سم عمق</span>${num('wsS55', bandD(1))}</label>
-        <label class="field"><span>مسار لدرج أعمق من ٥٥ سم</span>${num('wsS99', bandD(2))}</label>
+        <label class="field"><span>مسار لدرج حتى 45 سم عمق</span>${num('wsS45', bandD(0))}</label>
+        <label class="field"><span>مسار لدرج حتى 55 سم عمق</span>${num('wsS55', bandD(1))}</label>
+        <label class="field"><span>مسار لدرج أعمق من 55 سم</span>${num('wsS99', bandD(2))}</label>
       </div>
     </div>
     <div class="br-section">
-      <h4>٤) طريقة التجميع والكونفرماتيك</h4>
+      <h4>4) طريقة التجميع والكونفرماتيك</h4>
       <div class="grid2 ws-grid">
         <label class="field"><span>طريقة التجميع</span><select id="wsAsm">${ASSEMBLY.map((a) => `<option value="${a.key}"${w.assembly === a.key ? ' selected' : ''}>${a.label}</option>`).join('')}</select></label>
         <label class="field"><span>قطر الكونفرماتيك (مم)</span>${num('wsConfDia', w.confirmat.dia)}</label>
@@ -3220,7 +3220,7 @@ function workshopModal() {
       </div>
     </div>
     <div class="br-section">
-      <h4>٥) شريط الحواف</h4>
+      <h4>5) شريط الحواف</h4>
       <div class="grid2 ws-grid">
         <label class="field"><span>سماكة الشريط (مم)</span>${num('wsTape', w.edge.tape, 0.1)}</label>
         <label class="field"><span>زيادة الشريط (مم)</span>${num('wsOver', w.edge.overhang, 0.1)}</label>
@@ -3281,7 +3281,7 @@ function cutListPage() {
   return `<div style="position:relative;width:210mm;height:297mm;background:#fff;padding:10mm 10mm 44mm;box-sizing:border-box;font:10pt system-ui,sans-serif;color:#1b1b1b">
     <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.5mm solid #333;padding-bottom:2mm;margin-bottom:3mm">
       <div style="font-weight:700;font-size:14pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
-      <div style="font-size:9pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
+      <div style="font-size:9pt;color:#333">${new Date().toLocaleDateString('ar-EG-u-nu-latn')}</div>
     </div>
     <div style="font-weight:700;font-size:12pt;margin-bottom:1mm">قائمة قص للنجار</div>
     <div style="font-size:9pt;color:#333;margin-bottom:3mm">المشروع: ${escapeHtml(p.name || 'مشروع')}${p.info && p.info.client ? ' · العميل: ' + escapeHtml(p.info.client) : ''} · عدد القطع: ${totalPieces} · المقاسات صافية بالسنتيمتر (من غير خصم حواف)</div>
@@ -3410,9 +3410,9 @@ function settingsModal() {
       <label class="field"><span>اسم الشركة</span><input type="text" id="brCompany" value="${escapeHtml(brand().company)}" placeholder="مثال: أوربت تِك"></label>
       <label class="field"><span>سماكة الظهر (مم)</span>
         <select id="setBackThk">
-          <option value="6"${(Number((state.project.settings || {}).backThk) || 6) === 6 ? ' selected' : ''}>٦ مم</option>
-          <option value="3"${Number((state.project.settings || {}).backThk) === 3 ? ' selected' : ''}>٣ مم</option>
-          <option value="10"${Number((state.project.settings || {}).backThk) === 10 ? ' selected' : ''}>١٠ مم</option>
+          <option value="6"${(Number((state.project.settings || {}).backThk) || 6) === 6 ? ' selected' : ''}>6 مم</option>
+          <option value="3"${Number((state.project.settings || {}).backThk) === 3 ? ' selected' : ''}>3 مم</option>
+          <option value="10"${Number((state.project.settings || {}).backThk) === 10 ? ' selected' : ''}>10 مم</option>
         </select>
       </label>
       <div class="field"><span>اللوجو</span>
@@ -3429,8 +3429,8 @@ function settingsModal() {
       <label class="field"><span>السجل التجاري</span><input type="text" id="brCr" value="${escapeHtml(brand().cr)}" placeholder="اختياري"></label>
       <label class="field"><span>الإيميل</span><input type="text" id="brEmail" value="${escapeHtml(brand().email)}" placeholder="اختياري"></label>
       <label class="field"><span>الموقع الإلكتروني</span><input type="text" id="brSite" value="${escapeHtml(brand().site)}" placeholder="اختياري"></label>
-      <label class="field"><span>سطر الفوتر ١</span><input type="text" id="brFoot1" value="${escapeHtml(brand().foot1)}" placeholder="مثال: العرض ساري ١٥ يوم من التاريخ"></label>
-      <label class="field"><span>سطر الفوتر ٢</span><input type="text" id="brFoot2" value="${escapeHtml(brand().foot2)}" placeholder="مثال: الدفع ٥٠٪ مقدم و٥٠٪ قبل التركيب"></label>
+      <label class="field"><span>سطر الفوتر 1</span><input type="text" id="brFoot1" value="${escapeHtml(brand().foot1)}" placeholder="مثال: العرض ساري 15 يوم من التاريخ"></label>
+      <label class="field"><span>سطر الفوتر 2</span><input type="text" id="brFoot2" value="${escapeHtml(brand().foot2)}" placeholder="مثال: الدفع 50٪ مقدم و50٪ قبل التركيب"></label>
     </div>
     <label class="field"><span>العملة</span>
       <select id="setCur">
@@ -3469,7 +3469,7 @@ function settingsModal() {
     </label>
     <label class="field"><span>جودة «صورة للعميل»</span>
       <select id="setHq">
-        <option value="high"${(st.hqQuality || 'high') === 'high' ? ' selected' : ''}>عالية (٢× بتنعيم — الأجود)</option>
+        <option value="high"${(st.hqQuality || 'high') === 'high' ? ' selected' : ''}>عالية (2× بتنعيم — الأجود)</option>
         <option value="fast"${st.hqQuality === 'fast' ? ' selected' : ''}>سريعة (أسرع بكتير)</option>
       </select>
     </label>
@@ -3485,7 +3485,7 @@ function settingsModal() {
       </select>
     </label>
     <label class="field"><span>تعديل كل الأسعار</span><input type="number" id="setAdj" value="0" step="5" placeholder="٪"></label>
-    <p class="hintline">اكتب مثلًا 10 لزيادة ١٠٪ على كل الأسعار، أو ‎-5 لخصم ٥٪ (بيتطبق مرة واحدة عند الحفظ).</p>
+    <p class="hintline">اكتب مثلًا 10 لزيادة 10٪ على كل الأسعار، أو ‎-5 لخصم 5٪ (بيتطبق مرة واحدة عند الحفظ).</p>
     <div class="modal-actions">
       <button class="btn primary" id="setOk">حفظ</button>
       <button class="btn ghost" id="setCancel">إلغاء</button>
@@ -3496,7 +3496,7 @@ function settingsModal() {
     if (file) file.addEventListener('change', () => {
       const f = file.files && file.files[0];
       if (!f) return;
-      if (f.size > 900 * 1024) { toast('اللوجو كبير — اختار صورة أصغر من ٩٠٠ كيلوبايت'); return; }
+      if (f.size > 900 * 1024) { toast('اللوجو كبير — اختار صورة أصغر من 900 كيلوبايت'); return; }
       const r = new FileReader();
       r.onload = () => { const h = $('#brLogo'); if (h) h.value = String(r.result || ''); toast('اللوجو اتقرأ — اضغط حفظ'); };
       r.readAsDataURL(f);
@@ -3810,7 +3810,7 @@ function renderPlanPrint(paperKey, scaleN, kind) {
   }
   const spanX = Math.max(bb.maxX - bb.minX, 10);
   const spanY = Math.max(bb.maxY - bb.minY, 10);
-  const pxPerCm = (pxPerMm * 10) / scaleN; // مقياس هندسي: ١ سم حقيقي = ١/N سم على الورق
+  const pxPerCm = (pxPerMm * 10) / scaleN; // مقياس هندسي: 1 سم حقيقي = 1/N سم على الورق
   const fitScale = Math.min(areaW / (spanX * pxPerCm), areaH / (spanY * pxPerCm));
   if (fitScale < 1) {
     // الرسم أكبر من الورقة بالمقياس المطلوب: نرسمه عند حدود الورقة مع تنبيه
@@ -3930,7 +3930,7 @@ function renderPlanPrint(paperKey, scaleN, kind) {
     `المشروع: ${project.name}`,
     `العميل: ${project.info.client || '—'}`,
     `المقياس: 1:${scaleN} على ${paperKey}`,
-    `التاريخ: ${new Date().toLocaleDateString('ar-EG')}`,
+    `التاريخ: ${new Date().toLocaleDateString('ar-EG-u-nu-latn')}`,
     `المساحة: ${fmtArea(geo ? geo.area : 0)} م²`,
   ];
   info.forEach((line, i) => {
@@ -3959,7 +3959,7 @@ function printScaled(paperKey, scaleN, kind) {
   const tb = (label) => `<div style="position:absolute;left:0;right:0;bottom:0;height:40mm;border-top:0.5mm solid #333;font:9pt system-ui,sans-serif;line-height:1.3;padding:2mm 9mm;box-sizing:border-box;background:#fff">
       <div style="display:flex;justify-content:space-between;align-items:baseline">
         <div style="font-weight:700;font-size:11pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
-        <div style="font-size:8pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
+        <div style="font-size:8pt;color:#333">${new Date().toLocaleDateString('ar-EG-u-nu-latn')}</div>
       </div>
       ${(brand() && (brand().phones || brand().address)) ? `<div style="font-size:8pt;color:#333;margin-top:0.3mm">${escapeHtml([brand().address, brand().phones].filter(Boolean).join(' · '))}</div>` : ''}
       <div style="font-size:9.5pt;color:#111;margin-top:0.6mm">المشروع: ${escapeHtml(state.project.name || 'مشروع')}${state.project.info && state.project.info.client ? ' · العميل: ' + escapeHtml(state.project.info.client) : ''}</div>
@@ -3995,7 +3995,7 @@ function printScaled(paperKey, scaleN, kind) {
     const titleBlock = `<div style="position:absolute;left:0;right:0;bottom:0;height:40mm;border-top:0.5mm solid #333;font:9pt system-ui,sans-serif;line-height:1.3;padding:2mm 9mm;box-sizing:border-box;background:#fff">
       <div style="display:flex;justify-content:space-between;align-items:baseline">
         <div style="font-weight:700;font-size:11pt">أوربت كيتشن — Orbit Kitchen</div>
-        <div style="font-size:8pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
+        <div style="font-size:8pt;color:#333">${new Date().toLocaleDateString('ar-EG-u-nu-latn')}</div>
       </div>
       <div style="font-size:9.5pt;color:#111;margin-top:0.6mm">المشروع: ${escapeHtml(state.project.name || 'مشروع')}${state.project.info && state.project.info.client ? ' · العميل: ' + escapeHtml(state.project.info.client) : ''}${state.project.info && state.project.info.phone ? ' · ' + escapeHtml(state.project.info.phone) : ''}</div>
       <div style="font-size:8.5pt;color:#333;margin-top:0.3mm">${kind === 'elevation' ? 'واجهة — Elevation' : 'مسقط علوي — Plan'} · مقياس ${'1:' + sc} · ${paperKey} · ${Math.round(wall.len || 0)} سم</div>
@@ -4127,7 +4127,7 @@ async function saveImage(kind, preset) {
   } catch (e) { if (!preset) { toast('مش قادر أجهّز الصورة — جرّب تاني'); return; } }
 
   if (!img) { toast('مش قادر أجهّز الصورة — جرّب تاني'); return; }
-  const K = Math.max(1, Math.min(5, Math.max(1, img.width) / 900));   // عناصر البراندنج بتكبر مع الصورة                                   // ٢× على الأقل
+  const K = Math.max(1, Math.min(5, Math.max(1, img.width) / 900));   // عناصر البراندنج بتكبر مع الصورة                                   // 2× على الأقل
   const pad = 44 * K;
   const hasHead = !!(b.company || b.logo || b.phones || b.address);
   const hasFoot = !!(b.foot1 || b.foot2);
@@ -4188,7 +4188,7 @@ async function saveImage(kind, preset) {
   ctx.textAlign = 'left';
   ctx.fillStyle = '#8A9099';
   ctx.font = `${12 * K / 2}px "Segoe UI","Noto Kufi Arabic",system-ui,sans-serif`;
-  ctx.fillText(`${p.name || ''} · ${new Date().toLocaleDateString('ar-EG')}`, pad, cv.height - pad * 0.5);
+  ctx.fillText(`${p.name || ''} · ${new Date().toLocaleDateString('ar-EG-u-nu-latn')}`, pad, cv.height - pad * 0.5);
 
   const url = cv.toDataURL('image/png');
   const a = document.createElement('a');
@@ -4214,7 +4214,7 @@ async function clientImage() {
   let data = null;
   try {
     const hqFast = ((state.project.settings || {}).hqQuality === 'fast');
-    data = hqFast ? snapshot3D(1, 1) : snapshot3D(2, 2);   // عالية: ٢× بتنعيم — سريعة: لقطة فورية
+    data = hqFast ? snapshot3D(1, 1) : snapshot3D(2, 2);   // عالية: 2× بتنعيم — سريعة: لقطة فورية
   } catch (e) { data = null; }
   if (!data) { try { data = snapshot3D(1, 1); } catch (e) { data = null; } }   // خطة بديلة لو الرندر العالي فشل
   busy(false);
@@ -4266,7 +4266,7 @@ async function clientExport() {
   if (!p) return;
   toast('بنجهّز ملف العميل...', 4000);
   const paper = { w: 210, h: 297 };
-  // ١) صورة المنظور
+  // 1) صورة المنظور
   let shot = null;
   try {
     if (!isOpen()) {
@@ -4278,7 +4278,7 @@ async function clientExport() {
     shot = snapshot3D(2);
   } catch (e) { shot = null; }
 
-  const dateStr = new Date().toLocaleDateString('ar-EG', { dateStyle: 'long' });
+  const dateStr = new Date().toLocaleDateString('ar-EG-u-nu-latn', { dateStyle: 'long' });
   const info = p.info || {};
   const q = computeQuote(p);
   const cur = (p.settings && p.settings.currency) || q.currency || 'ج.م';
@@ -4501,12 +4501,12 @@ function stockModal() {
       <p class="hintline">الرصيد بيتخصم لما تنفّذ المشروع · التكلفة بتتحسب من أسعارك إنت مش من معامل تقديري${lastDeduct ? ` · آخر خصم: ${escapeHtml(lastDeduct)}` : ''}</p>
       ${shortageLine(cost)}
       <div class="br-section">
-        <h4>١) رصيد ألواح</h4>
+        <h4>1) رصيد ألواح</h4>
         <table class="qtable"><thead><tr><th>المادة</th><th>السماكة</th><th>المقاس</th><th>العدد</th><th>سعر اللوح</th><th></th></tr></thead>
           <tbody>${panelRows || '<tr><td colspan="6" class="num" style="color:#8A9099">مفيش رصيد مسجّل — أضف من تحت</td></tr>'}</tbody></table>
         <div class="grid2 ws-grid" style="margin-top:8px">
           <label class="field"><span>المادة</span><select id="stkMat">${MATERIALS.map((m) => `<option value="${m}">${m}</option>`).join('')}</select></label>
-          <label class="field"><span>السماكة (مم)</span><select id="stkThk"><option value="18">١٨</option><option value="16">١٦</option><option value="12">١٢</option><option value="6">٦</option><option value="3">٣</option></select></label>
+          <label class="field"><span>السماكة (مم)</span><select id="stkThk"><option value="18">18</option><option value="16">16</option><option value="12">12</option><option value="6">6</option><option value="3">3</option></select></label>
           <label class="field"><span>المقاس</span><select id="stkSize">${SHEET_SIZES.map((x) => `<option value="${x.key}">${x.label}</option>`).join('')}</select></label>
           <label class="field"><span>عدد الألواح</span><input type="number" id="stkQty" value="0" min="0" inputmode="numeric"></label>
           <label class="field"><span>سعر اللوح (${cur})</span><input type="number" id="stkPrice" value="0" min="0" inputmode="numeric"></label>
@@ -4514,7 +4514,7 @@ function stockModal() {
         <button class="btn ghost small" id="stkAddPanel">+ إضافة / شراء ألواح</button>
       </div>
       <div class="br-section">
-        <h4>٢) رصيد اكسسوار</h4>
+        <h4>2) رصيد اكسسوار</h4>
         <table class="qtable"><thead><tr><th>الصنف</th><th>العدد</th><th>سعر الوحدة</th><th></th></tr></thead>
           <tbody>${accRows || '<tr><td colspan="4" class="num" style="color:#8A9099">مفيش رصيد مسجّل</td></tr>'}</tbody></table>
         <div class="grid2 ws-grid" style="margin-top:8px">
@@ -4525,14 +4525,14 @@ function stockModal() {
         <button class="btn ghost small" id="stkAddAcc">+ إضافة / شراء اكسسوار</button>
       </div>
       <div class="br-section">
-        <h4>٣) مصنعية (اختيارية)</h4>
+        <h4>3) مصنعية (اختيارية)</h4>
         <div class="grid2 ws-grid">
           <label class="field"><span>لكل لوح (${cur})</span><input type="number" id="stkLabPanel" value="${s.labour.perPanel}" min="0" inputmode="numeric"></label>
           <label class="field"><span>لكل وحدة (${cur})</span><input type="number" id="stkLabUnit" value="${s.labour.perUnit}" min="0" inputmode="numeric"></label>
         </div>
       </div>
       <div class="br-section">
-        <h4>٤) تكلفة المشروع الحالي</h4>
+        <h4>4) تكلفة المشروع الحالي</h4>
         <table class="qtable"><thead><tr><th>البند</th><th>التفصيل</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
           <tbody>${costRows || '<tr><td colspan="5" class="num" style="color:#8A9099">مفيش بنود</td></tr>'}</tbody></table>
         <table class="qtable" style="margin-top:8px"><tbody>
@@ -4611,7 +4611,7 @@ function costPage() {
   return `<div style="width:210mm;min-height:297mm;background:#fff;padding:9mm;box-sizing:border-box;font:9pt system-ui,sans-serif;color:#1b1b1b">
     <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.5mm solid #333;padding-bottom:2mm;margin-bottom:2.5mm">
       <div style="font-weight:700;font-size:14pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
-      <div style="font-size:9pt">${new Date().toLocaleDateString('ar-EG')}</div>
+      <div style="font-size:9pt">${new Date().toLocaleDateString('ar-EG-u-nu-latn')}</div>
     </div>
     <div style="font-weight:700;font-size:12pt;margin-bottom:1mm">ورقة تكلفة داخلية</div>
     <div style="font-size:8.5pt;color:#333;margin-bottom:3mm">داخلية — متطلعش للعميل · المشروع: ${escapeHtml(p.name || 'مشروع')} · العملة: ${cur}</div>
