@@ -94,6 +94,7 @@ export function unitPanels(u, project) {
   const D = num(u && u.depth, t.depth || 60);
   const H = num(u && u.height, t.height || 85);
   const T = TH.body;
+  const backT = st.backThk ? (Number(st.backThk) / 10) : TH.back;   // سماكة الظهر من إعدادات المشروع (مم → سم)
   const inner = round1(W - 2 * T);      // بين الجوانب
   const isWall = u && (u.type === 'wall' || u.type === 'cornerWall' || u.type === 'cornerWall45');
   const type = (u && u.type) || 'base';
@@ -126,7 +127,7 @@ export function unitPanels(u, project) {
   }
 
   // الظهر (٦ مم) — بين الجوانب وفوق الأرضية
-  push({ key: 'back', name: 'ظهر', len: inner, wid: round1(H - T), thk: TH.back, edges: [false, false, false, false], mat: mat });
+  push({ key: 'back', name: 'ظهر', len: inner, wid: round1(H - T), thk: backT, edges: [false, false, false, false], mat: mat });
 
   // ——— الواجهات ———
   if (type === 'drawers' || drawers > 0) {
@@ -153,7 +154,7 @@ export function unitPanels(u, project) {
     push({ key: 'dbox_side', name: 'جانب درج داخلي', len: boxD, wid: boxH, thk: TH.drawerBox, edges: [true, false, false, false], qty: 2 * n });
     push({ key: 'dbox_front', name: 'وش درج داخلي', len: round1(boxW - 2 * TH.drawerBox), wid: boxH, thk: TH.drawerBox, edges: [true, false, false, false], qty: n });
     push({ key: 'dbox_back', name: 'ظهر درج داخلي', len: round1(boxW - 2 * TH.drawerBox), wid: boxH, thk: TH.drawerBox, edges: [false, false, false, false], qty: n });
-    push({ key: 'dbox_base', name: 'قاع درج داخلي', len: round1(boxW - 2 * TH.drawerBox), wid: round1(boxD - TH.drawerBox), thk: TH.back, edges: [false, false, false, false], qty: n });
+    push({ key: 'dbox_base', name: 'قاع درج داخلي', len: round1(boxW - 2 * TH.drawerBox), wid: round1(boxD - TH.drawerBox), thk: backT, edges: [false, false, false, false], qty: n });
   } else {
     const leaves = doorLeaves(u);
     const doorH = round1(H - 0.3);

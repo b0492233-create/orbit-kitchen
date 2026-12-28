@@ -873,6 +873,12 @@ function refreshQuote() {
       <td class="num"><input type="number" inputmode="numeric" min="0" step="50" value="${Math.round(r.price)}" data-decorprice="${r.key}"></td>
       <td class="num">${money(r.total)}</td>
     </tr>`).join('');
+  const fittingRows = (q.fittingRows || []).map(r => `
+    <tr>
+      <td><span class="nm">${r.label}</span><span class="sub">${r.sub || ''}</span></td>
+      <td class="num"><input type="number" inputmode="numeric" min="0" step="10" value="${Math.round(r.price)}" data-fittingprice="${r.key}"></td>
+      <td class="num">${money(r.total)}</td>
+    </tr>`).join('');
   const extraRows = q.extraRows.map(r => `
     <tr>
       <td><span class="nm">${escapeHtml(r.label)}</span><span class="sub">${r.count} ×</span></td>
@@ -887,6 +893,7 @@ function refreshQuote() {
         ${specialRows}
         ${linearRows}
         ${decorRows}
+        ${fittingRows}
         ${extraRows}
         <tr class="total"><td>الإجمالي</td><td class="num cur">${cur}</td><td class="num">${money(q.total)}</td></tr>
       </tbody>
@@ -2554,8 +2561,17 @@ function nestingPage() {
     const a = alt[i];
     const areaA = g.sheetCount * SHEETS[0].w * SHEETS[0].h;
     const areaB = a.sheetCount * SHEETS[1].w * SHEETS[1].h;
-    return { mat: g.mat, thk: g.thk, pick: areaB < areaA ? SHEETS[1].label : SHEETS[0].label, save: Math.round((1 - Math.min(areaA, areaB) / Math.max(areaA, areaB)) * 1000) / 10 };
+    const useB = areaB < areaA;
+    return {
+      mat: g.mat, thk: g.thk,
+      pick: useB ? SHEETS[1].label : SHEETS[0].label,
+      sheets: useB ? a.sheetCount : g.sheetCount,
+      used: g.usedArea,
+      area: (useB ? areaB : areaA) / 100,
+    };
   });
+  const bestTotal = bestPer.reduce((x, b) => ({ sheets: x.sheets + b.sheets, used: x.used + b.used, area: x.area + b.area }), { sheets: 0, used: 0, area: 0 });
+  const bestUsePct = bestTotal.area ? Math.round((bestTotal.used / bestTotal.area) * 1000) / 10 : 0;
   const totals = res.reduce((a, g) => ({ sheets: a.sheets + g.sheetCount, used: a.used + g.usedArea, area: a.area + g.sheetArea }), { sheets: 0, used: 0, area: 0 });
   const altTotals = alt.reduce((a, g) => ({ sheets: a.sheets + g.sheetCount, used: a.used + g.usedArea, area: a.area + g.sheetArea }), { sheets: 0, used: 0, area: 0 });
   const pct = (u, a) => (a ? Math.round((1 - u / a) * 1000) / 10 : 0);
@@ -2595,7 +2611,7 @@ function nestingPage() {
       <tbody>${summaryRows}</tbody>
     </table>
     <div style="font-size:8.5pt;margin-bottom:1mm"><b>لو غيّرنا مقاس اللوح إلى ${SHEETS[1].label}:</b> ${altTotals.sheets} لوح · استغلال ${Math.round(altTotals.used / altTotals.area * 1000) / 10}% · هالك ${pct(altTotals.used, altTotals.area)}% · مساحة ألواح ${Math.round(altTotals.area * 100) / 100} م² (${totals.sheets > altTotals.sheets ? 'أوفر بـ' + (totals.sheets - altTotals.sheets) + ' لوح' : 'مش أوفر'})</div>
-    <div style="font-size:8.5pt;margin-bottom:2mm"><b>الأنسب لكل مادة:</b> ${bestPer.map((b) => `${b.mat} ${b.thk * 10}مم → ${b.pick}`).join(' · ')}</div>
+    <div style="font-size:8.5pt;margin-bottom:2mm"><b>الأنسب لكل مادة:</b> ${bestPer.map((b) => `${b.mat} ${b.thk * 10}مم → ${b.pick} (${b.sheets} لوح)`).join(' · ')} — <b>الإجمالي بأفضل مقاس: ${bestTotal.sheets} لوح · استغلال ${bestUsePct}% · ${Math.round(bestTotal.area * 100) / 100} م²</b></div>
     <div style="font-size:8pt;color:#555;margin-bottom:3mm">الترتيب: أسفل-يسار (skyline) · فاصل قص ٦ مم · اتجاه العرق محترم (القطع اللي عليها عرق مابتتلفّش)</div>
     ${sheetsHTML}
     <div style="font-size:8pt;color:#555;margin-top:3mm">راجع اتجاه العرق والتشطيب قبل القص · الهالك محسوب على مساحة اللوح كاملة</div>
@@ -2809,6 +2825,13 @@ function settingsModal() {
         <button class="btn ghost small" id="brDel">حذف</button>
       </div>
       <label class="field"><span>اسم الشركة</span><input type="text" id="brCompany" value="${escapeHtml(brand().company)}" placeholder="مثال: أوربت تِك"></label>
+      <label class="field"><span>سماكة الظهر (مم)</span>
+        <select id="setBackThk">
+          <option value="6"${(Number((state.project.settings || {}).backThk) || 6) === 6 ? ' selected' : ''}>٦ مم</option>
+          <option value="3"${Number((state.project.settings || {}).backThk) === 3 ? ' selected' : ''}>٣ مم</option>
+          <option value="10"${Number((state.project.settings || {}).backThk) === 10 ? ' selected' : ''}>١٠ مم</option>
+        </select>
+      </label>
       <div class="field"><span>اللوجو</span>
         <div style="display:flex;align-items:center;gap:8px;flex:1">
           ${brand().logo ? `<img src="${brand().logo}" style="height:34px;width:auto;max-width:90px;object-fit:contain;border:1px solid var(--line);border-radius:8px;padding:3px;background:#fff">` : '<span class="hintline" style="margin:0">مفيش لوجو</span>'}
@@ -2909,6 +2932,13 @@ function settingsModal() {
       if (b.prices) { state.project.prices = Object.assign({}, b.prices); state.dirty = true; }
       if (Array.isArray(b.catalog)) { state.project.catalog = JSON.parse(JSON.stringify(b.catalog)); state.dirty = true; }
       toast('البروفايل اتحدد — اضغط حفظ');
+    });
+    const bthk = $('#setBackThk');
+    if (bthk) bthk.addEventListener('change', () => {
+      state.project.settings = state.project.settings || {};
+      state.project.settings.backThk = Number(bthk.value) || 6;
+      state.dirty = true;
+      toast(`سماكة الظهر بقت ${bthk.value} مم — قائمة الألواح والتخطيط هيتحدّثوا`);
     });
     const save = $('#brSave');
     if (save) save.addEventListener('click', () => {

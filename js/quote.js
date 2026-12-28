@@ -90,6 +90,28 @@ export function computeQuote(project) {
     const price = r.price > 0 ? r.price : 0;
     return { ...r, price, total: r.count * price };
   });
+  // ——— أرجل وفيلر كبنود منفصلة ———
+  const fittingRows = [];
+  const floorCount = project.units.filter(u => !['wall', 'cornerWall', 'cornerWall45'].includes(u.type)).length;
+  const legPrice = Number(prices.legs) || 0;
+  if (floorCount && legPrice > 0) {
+    fittingRows.push({ key: 'legs', label: 'أرجل', sub: `${floorCount * 4} قطعة`, count: floorCount * 4, price: legPrice, total: floorCount * 4 * legPrice });
+  }
+  let fillerCm = 0;
+  let fillerCount = 0;
+  for (const w of (project.room.walls || [])) {
+    const us = project.units.filter(u => u.wallId === w.id).sort((a, b) => (a.offset || 0) - (b.offset || 0));
+    if (!us.length) continue;
+    const left = Number(us[0].offset) || 0;
+    const last = us[us.length - 1];
+    const right = (Number(w.len) || 0) - ((Number(last.offset) || 0) + (Number(last.width) || 0));
+    for (const g of [left, right]) if (g >= 2 && g <= 12) { fillerCm += g; fillerCount += 1; }
+  }
+  const fillerPrice = Number(prices.filler) || 0;
+  if (fillerCount && fillerPrice > 0) {
+    fittingRows.push({ key: 'filler', label: 'فيلر', sub: `${fillerCount} قطعة · ${Math.round(fillerCm)} سم`, count: fillerCount, price: fillerPrice, total: Math.round((fillerCm / 100) * fillerPrice) });
+  }
+
   // أصناف تسعير فقط
   const extraRows = (project.extras || []).map(e => ({
     key: e.id, label: e.name || (LANG === 'en' ? 'Item' : 'بند'), count: Number(e.qty) || 1, price: Number(e.price) || 0, total: (Number(e.qty) || 1) * (Number(e.price) || 0),
@@ -109,9 +131,10 @@ export function computeQuote(project) {
   const total = rows.reduce((s, r) => s + r.total, 0) + specialRows.reduce((s, r) => s + r.total, 0)
     + linearRows.reduce((s, r) => s + r.total, 0)
     + decorRows.reduce((s, r) => s + r.total, 0)
+    + fittingRows.reduce((s, r) => s + r.total, 0)
     + extraRows.reduce((s, r) => s + r.total, 0);
   return {
-    rows, specialRows, linearRows, decorRows, extraRows,
+    rows, specialRows, linearRows, decorRows, fittingRows, extraRows,
     top: { meters: topMeters, price: topPrice, total: topTotal },
     includeTop: enabledLinears.top,
     currency: prices.currency || 'ج.م',

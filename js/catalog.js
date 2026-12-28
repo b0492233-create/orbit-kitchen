@@ -146,6 +146,8 @@ export function powerSockets(project) {
 }
 
 export const DEFAULT_PRICES = {
+  legs: 30,        // سعر الرجل (قطعة)
+  filler: 600,     // سعر الفيلر (متر طولي)
   base: 3200,   // سعر المتر الطولي للوحدة الأرضية
   drawers: 3600, // سعر المتر الطولي لوحدة الأدراج (بمقابضها)
   wall: 2400,   // سعر المتر الطولي للوحدة العلوية
