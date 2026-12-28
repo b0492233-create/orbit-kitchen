@@ -420,7 +420,31 @@ function deleteUnit(id) {
   const i = state.project.units.findIndex(u => u.id === id);
   if (i < 0) return;
   pushHistory();
+  const u = state.project.units[i];
   state.project.units.splice(i, 1);
+  // الأجهزة/التجهيزات اللي كانت على القطعة دي بتتمسح معاها (مش تفضل معلقة في الهوا)
+  const x0 = Number(u.offset) || 0, x1 = x0 + (Number(u.width) || 0);
+  const gone = [];
+  state.project.decor = (state.project.decor || []).filter(d => {
+    if (d.wallId !== u.wallId) return true;
+    const def = decorDef(d);
+    if (!def) return true;
+    const c = (Number(d.offset) || 0) + (Number(def.w) || 0) / 2;
+    if (c < x0 || c > x1) return true;
+    gone.push(def.label || d.type);
+    return false;
+  });
+  if (state.selection && state.selection.id === id) state.selection = null;
+  state.dirty = true;
+  commit();
+  if (gone.length) toast(`اتمسح مع القطعة: ${gone.join('، ')} — تراجع بـCtrl+Z لو مش قاصد`, 3200);
+}
+
+function deleteDecor(id) {
+  const i = (state.project.decor || []).findIndex(d => d.id === id);
+  if (i < 0) return;
+  pushHistory();
+  state.project.decor.splice(i, 1);
   if (state.selection && state.selection.id === id) state.selection = null;
   state.dirty = true;
   commit();
@@ -441,7 +465,10 @@ function duplicateUnit(id) {
 /* ---------------- سجل التعديلات ---------------- */
 function pushHistory() {
   state.lastPush = Date.now();
-  state.history.push(JSON.stringify({ room: state.project.room, units: state.project.units, prices: state.project.prices, includeTop: state.project.includeTop }));
+  state.history.push(JSON.stringify({
+    room: state.project.room, units: state.project.units, prices: state.project.prices,
+    includeTop: state.project.includeTop, decor: state.project.decor || [], openings: state.project.openings || [],
+  }));
   if (state.history.length > 40) state.history.shift();
 }
 function undo() {
@@ -452,6 +479,8 @@ function undo() {
   state.project.units = o.units;
   state.project.prices = o.prices;
   state.project.includeTop = o.includeTop;
+  if (o.decor) state.project.decor = o.decor;
+  if (o.openings) state.project.openings = o.openings;
   state.selection = null;
   commit();
   toast('تم التراجع');
@@ -1224,6 +1253,38 @@ function bindUI() {
     }
     toast('تمت إضافة ' + c.code);
   });
+  // كليك يمين على المسقط/الواجهة → قائمة مختصرة فيها حذف
+  const closeCtx = () => { const m = document.getElementById('ctxMenu'); if (m) m.remove(); };
+  $('#canvas2d').addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    closeCtx();
+    const hit = plan.pickAt(e.clientX, e.clientY);
+    if (!hit || (hit.kind !== 'unit' && hit.kind !== 'decor')) return;
+    select({ kind: hit.kind, id: hit.id });
+    const isUnit = hit.kind === 'unit';
+    const m = document.createElement('div');
+    m.id = 'ctxMenu';
+    m.className = 'ctxmenu';
+    m.style.left = `${Math.min(e.clientX, window.innerWidth - 190)}px`;
+    m.style.top = `${Math.min(e.clientY, window.innerHeight - 120)}px`;
+    m.innerHTML = isUnit
+      ? `<button data-ctx="del">حذف القطعة</button><button data-ctx="dup">تكرار</button><button data-ctx="cancel">إلغاء</button>`
+      : `<button data-ctx="del">حذف الجهاز/التجهيز</button><button data-ctx="cancel">إلغاء</button>`;
+    document.body.appendChild(m);
+    m.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-ctx]');
+      if (!b) return;
+      const act = b.dataset.ctx;
+      closeCtx();
+      if (act === 'del') { if (isUnit) deleteUnit(hit.id); else deleteDecor(hit.id); }
+      else if (act === 'dup' && isUnit) duplicateUnit(hit.id);
+    });
+  });
+  document.addEventListener('pointerdown', (e) => {
+    const m = document.getElementById('ctxMenu');
+    if (m && !m.contains(e.target)) m.remove();
+  }, true);
+
   $('#myCatalog').addEventListener('contextmenu', (e) => {
     const b = e.target.closest('[data-myitem]');
     if (!b) return;
@@ -1268,9 +1329,16 @@ function bindUI() {
     $('#customH').value = t.height;
   });
 
-  $('#unitList').addEventListener('click', (e) => {
+  // حذف القطعة من أي مكان فيه [data-del-unit] (لوحة التعديل أو قائمة الوحدات)
+  document.addEventListener('click', (e) => {
     const del = e.target.closest('[data-del-unit]');
-    if (del) { deleteUnit(del.dataset.delUnit); return; }
+    if (!del) return;
+    e.preventDefault();
+    e.stopPropagation();
+    deleteUnit(del.dataset.delUnit);
+  }, true);
+
+  $('#unitList').addEventListener('click', (e) => {
     const dup = e.target.closest('[data-dup]');
     if (dup) { duplicateUnit(dup.dataset.dup); return; }
     const row = e.target.closest('[data-unit]');

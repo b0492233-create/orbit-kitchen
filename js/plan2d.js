@@ -859,6 +859,32 @@ export class PlanView {
     return best ? best.wall : null;
   }
 
+  // اللي تحت الماوس بالظبط (للقيام اليمين والقائمة المختصرة)
+  pickAt(clientX, clientY) {
+    if (!this.project) return null;
+    const p = this.local({ clientX, clientY });
+    const world = this.s2w(p.x, p.y);
+    if (this.mode === 'elevation') {
+      const wall = this.currentWall();
+      if (!wall) return null;
+      const u = this.project.units.slice().reverse().find(u => {
+        if (u.wallId !== wall.id) return false;
+        const t = TYPES[u.type] || TYPES.base;
+        const yB = isWallUnit(u) ? WALL_UNIT_ALT : 0;
+        const yT = yB + (isWallUnit(u) ? t.height : (Number(u.height) || t.height));
+        return world.x >= u.offset && world.x <= u.offset + u.width && world.y >= yB && world.y <= yT;
+      });
+      return u ? { kind: 'unit', id: u.id } : null;
+    }
+    const unit = this.hitUnit(world);
+    if (unit) return { kind: 'unit', id: unit.id };
+    const dec = this.hitDecor(world);
+    if (dec) return { kind: 'decor', id: dec.id };
+    const wall = this.hitWall(world);
+    if (wall) return { kind: 'wall', id: wall.id };
+    return null;
+  }
+
   onDown(e) {
     if (!this.project) return;
     try { this.canvas.setPointerCapture(e.pointerId); } catch (err) { /* pointer ملغي */ }

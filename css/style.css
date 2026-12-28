@@ -487,3 +487,9 @@ input:focus,select:focus{outline:2px solid var(--accent-soft);border-color:var(-
 .drhead strong{font-size:14px}
 .drhead span{font-size:11px;color:#7a7268}
 .drh{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+
+/* قائمة الكليك اليمين */
+.ctxmenu{position:fixed;z-index:9999;min-width:170px;background:#fff;border:1px solid var(--line-2);border-radius:10px;box-shadow:0 12px 30px rgba(30,24,16,.18);padding:6px;display:flex;flex-direction:column;gap:2px}
+.ctxmenu button{border:0;background:none;text-align:right;padding:9px 10px;border-radius:7px;font:600 13.5px system-ui,sans-serif;color:#2b2620;cursor:pointer}
+.ctxmenu button:hover{background:#f2efe9}
+.ctxmenu button[data-ctx="del"]{color:#a4362a}
