@@ -471,7 +471,9 @@ function refreshRoom() {
     sList.innerHTML = syms.length ? syms.map(sy => {
       const wall = p.room.walls.find(w => w.id === sy.wallId) || {};
       return `<div class="wall-row" data-symbol="${sy.id}">
-        <span class="wall-tag">${SYM[sy.type]}</span>
+        <select class="wall-tag" data-sy="type" title="نوع الرمز" style="font-weight:600">
+          ${Object.keys(SYM).map(t => `<option value="${t}"${t === sy.type ? ' selected' : ''}>${SYM[t]}</option>`).join('')}
+        </select>
         <div class="wall-inputs">
           <label>على ${escapeHtml(wall.name || 'الحيطة')}<input type="number" inputmode="numeric" step="5" value="${Math.round(sy.offset)}" data-sy="offset"></label>
           <label>الارتفاع<input type="number" inputmode="numeric" step="5" value="${Math.round(sy.height)}" data-sy="height"></label>
@@ -992,9 +994,23 @@ function bindUI() {
     const wall = state.geo.walls.find(w => w.id === state.wallId) || state.geo.walls[0];
     if (!wall) return;
     pushHistory();
-    state.project.symbols.push({ id: uid(), wallId: wall.id, type: 'socket', offset: 50, height: 110 });
+    // نحط الرمز الجديد في أول مسافة فاضية على الحيطة بدل ما يتراكب على اللي قبله
+    const onWall = state.project.symbols.filter(x => x.wallId === wall.id).map(x => Number(x.offset) || 0).sort((a, b) => a - b);
+    let pos = 50;
+    while (onWall.some(o => Math.abs(o - pos) < 30) && pos < wall.len - 20) pos += 40;
+    state.project.symbols.push({ id: uid(), wallId: wall.id, type: 'socket', offset: Math.max(0, Math.min(wall.len - 20, pos)), height: 110 });
     state.dirty = true;
     commit();
+  });
+
+  $('#symbolList').addEventListener('change', (e) => {
+    if (e.target && e.target.dataset && e.target.dataset.sy === 'type') {
+      const row = e.target.closest('[data-symbol]');
+      const sy = row && state.project.symbols.find(x => x.id === row.dataset.symbol);
+      if (sy && ['socket', 'water', 'gas', 'switch'].includes(e.target.value)) {
+        pushHistory(); sy.type = e.target.value; state.dirty = true; commit();
+      }
+    }
   });
 
   $('#symbolList').addEventListener('input', (e) => {
@@ -1002,6 +1018,11 @@ function bindUI() {
     if (!row || !e.target.dataset.sy) return;
     const sy = state.project.symbols.find(x => x.id === row.dataset.symbol);
     if (!sy) return;
+    if (e.target.dataset.sy === 'type') {
+      const t = e.target.value;
+      if (['socket', 'water', 'gas', 'switch'].includes(t)) { pushHistory(); sy.type = t; state.dirty = true; commit(); }
+      return;
+    }
     const v = Number(e.target.value);
     if (!isFinite(v)) return;
     if (e.target.dataset.sy === 'offset') sy.offset = Math.max(0, Math.round(v / 5) * 5);

@@ -75,8 +75,8 @@ export function planSVG(project, geo, { paper, scale, lang }) {
     const py = wall.a.y + wall.dir.y * (Number(sy.offset) || 0) + wall.normal.y * 4;
     const col = SYM_COLOR[sy.type] || '#c0392b';
     const X = (px - bb.minX + margin).toFixed(2), Y = (py - bb.minY + margin).toFixed(2);
-    const r1 = (2.6 / k), r2 = (1.15 / k), sw = (0.4 / k), fsS = (2.8 / k);
-    parts.push(`<g transform="translate(${X} ${Y})"><circle r="${r1.toFixed(2)}" fill="#fff" stroke="${col}" stroke-width="${sw.toFixed(2)}"/><circle r="${r2.toFixed(2)}" fill="${col}"/><text x="${(r1 * 1.35).toFixed(2)}" y="${(fsS * 0.36).toFixed(2)}" font-size="${fsS.toFixed(2)}" font-weight="600" fill="${col}" stroke="#fff" stroke-width="${(0.45 / k).toFixed(2)}" paint-order="stroke">${esc(SYM_LABEL[sy.type] || '')}</text></g>`);
+    const r1 = (3.0 / k), r2 = (1.3 / k), sw = (0.45 / k);
+    parts.push(`<g transform="translate(${X} ${Y})"><circle r="${r1.toFixed(2)}" fill="#fff" stroke="${col}" stroke-width="${sw.toFixed(2)}"/><circle r="${r2.toFixed(2)}" fill="${col}"/></g>`);
   }
 
   // المقاسات — كل مقاس مرة واحدة، بره الحيطة، بخط مقروء من متر
