@@ -171,8 +171,8 @@ input:focus,select:focus{outline:2px solid var(--accent-soft); border-color:var(
 }
 .wall-chips .chip{box-shadow:var(--shadow);background:rgba(255,253,250,.96);white-space:nowrap}
 .wall-chips .chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
-.hud{position:absolute; inset-inline-end:12px; bottom:46px; display:flex; flex-direction:column; gap:4px; z-index:3}
-.hud button{
+.hud{position:absolute; inset-inline-end:12px; bottom:46px; display:flex; flex-direction:column; gap:4px; z-index:9; pointer-events:auto}
+.hud button{touch-action:manipulation;
   width:38px;height:38px;border-radius:12px;background:rgba(255,253,250,.96);border:1px solid var(--line);
   font-size:var(--fs-lg);font-weight:700;box-shadow:var(--shadow);display:grid;place-items:center;
 }

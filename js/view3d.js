@@ -462,14 +462,22 @@ export function open3D(container, project, geo, opts = {}) {
       mat.needsUpdate = true;
       doorMat.needsUpdate = true;
     }
+    // الباب لازم يكون مصمت زي الوحدة بالظبط — ممنوع أي شفافية/transmission
+    doorMat.transparent = false;
+    doorMat.opacity = 1;
+    doorMat.depthWrite = true;
+    doorMat.side = THREE.FrontSide;
+    doorMat.alphaTest = 0;
+    if ('transmission' in doorMat) { doorMat.transmission = 0; doorMat.thickness = 0; }
+    doorMat.needsUpdate = true;
     // أدراج: الوش بيتقسم على عدد الأدراج بدل باب واحد
     const drRows = drawerRows(u, t, project);
-    if (!drRows.length) {
-    // ضلف الباب: كل ضلفة قطعة منفصلة بفاصل واضح (مش سطح واحد ملزوق)
     // اتجاه الوش: الوحدة مركّبة على خط الحيط+نص العمق، فالوش بيطلع في اتجاه -z المحلي
     const F = -1;
     const dOff = F * (d / 2 + 1.1);
     const unitPivots = [];
+    if (!drRows.length) {
+    // ضلف الباب: كل ضلفة قطعة منفصلة بفاصل واضح (مش سطح واحد ملزوق)
     if (showFronts) {
     const faceH = Math.max(4, h - PLINTH - 6);
     const leaves3d = doorLeaves(u);
@@ -608,11 +616,13 @@ export function open3D(container, project, geo, opts = {}) {
       hb.rotation.copy(mesh.rotation);
       hb.castShadow = true;
       group.add(hb);
+      front.attach(hb);   // المقبض بيتسحب مع الدرج
       // فاصل رفيع بين الأدراج
       const sm = new THREE.Mesh(new THREE.BoxGeometry(Math.max(4, w - 4), 0.7, 0.6), M.__seam || (M.__seam = new THREE.MeshStandardMaterial({ color: '#2a231c', roughness: 0.85 })));
       sm.position.copy(front.position); sm.position.y = yBase + r.y1 - 0.35;
       sm.rotation.copy(mesh.rotation);
       group.add(sm);
+      front.attach(sm);
     }
 
     // AO رفيع بين الوحدة والحيطة (تدرّج رمادي على ظهر الوحدة)

@@ -7,7 +7,7 @@ import { TYPES, TYPE_ORDER, CORNER_ORDER, DEFAULT_PRICES, LINEARS, DECOR, EDGE_P
 import { computeQuote } from './quote.js';
 import { toDisplay, toCm, fmtLen, fmtArea as fmtAreaU } from './units.js';
 import { drawerCount, drawerRows, drawerBand, equalHeights, DRAWER_MAX } from './drawers.js';
-import { unitPanels, projectPanels, panelsSummary, edgeText, edgeBandTotals, panelList, MATERIALS, FINISHES, TH } from './panels.js';
+import { unitPanels, projectPanels, panelsSummary, edgeText, edgeBandTotals, panelList, MATERIALS, FINISHES, TH, shelfPlan } from './panels.js';
 import { nestGroups, packBest, SHEETS } from './nesting.js';
 import { listOffcuts, addOffcut, removeOffcut, clearOffcuts, leftoversFromSheets, consumeOffcuts } from './offcuts.js';
 import { getWorkshop, resetWorkshop, SHEET_SIZES, ASSEMBLY, sheetOf } from './workshop.js';
@@ -150,6 +150,17 @@ function normalize(p) {
     width: Math.max(10, Number(u.width) || TYPES[u.type].widths[0]),
     depth: Math.max(10, Number(u.depth) || TYPES[u.type].depth),
     height: Math.max(10, Number(u.height) || TYPES[u.type].height),
+    // خصائص كانت بتضيع مع الحفظ/التحميل (الأدراج والرفوف واللون والأرجل)
+    drawers: u.drawers == null
+      ? (u.type === 'drawers' ? Math.max(1, Math.min(4, Math.round(Number(TYPES[u.type].drawers) || 3))) : undefined)
+      : Math.max(0, Math.min(4, Math.round(Number(u.drawers) || 0))),
+    drawerH: Array.isArray(u.drawerH) ? u.drawerH.slice(0, 4).map(Number) : undefined,
+    shelves: u.shelves == null ? undefined : Math.max(0, Math.min(6, Math.round(Number(u.shelves) || 0))),
+    shelfHeights: Array.isArray(u.shelfHeights) ? u.shelfHeights.map(Number) : undefined,
+    color: u.color || undefined,
+    legs: !!u.legs,
+    glass: !!u.glass,
+    price: Number(u.price) || 0,
   }));
   q.prices = Object.assign({}, DEFAULT_PRICES, q.prices || {});
   q.includeTop = q.includeTop !== false;
@@ -216,7 +227,10 @@ function demoProject() {
   });
   // صف أرضي: ثلاجة في الأول، ثم وحدات، ثم غسالة أطباق وفريزر وغسالة
   add('base', w1, 0, 60);
-  add('base', w1, 60, 60);
+  // وحدة أدراج للاختبار (٣ أدراج) — عشان سحب الأدراج يبان في المشهد التجريبي
+  const du = { id: uid(), type: 'drawers', wallId: w1, offset: 60, width: 60, depth: TYPES.drawers.depth, height: TYPES.drawers.height };
+  du.drawers = 3;
+  p.units.push(du);
   add('base', w1, 120, 80);
   // وحدات علوية فوق الصف (ما عدا فوق الشفاط)
   add('wall', w1, 0, 60);
@@ -845,6 +859,16 @@ function refreshEditor() {
       <label>عدد الأدراج<select data-u="drawers">${Array.from({ length: DRAWER_MAX + 1 }, (_, n) => `<option value="${n}"${drawerCount(sel) === n ? ' selected' : ''}>${n === 0 ? 'مفيش' : n}</option>`).join('')}</select></label>
       ${drawerCount(sel) ? `<div class="drh">${drawerRows(sel, TYPES[sel.type], p).slice().reverse().map((r, k) => `<label>ارتفاع الدرج ${drawerCount(sel) - k} (${unitsOf()})<input type="number" inputmode="numeric" step="1" value="${Math.round(toDisplay(r.h, state.units) * 10) / 10}" data-dh="${drawerCount(sel) - 1 - k}"></label>`).join('')}</div>` : ''}
     </div>
+    ${(() => {
+      const sYs = shelfPlan(sel, TYPES[sel.type], p);
+      const cur = Number(sel.shelves);
+      const shown = Number.isFinite(cur) && cur >= 0 ? cur : sYs.length;
+      return `<div class="drwrap">
+      <div class="drhead"><strong>الرفوف</strong><span>${shown ? 'بتترسم جوّه الوحدة وبتدخل قائمة القطع' : 'مفيش رفوف'}</span></div>
+      <label>عدد الرفوف<select data-u="shelves">${[0, 1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}"${shown === n ? ' selected' : ''}>${n === 0 ? 'مفيش' : n}</option>`).join('')}</select></label>
+      ${sYs.length ? `<div class="drh">${sYs.slice().reverse().map((y, k) => `<label>ارتفاع الرف ${sYs.length - k} من الأرضية (${unitsOf()})<input type="number" inputmode="numeric" step="1" value="${Math.round(toDisplay(y, state.units) * 10) / 10}" data-sh="${sYs.length - 1 - k}"></label>`).join('')}</div>` : ''}
+    </div>`;
+    })()}
     <div class="row nudge">
       <button data-nudge="-10">◀ 10</button>
       <button data-nudge="-5">◀ 5</button>
@@ -1414,6 +1438,15 @@ function bindUI() {
         commit();
         refreshEditor();
         return;
+      } else if (f === 'shelves') {
+        pushHistory();
+        const n = Math.max(0, Math.min(6, Math.round(Number(e.target.value) || 0)));
+        u.shelves = n;
+        delete u.shelfHeights;
+        state.dirty = true;
+        commit();
+        refreshEditor();
+        return;
       } else if (f === 'color') {
         pushHistory();
         u.color = e.target.value;
@@ -1442,6 +1475,24 @@ function bindUI() {
           u.price = v > 0 ? v : null;
         }
       }
+      state.dirty = true;
+      commit();
+      return;
+    }
+    const shEl = e.target.closest('[data-sh]');
+    if (shEl && box) {
+      const sel3 = state.selection;
+      if (!sel3 || sel3.kind !== 'unit') return;
+      const u3 = state.project.units.find((x) => x.id === sel3.id);
+      if (!u3) return;
+      const ys = shelfPlan(u3, TYPES[u3.type], state.project).slice();
+      const idx3 = Number(shEl.dataset.sh);
+      if (ys[idx3] == null) return;
+      const H3 = Number(u3.height) || TYPES[u3.type].height || 85;
+      ys[idx3] = Math.max(8, Math.min(H3 - 4, cv(Number(shEl.value) || 0)));
+      ys.sort((a, b) => a - b);
+      if (Date.now() - state.lastPush > 700) pushHistory();
+      u3.shelfHeights = ys.map((v) => Math.round(v * 10) / 10);
       state.dirty = true;
       commit();
       return;
@@ -1601,10 +1652,25 @@ function bindUI() {
       : (isEn() ? 'Realistic quality' : 'جودة واقعية'));
   });
 
+  // لمس وماوس: بنربط pointerup كمان لأن اللمس على الموبايل مش دايمًا بيولّد click فوق الكانفس
+  const onTap = (el, fn) => {
+    if (!el) return;
+    let last = 0;
+    const run = (e) => {
+      const t = Date.now();
+      if (t - last < 350) return;
+      last = t;
+      if (e && e.cancelable) e.preventDefault();
+      fn();
+    };
+    el.addEventListener('pointerup', run, { passive: false });
+    el.addEventListener('touchend', run, { passive: false });
+    el.addEventListener('click', run);
+  };
   const doorsOpen = $('#btnDoorsOpen');
-  if (doorsOpen) doorsOpen.addEventListener('click', () => { if (window.__okDoors) { window.__okDoors.openAll(); toast('الأبواب والأدراج اتفتحت'); } });
+  onTap(doorsOpen, () => { if (window.__okDoors) { window.__okDoors.openAll(); toast('الأبواب والأدراج اتفتحت'); } });
   const doorsClose = $('#btnDoorsClose');
-  if (doorsClose) doorsClose.addEventListener('click', () => { if (window.__okDoors) { window.__okDoors.closeAll(); toast('الأبواب والأدراج اتقفلت'); } });
+  onTap(doorsClose, () => { if (window.__okDoors) { window.__okDoors.closeAll(); toast('الأبواب والأدراج اتقفلت'); } });
   const frontsBtn = $('#btnFronts');
   if (frontsBtn) frontsBtn.addEventListener('click', () => {
     const st = state.project.settings = state.project.settings || {};
