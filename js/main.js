@@ -3,7 +3,7 @@ window.addEventListener('error', (e) => window.__errs.push(String(e.message || e
 window.addEventListener('unhandledrejection', (e) => window.__errs.push('rejection ' + String(e.reason)));
 
 import { buildRoom, money, fmtM, fmtArea, wallPoint } from './geometry.js';
-import { TYPES, TYPE_ORDER, DEFAULT_PRICES, DECOR, EDGE_PROFILES, typeLabel, setCatalogLang, registerCustomDecor, powerSockets, decorDef, isFloorItem, freeSlots, decorOverlaps } from './catalog.js';
+import { TYPES, TYPE_ORDER, DEFAULT_PRICES, LINEARS, DECOR, EDGE_PROFILES, typeLabel, setCatalogLang, registerCustomDecor, powerSockets, decorDef, isFloorItem, freeSlots, decorOverlaps } from './catalog.js';
 import { computeQuote } from './quote.js';
 import { toDisplay, toCm, fmtLen, fmtArea as fmtAreaU } from './units.js';
 import { setLang, observeDom, currentLanguage } from './i18n.js';
@@ -1169,6 +1169,7 @@ function bindUI() {
   });
 
   $('#btnAddCatalogItem').addEventListener('click', () => catalogItemModal(null));
+  { const bp = $('#btnPrices'); if (bp) bp.addEventListener('click', () => pricesPage()); }
   $('#myCatalog').addEventListener('click', (e) => {
     const b = e.target.closest('[data-myitem]');
     if (!b) return;
@@ -1881,6 +1882,97 @@ function pieceModal() {
   });
 }
 
+
+/* ---------------- صفحة الأصناف والأسعار ---------------- */
+function pricesPage() {
+  const p = state.project;
+  if (!p) return;
+  const prices = Object.assign({}, DEFAULT_PRICES, p.prices || {});
+  const typeRows = TYPE_ORDER.map(t => `<tr><td>${TYPES[t].label}</td>
+      <td class="c"><input type="number" id="pr_${t}" value="${Math.round(Number(prices[t]) || 0)}" step="50" min="0" style="width:120px;padding:6px 8px;border:1px solid #E7E4DE;border-radius:8px"></td></tr>`).join('');
+  const linRows = Object.keys(LINEARS).map(k => `<tr><td>${LINEARS[k].label}</td>
+      <td class="c"><input type="number" id="pl_${k}" value="${Math.round(Number(prices[k]) || 0)}" step="25" min="0" style="width:120px;padding:6px 8px;border:1px solid #E7E4DE;border-radius:8px"></td></tr>`).join('');
+  const items = (p.catalog || []).map((c, i) => `<tr>
+      <td>${escapeHtml(c.code || 'صنف')}</td>
+      <td>${(TYPES[c.type] || {}).label || c.type}</td>
+      <td class="c">${Math.round(c.w)}×${Math.round(c.d)}×${Math.round(c.h)}</td>
+      <td class="c">${money(c.price)}</td>
+      <td class="c"><button class="btn ghost small" data-pedit="${i}">تعديل</button>
+        <button class="btn danger small" data-pdel="${i}">حذف</button></td></tr>`).join('')
+    || `<tr><td colspan="5" class="c" style="color:#8A9099">مفيش أصناف مخصصة لسه — اضغط «+ صنف جديد»</td></tr>`;
+  openModal(`
+    <h3>الأصناف والأسعار</h3>
+    <p class="sub">أسعار المتر لكل نوع + أصنافك المخصصة. بتتحفظ مع المشروع ومع بروفايل العميل.</p>
+    <div class="editor" style="margin-top:0">
+      <div class="grid" style="grid-template-columns:1fr 1fr;gap:14px">
+        <div>
+          <h4 style="margin:0 0 6px;font-size:13px;color:#6E7681">أسعار المتر (${curLabel((p.settings && p.settings.currency) || 'ج.م')})</h4>
+          <table class="pg-table"><tbody>${typeRows}</tbody></table>
+        </div>
+        <div>
+          <h4 style="margin:0 0 6px;font-size:13px;color:#6E7681">القطع الخطية (بالمتر)</h4>
+          <table class="pg-table"><tbody>${linRows}</tbody></table>
+        </div>
+      </div>
+    </div>
+    <h4 style="margin:14px 0 6px;font-size:13px;color:#6E7681">أصنافي المخصصة</h4>
+    <table class="pg-table"><thead><tr><th>الاسم</th><th>النوع</th><th>المقاس</th><th>السعر</th><th></th></tr></thead>
+      <tbody>${items}</tbody></table>
+    <div class="modal-actions" style="flex-wrap:wrap;gap:8px">
+      <button class="btn primary" id="prSave">حفظ</button>
+      <button class="btn ghost" id="prToProfile">حفظ في بروفايل العميل</button>
+      <button class="btn ghost" id="prNew">+ صنف جديد</button>
+      <button class="btn ghost" id="prClose">إغلاق</button>
+    </div>`);
+  const collect = () => {
+    const out = Object.assign({}, p.prices || {});
+    TYPE_ORDER.forEach(t => { const el = $('#pr_' + t); if (el) out[t] = Math.max(0, Number(el.value) || 0); });
+    Object.keys(LINEARS).forEach(k => { const el = $('#pl_' + k); if (el) out[k] = Math.max(0, Number(el.value) || 0); });
+    return out;
+  };
+  $('#prClose').addEventListener('click', closeModal);
+  $('#prNew').addEventListener('click', () => catalogItemModal(null));
+  $('#prSave').addEventListener('click', () => {
+    pushHistory();
+    p.prices = collect();
+    state.dirty = true;
+    commit();
+    closeModal();
+    toast('الأسعار اتحفظت');
+  });
+  $('#prToProfile').addEventListener('click', () => {
+    const b = brand();
+    if (!b.company) { toast('اكتب اسم الشركة في البروفايل الأول'); return; }
+    p.prices = collect();
+    const list = brandProfiles();
+    const i = list.findIndex(x => x.company === b.company);
+    const prof = i >= 0 ? list[i] : Object.assign({}, b);
+    prof.prices = p.prices;
+    prof.catalog = JSON.parse(JSON.stringify(p.catalog || []));
+    if (i >= 0) list[i] = prof; else list.push(prof);
+    saveBrandProfiles(list);
+    state.dirty = true;
+    commit();
+    closeModal();
+    toast('الأسعار اتحفظت في بروفايل ' + b.company);
+  });
+  document.querySelectorAll('#modal [data-pedit]').forEach(btn => btn.addEventListener('click', () => {
+    const it = (p.catalog || [])[Number(btn.dataset.pedit)];
+    if (it) catalogItemModal(it);
+  }));
+  document.querySelectorAll('#modal [data-pdel]').forEach(btn => btn.addEventListener('click', () => {
+    const i = Number(btn.dataset.pdel);
+    if (!(p.catalog || [])[i]) return;
+    pushHistory();
+    p.catalog.splice(i, 1);
+    state.dirty = true;
+    commit();
+    closeModal();
+    pricesPage();
+    toast('الصنف اتحذف');
+  }));
+}
+
 function catalogItemModal(item) {
   const isNew = !item;
   const c = item || { id: uid(), code: '', type: 'base', w: 60, d: 60, h: 85, price: 0, supplier: '' };
@@ -2299,6 +2391,8 @@ function settingsModal() {
       set('brCompany', b.company); set('brAddress', b.address); set('brPhones', b.phones); set('brTax', b.tax);
       set('brCr', b.cr); set('brEmail', b.email); set('brSite', b.site); set('brFoot1', b.foot1); set('brFoot2', b.foot2);
       const h = $('#brLogo'); if (h) h.value = b.logo || '';
+      if (b.prices) { state.project.prices = Object.assign({}, b.prices); state.dirty = true; }
+      if (Array.isArray(b.catalog)) { state.project.catalog = JSON.parse(JSON.stringify(b.catalog)); state.dirty = true; }
       toast('البروفايل اتحدد — اضغط حفظ');
     });
     const save = $('#brSave');
