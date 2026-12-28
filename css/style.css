@@ -457,7 +457,7 @@ input:focus,select:focus{outline:2px solid var(--accent-soft);border-color:var(-
 .fin-dot:hover{transform:translateY(-1px)}
 .fin-dot.on{border-color:#1F3A5F;box-shadow:0 0 0 2px rgba(31,58,95,.16)}
 /* شاشة انتظار الرندر */
-#busy{position:fixed;inset:0;background:rgba(247,246,243,.86);display:none;align-items:center;justify-content:center;z-index:9999;backdrop-filter:blur(2px)}
+#busy{position:fixed;inset:0;background:rgba(247,246,243,.94);display:none;align-items:center;justify-content:center;z-index:9999}
 #busy.on{display:flex}
 .busy-card{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid #E7E4DE;border-radius:14px;padding:18px 22px;box-shadow:0 12px 30px rgba(20,26,33,.12);font-size:14px;color:#1B1F24}
 .busy-spin{width:22px;height:22px;border-radius:50%;border:2.5px solid #E1DDD5;border-top-color:#1F3A5F;animation:busySpin .8s linear infinite}

@@ -2878,7 +2878,7 @@ async function saveImage(kind, preset) {
   } catch (e) { if (!preset) { toast('مش قادر أجهّز الصورة — جرّب تاني'); return; } }
 
   if (!img) { toast('مش قادر أجهّز الصورة — جرّب تاني'); return; }
-  const K = Math.max(1, Math.min(2, 3000 / Math.max(1, img.width)));                                   // ٢× على الأقل
+  const K = Math.max(1, Math.min(3, Math.max(1, img.width) / 1500));   // عناصر البراندنج بتكبر مع الصورة                                   // ٢× على الأقل
   const pad = 44 * K;
   const hasHead = !!(b.company || b.logo || b.phones || b.address);
   const hasFoot = !!(b.foot1 || b.foot2);
