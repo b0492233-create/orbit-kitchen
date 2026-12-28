@@ -256,7 +256,7 @@ input:focus,select:focus{outline:2px solid var(--accent-soft); border-color:var(
 /* ---------- طباعة عرض السعر ---------- */
 #printArea{display:none}
 @media print{
-  .app,.toast,.modal,#printArea .no-print{display:none !important}
+  .app,.toast,.modal,#printArea .no-print,#okUpdate,#docFab{display:none !important}
   body{background:#fff}
   body.printing #printArea{display:block;color:#000;padding:10mm;font-size:12pt}
   #printArea h1{font-size:18pt;margin:0 0 2mm}

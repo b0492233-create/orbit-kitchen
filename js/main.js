@@ -339,6 +339,7 @@ function select(sel) {
 }
 
 function addUnit(type, width, depth, height) {
+  if (!can('design')) { toast('الدور الحالي مش مسموح له بالتعديل'); return; }   // الورشة بتشوف وتطبع، مش بتصمّم
   const t = TYPES[type];
   if (!t) return;
   pushHistory();
@@ -443,6 +444,7 @@ function moveDecor(id, patch) {
 }
 
 function deleteUnit(id) {
+  if (!can('design')) { toast('الدور الحالي مش مسموح له بالتعديل'); return; }
   const i = state.project.units.findIndex(u => u.id === id);
   if (i < 0) return;
   pushHistory();
@@ -1414,6 +1416,7 @@ function bindUI() {
 
   document.addEventListener('input', (e) => {
     const box = e.target.closest('#unitEditor');
+    if (box && e.target.dataset.u && !can('design')) { toast('الدور الحالي مش مسموح له بالتعديل'); return; }
     if (box && e.target.dataset.u) {
       const sel = state.selection;
       if (!sel || sel.kind !== 'unit') return;
