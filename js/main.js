@@ -8,6 +8,7 @@ import { computeQuote } from './quote.js';
 import { toDisplay, toCm, fmtLen, fmtArea as fmtAreaU } from './units.js';
 import { drawerCount, drawerRows, drawerBand, equalHeights, DRAWER_MAX } from './drawers.js';
 import { unitPanels, projectPanels, panelsSummary, edgeText, MATERIALS, FINISHES, TH } from './panels.js';
+import { nestGroups, SHEETS } from './nesting.js';
 import { setLang, observeDom, currentLanguage } from './i18n.js';
 import * as store from './storage.js';
 import { planSVG, elevationSVG , legendHTML } from './vectorsvg.js';
@@ -2425,6 +2426,7 @@ const DOCS = {
   worktop: { title: 'رسم رخامة', build: docWorktop },
   cutlist: { title: 'قائمة قص للنجار (A4)', build: cutListPage },
   panels: { title: 'قائمة ألواح للورشة (A4)', build: panelsPage },
+  nesting: { title: 'تخطيط القص على الألواح (A4)', build: nestingPage },
 };
 
 function printDoc(kind) {
@@ -2534,6 +2536,59 @@ function panelsPage() {
       tr.uh td{background:#eef1f5;font-weight:700;font-size:8.6pt}
       .sw{display:inline-block;width:3.4mm;height:2.8mm;border:0.2mm solid #888;vertical-align:middle;border-radius:0.5mm}
     </style>
+  </div>`;
+}
+
+
+// ورقة تخطيط القص: توزيع الألواح على 2440×1220 مع الهالك ورسم كل لوح
+function nestingPage() {
+  const p = state.project;
+  const groups = projectPanels(p);
+  const sheet = SHEETS[0];
+  const res = nestGroups(groups, sheet);
+  const alt = nestGroups(groups, SHEETS[1]);
+  const totals = res.reduce((a, g) => ({ sheets: a.sheets + g.sheetCount, used: a.used + g.usedArea, area: a.area + g.sheetArea }), { sheets: 0, used: 0, area: 0 });
+  const altTotals = alt.reduce((a, g) => ({ sheets: a.sheets + g.sheetCount, used: a.used + g.usedArea, area: a.area + g.sheetArea }), { sheets: 0, used: 0, area: 0 });
+  const pct = (u, a) => (a ? Math.round((1 - u / a) * 1000) / 10 : 0);
+  const summaryRows = res.map((g) => `<tr><td>${escapeHtml(g.mat)}</td><td class="c">${g.thk * 10} مم</td><td class="c">${g.sheetCount}</td><td class="c">${g.usedArea}</td><td class="c">${g.wastePct}%</td></tr>`).join('');
+  const altRows = alt.map((g) => `<tr><td>${escapeHtml(g.mat)}</td><td class="c">${g.thk * 10} مم</td><td class="c">${g.sheetCount}</td><td class="c">${g.wastePct}%</td></tr>`).join('');
+
+  const sheetSVG = (g, sh) => {
+    const mm = (v) => (v * 10).toFixed(0);
+    const parts = sh.placements.map((pl) => {
+      const x = mm(pl.x), y = mm(pl.y), w = mm(pl.w), h = mm(pl.h);
+      const big = pl.w > 18 && pl.h > 8;
+      const label = big ? `${escapeHtml(pl.part.name)} ${Math.round(pl.part.len)}×${Math.round(pl.part.wid)}` : '';
+      return `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#f3efe7" stroke="#5b4a38" stroke-width="6"/>`
+        + (label ? `<text x="${Number(x) + Number(w) / 2}" y="${Number(y) + Number(h) / 2}" font-size="${Math.max(28, Math.min(60, w / 12))}" text-anchor="middle" dominant-baseline="middle" fill="#3a2f24">${label}</text>` : '')
+        + '</g>';
+    }).join('');
+    return `<div style="break-inside:avoid;margin:0 0 3mm">
+      <div style="font-size:8pt;font-weight:700;margin-bottom:0.8mm">لوح ${sh.index} · ${escapeHtml(g.mat)} ${g.thk * 10} مم · ${sh.count} قطعة · هالك ${sh.waste}%</div>
+      <svg xmlns="http://www.w3.org/2000/svg" width="180mm" height="${(180 * sheet.h / sheet.w).toFixed(1)}mm" viewBox="0 0 ${mm(sheet.w)} ${mm(sheet.h)}" style="display:block;border:0.4mm solid #333;background:#fff">
+        ${parts}
+      </svg>
+      <div style="font-size:7pt;color:#777;margin-top:0.6mm">${sheet.label} · مستخدم ${Math.round(sh.used / 100) / 100} م² من ${Math.round(sh.w * sh.h / 100) / 100} م²</div>
+    </div>`;
+  };
+
+  const sheetsHTML = res.map((g) => g.sheets.map((sh) => sheetSVG(g, sh)).join('')).join('');
+
+  return `<div style="position:relative;width:210mm;min-height:297mm;background:#fff;padding:9mm 9mm 12mm;box-sizing:border-box;font:9pt system-ui,sans-serif;color:#1b1b1b">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.5mm solid #333;padding-bottom:2mm;margin-bottom:2.5mm">
+      <div style="font-weight:700;font-size:14pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
+      <div style="font-size:9pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
+    </div>
+    <div style="font-weight:700;font-size:12pt;margin-bottom:1mm">تخطيط القص على الألواح</div>
+    <div style="font-size:8.5pt;color:#333;margin-bottom:2.5mm">المشروع: ${escapeHtml(p.name || 'مشروع')} · لوح ${sheet.label} · إجمالي الألواح: <b>${totals.sheets}</b> · الهالك: <b>${pct(totals.used, totals.area)}%</b> · مساحة مستخدمة ${Math.round(totals.used * 100) / 100} م²</div>
+    <table style="width:100%;border-collapse:collapse;font-size:8.5pt;margin-bottom:3mm">
+      <thead><tr><th>المادة</th><th>السماكة</th><th>عدد الألواح</th><th>مساحة مستخدمة (م²)</th><th>الهالك</th></tr></thead>
+      <tbody>${summaryRows}</tbody>
+    </table>
+    <div style="font-size:8.5pt;margin-bottom:2mm"><b>لو غيّرنا مقاس اللوح إلى ${SHEETS[1].label}:</b> ${altTotals.sheets} لوح · هالك ${pct(altTotals.used, altTotals.area)}% (${totals.sheets > altTotals.sheets ? 'أوفر بـ' + (totals.sheets - altTotals.sheets) + ' لوح' : 'مش أوفر'})</div>
+    <div style="font-size:8pt;color:#555;margin-bottom:3mm">الترتيب: أسفل-يسار (skyline) · فاصل قص ٦ مم · اتجاه العرق محترم (القطع اللي عليها عرق مابتتلفّش)</div>
+    ${sheetsHTML}
+    <div style="font-size:8pt;color:#555;margin-top:3mm">راجع اتجاه العرق والتشطيب قبل القص · الهالك محسوب على مساحة اللوح كاملة</div>
   </div>`;
 }
 

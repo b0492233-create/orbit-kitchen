@@ -38,6 +38,7 @@ function mk(o) {
     finish: o.finish || '',
     edges: o.edges || [false, false, false, false],
     qty: o.qty || 1,
+    grain: o.grain || null,   // اتجاه العرق: 'v' طولي، 'h' عرضي، null حر
     note: o.note || '',
   };
 }
@@ -103,25 +104,25 @@ export function unitPanels(u, project) {
   const push = (o) => out.push(mk({ ...o, mat: o.mat || mat, finish: o.finish !== undefined ? o.finish : finish, note: o.note || cornerNote }));
 
   // ——— الجسم: جوانب + أرضية + سقف/عارضة + ظهر ———
-  push({ key: 'side_l', name: 'جانب', len: D, wid: H, thk: T, edges: [false, false, false, true], qty: 2 });
-  push({ key: 'bottom', name: 'أرضية', len: inner, wid: D - TH.back, thk: T, edges: [true, false, false, false] });
+  push({ key: 'side_l', name: 'جانب', len: D, wid: H, thk: T, edges: [false, false, false, true], qty: 2, grain: 'v' });
+  push({ key: 'bottom', name: 'أرضية', len: inner, wid: D - TH.back, thk: T, edges: [true, false, false, false], grain: 'h' });
 
   const drawers = Number(u && u.drawers) || 0;
   if (type === 'drawers' || drawers > 0) {
-    push({ key: 'top', name: 'سقف', len: inner, wid: D - TH.back, thk: T, edges: [true, false, false, false] });
+    push({ key: 'top', name: 'سقف', len: inner, wid: D - TH.back, thk: T, edges: [true, false, false, false], grain: 'h' });
   } else if (isWall) {
-    push({ key: 'top', name: 'سقف', len: inner, wid: D - TH.back, thk: T, edges: [true, false, false, false] });
+    push({ key: 'top', name: 'سقف', len: inner, wid: D - TH.back, thk: T, edges: [true, false, false, false], grain: 'h' });
   } else {
-    push({ key: 'rail', name: 'عارضة علوية', len: inner, wid: 8, thk: TH.rail, edges: [true, false, false, false] });
+    push({ key: 'rail', name: 'عارضة علوية', len: inner, wid: 8, thk: TH.rail, edges: [true, false, false, false], grain: 'h' });
   }
 
   // الرفوف
   if (type === 'tall') {
-    push({ key: 'shelf', name: 'رف', len: round1(inner - 0.2), wid: round1(D - TH.back - 2), thk: TH.shelf, edges: [true, false, false, false], qty: 3 });
+    push({ key: 'shelf', name: 'رف', len: round1(inner - 0.2), wid: round1(D - TH.back - 2), thk: TH.shelf, edges: [true, false, false, false], qty: 3, grain: 'h' });
   } else if (isWall) {
-    push({ key: 'shelf', name: 'رف', len: round1(inner - 0.2), wid: round1(D - TH.back - 2), thk: TH.shelf, edges: [true, false, false, false], qty: 1 });
+    push({ key: 'shelf', name: 'رف', len: round1(inner - 0.2), wid: round1(D - TH.back - 2), thk: TH.shelf, edges: [true, false, false, false], qty: 1, grain: 'h' });
   } else if (type === 'base' || corner) {
-    push({ key: 'shelf', name: 'رف', len: round1(inner - 0.2), wid: round1(D - TH.back - 2), thk: TH.shelf, edges: [true, false, false, false], qty: 1 });
+    push({ key: 'shelf', name: 'رف', len: round1(inner - 0.2), wid: round1(D - TH.back - 2), thk: TH.shelf, edges: [true, false, false, false], qty: 1, grain: 'h' });
   }
 
   // الظهر (٦ مم) — بين الجوانب وفوق الأرضية
@@ -140,6 +141,7 @@ export function unitPanels(u, project) {
         wid: round1(Math.max(6, r.h - 0.3)),
         thk: TH.door,
         edges: [true, true, true, true],
+        grain: 'v',
         mat: mat,
         finish: u && u.color ? u.color : finish,
       });
@@ -163,6 +165,7 @@ export function unitPanels(u, project) {
         wid: doorH,
         thk: TH.door,
         edges: [true, true, true, true],
+        grain: 'v',
         mat: mat,
         finish: u && u.color ? u.color : finish,
       });
