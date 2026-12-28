@@ -230,7 +230,9 @@ export function elevationSVG(project, geo, wall, { paper, scale, label }) {
     parts.push(`<rect x="${X(o.x)}" y="${Y(o.y + o.h)}" width="${o.w}" height="${o.h}" fill="${o.def.color || '#cfd4da'}" fill-opacity="0.98" stroke="#3f4852" stroke-width="0.7"/>`);
     const lblTxt = o.def.label || '';
     const fsD = Math.max(1.5 / k, Math.min(3.0 / k, (o.w * 0.9) / Math.max(3, lblTxt.length * 0.62)));
-    if (o.w > 22) parts.push(`<text x="${(o.x + o.w / 2 + margin).toFixed(2)}" y="${Y(o.y + o.h / 2)}" font-size="${fsD.toFixed(2)}" text-anchor="middle" fill="#182430" stroke="#fff" stroke-width="${(0.4 / k).toFixed(2)}" paint-order="stroke">${esc(lblTxt)}</text>`);
+    // العناصر القصيرة (حوض/بوتاجاز/شفاط) اسمها فوقها بمسافة، والعناصر العالية اسمها في نصها
+    const nameY = o.h < 20 ? Y(o.y + o.h + 9) : Y(o.y + o.h / 2);
+    if (o.w > 22) parts.push(`<text x="${(o.x + o.w / 2 + margin).toFixed(2)}" y="${nameY}" font-size="${fsD.toFixed(2)}" text-anchor="middle" fill="#182430" stroke="#fff" stroke-width="${(0.4 / k).toFixed(2)}" paint-order="stroke">${esc(lblTxt)}</text>`);
   }
   // المقاسات — الطول الكلي والارتفاع الكلي وعرض كل وحدة
   const fsDim = 3.6 / k, fsSm = 3.0 / k, sw = 0.35 / k;
@@ -246,7 +248,11 @@ export function elevationSVG(project, geo, wall, { paper, scale, label }) {
     if (Number(u.width) < 45) continue;
     const yB = (u.type === 'wall' ? 145 : 0) + (Number(u.dy) || 0);
     const h = u.type === 'wall' ? (TYPES[u.type] ? TYPES[u.type].height : 145) : (Number(u.height) || (TYPES[u.type] ? TYPES[u.type].height : 90));
-    parts.push(`<text x="${(u.offset + u.width / 2 + margin).toFixed(2)}" y="${(Number(Y(yB + h)) - fsSm * 0.5).toFixed(2)}" font-size="${fsSm.toFixed(2)}" text-anchor="middle" fill="#33415c" stroke="#fff" stroke-width="${(0.45 / k).toFixed(2)}" paint-order="stroke">${Math.round(u.width)}</text>`);
+    // الأرضية: الرقم جوّه الوحدة تحت شريط الرخامة | العلوية: الرقم فوق الوحدة
+    const ty = u.type === 'wall'
+      ? (Number(Y(yB + h)) - fsSm * 0.5).toFixed(2)
+      : (Number(Y(yB + h - 9)) + fsSm * 0.35).toFixed(2);
+    parts.push(`<text x="${(u.offset + u.width / 2 + margin).toFixed(2)}" y="${ty}" font-size="${fsSm.toFixed(2)}" text-anchor="middle" fill="#33415c" stroke="#fff" stroke-width="${(0.45 / k).toFixed(2)}" paint-order="stroke">${Math.round(u.width)}</text>`);
   }
   const wallName = label || (wall && wall.name) || '';
   if (wallName) parts.push(`<text x="${(margin + 3).toFixed(2)}" y="${(margin + 7).toFixed(2)}" font-size="${(3.6 / k).toFixed(2)}" font-weight="700" fill="#243040" stroke="#fff" stroke-width="${(0.6 / k).toFixed(2)}" paint-order="stroke">${esc(wallName)} — طول ${Math.round(wall.len)} سم</text>`);
