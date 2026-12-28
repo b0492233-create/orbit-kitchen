@@ -561,6 +561,7 @@ export function open3D(container, project, geo, opts = {}) {
       group.add(hb);
     }
 
+    if (!drRows.length) {
     const hLen = Math.min(24, Math.max(10, h * 0.32));
     const hG = new THREE.CylinderGeometry(0.85, 0.85, hLen, 14);
     const handle = new THREE.Mesh(hG, M.handle);
@@ -593,6 +594,7 @@ export function open3D(container, project, geo, opts = {}) {
       for (const st2 of stubs) hp.attach(st2);
     }
     }
+    }
     if (showFronts) for (const r of drRows) {
       const fg = rbox(Math.max(4, w - 4), Math.max(3, r.h - 1.4), 2, 0.55);
       const front = new THREE.Mesh(fg, doorMat);
@@ -603,7 +605,7 @@ export function open3D(container, project, geo, opts = {}) {
       front.position.y = yBase + r.y0 + r.h / 2;
       front.rotation.copy(mesh.rotation);
       group.add(front);
-      const slide = { mesh: front, base: front.position.clone(), out: 0, target: 0, axis: new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y) };
+      const slide = { mesh: front, base: front.position.clone(), out: 0, target: 0, depth: d, axis: new THREE.Vector3(0, 0, F).applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y) };
       front.userData.slide = slide;
       drawerSlides.push(slide);
       const hbw = Math.min(30, Math.max(10, w - 14));
@@ -1179,7 +1181,7 @@ export function open3D(container, project, geo, opts = {}) {
     }
     if (obj.userData.slide) {
       const sl = obj.userData.slide;
-      sl.target = sl.target ? 0 : Math.max(18, Math.min(45, d * 0.55));
+      sl.target = sl.target ? 0 : Math.max(18, Math.min(45, (Number(sl.depth) || 60) * 0.55));
       return true;
     }
     return false;
