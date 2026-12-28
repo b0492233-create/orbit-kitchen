@@ -86,6 +86,36 @@ export function planSVG(project, geo, { paper, scale, lang }) {
   for (const w of geo.walls) {
     parts.push(`<line x1="${(w.a.x - bb.minX + margin).toFixed(2)}" y1="${(w.a.y - bb.minY + margin).toFixed(2)}" x2="${(w.b.x - bb.minX + margin).toFixed(2)}" y2="${(w.b.y - bb.minY + margin).toFixed(2)}" stroke="#2f3a46" stroke-width="10" stroke-linecap="square"/>`);
   }
+  // فتحات (أبواب/شبابيك) — فتح في الحيطة + إطار + قوس الباب
+  {
+    const WT = Number(project.settings && project.settings.wallThickness) || 10;
+    for (const o of (project.openings || [])) {
+      const wall = geo.walls.find(x => x.id === o.wallId);
+      if (!wall || !(Number(o.width) > 0)) continue;
+      const L = Math.hypot(wall.b.x - wall.a.x, wall.b.y - wall.a.y) || 1;
+      const dir = wall.dir || { x: (wall.b.x - wall.a.x) / L, y: (wall.b.y - wall.a.y) / L };
+      let nx = wall.normal ? wall.normal.x : 0, ny = wall.normal ? wall.normal.y : 0;
+      if (!nx && !ny) { nx = (wall.b.y - wall.a.y) / L; ny = -(wall.b.x - wall.a.x) / L; }
+      const P = (t) => ({ x: wall.a.x + dir.x * t - bb.minX + margin, y: wall.a.y + dir.y * t - bb.minY + margin });
+      const t0 = Number(o.offset) || 0, wd = Number(o.width);
+      const p1 = P(t0), p2 = P(t0 + wd);
+      parts.push(`<line x1="${p1.x.toFixed(2)}" y1="${p1.y.toFixed(2)}" x2="${p2.x.toFixed(2)}" y2="${p2.y.toFixed(2)}" stroke="#ffffff" stroke-width="${WT}" stroke-linecap="butt"/>`);
+      const half = WT / 2;
+      const col = o.type === 'door' ? '#8a6a4a' : '#4f6c85';
+      const a1 = { x: p1.x + nx * half, y: p1.y + ny * half }, a2 = { x: p2.x + nx * half, y: p2.y + ny * half };
+      const b1 = { x: p1.x - nx * half, y: p1.y - ny * half }, b2 = { x: p2.x - nx * half, y: p2.y - ny * half };
+      parts.push(`<line x1="${a1.x.toFixed(2)}" y1="${a1.y.toFixed(2)}" x2="${a2.x.toFixed(2)}" y2="${a2.y.toFixed(2)}" stroke="${col}" stroke-width="0.35"/>`);
+      parts.push(`<line x1="${b1.x.toFixed(2)}" y1="${b1.y.toFixed(2)}" x2="${b2.x.toFixed(2)}" y2="${b2.y.toFixed(2)}" stroke="${col}" stroke-width="0.35"/>`);
+      if (o.type === 'window') {
+        parts.push(`<line x1="${((a1.x + b1.x) / 2).toFixed(2)}" y1="${((a1.y + b1.y) / 2).toFixed(2)}" x2="${((a2.x + b2.x) / 2).toFixed(2)}" y2="${((a2.y + b2.y) / 2).toFixed(2)}" stroke="${col}" stroke-width="0.3" stroke-dasharray="2 1.4"/>`);
+      } else if (o.type === 'door') {
+        const hinge = b1;
+        const end = { x: hinge.x + nx * wd, y: hinge.y + ny * wd };
+        parts.push(`<path d="M ${(hinge.x + dir.x * wd).toFixed(2)} ${(hinge.y + dir.y * wd).toFixed(2)} A ${wd.toFixed(1)} ${wd.toFixed(1)} 0 0 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}" fill="none" stroke="${col}" stroke-width="0.3" stroke-dasharray="2 1.4"/>`);
+      }
+    }
+  }
+
   // الوحدات
   for (const u of project.units) {
     const wall = geo.walls.find(x => x.id === u.wallId);
@@ -136,6 +166,36 @@ export function planSVG(project, geo, { paper, scale, lang }) {
     const py = wall.a.y + wall.dir.y * ps.offset + wall.normal.y * 4;
     const col = '#c0392b', r1 = (3.0 / k), r2 = (1.3 / k), sw = (0.45 / k);
     parts.push(`<g transform="translate(${(px - bb.minX + margin).toFixed(2)} ${(py - bb.minY + margin).toFixed(2)})"><circle r="${r1.toFixed(2)}" fill="#fff" stroke="${col}" stroke-width="${sw.toFixed(2)}"/><circle r="${r2.toFixed(2)}" fill="${col}"/></g>`);
+  }
+
+  // مقاس كل فتحة (باب/شباك) — نفس منطق الشاشة، بره الحيطة
+  const ccx = bb.minX + bb.w / 2, ccy = bb.minY + bb.h / 2;
+  for (const o of (project.openings || [])) {
+    const wall = geo.walls.find(x => x.id === o.wallId);
+    if (!wall || !(Number(o.width) > 0)) continue;
+    let nx = wall.normal ? wall.normal.x : 0, ny = wall.normal ? wall.normal.y : 0;
+    if (!nx && !ny) {
+      const dx = wall.b.x - wall.a.x, dy = wall.b.y - wall.a.y, L = Math.hypot(dx, dy) || 1;
+      nx = dy / L; ny = -dx / L;
+    }
+    const mid = { x: (wall.a.x + wall.b.x) / 2, y: (wall.a.y + wall.b.y) / 2 };
+    if ((mid.x - ccx) * nx + (mid.y - ccy) * ny < 0) { nx = -nx; ny = -ny; }   // بره الغرفة (الطبيعي بيشاور لجوه)
+    const t0 = Number(o.offset) || 0, t1 = t0 + Number(o.width);
+    const off = (7.0 / k) + (Number(project.settings && project.settings.wallThickness) || 10) / 2;
+    const dir = wall.dir || { x: (wall.b.x - wall.a.x) / (wall.len || 1), y: (wall.b.y - wall.a.y) / (wall.len || 1) };
+    const p1 = { x: wall.a.x + dir.x * t0 + nx * off, y: wall.a.y + dir.y * t0 + ny * off };
+    const p2 = { x: wall.a.x + dir.x * t1 + nx * off, y: wall.a.y + dir.y * t1 + ny * off };
+    const X1 = (p1.x - bb.minX + margin).toFixed(2), Y1 = (p1.y - bb.minY + margin).toFixed(2);
+    const X2 = (p2.x - bb.minX + margin).toFixed(2), Y2 = (p2.y - bb.minY + margin).toFixed(2);
+    const sw2 = (0.3 / k).toFixed(2);
+    parts.push(`<line x1="${X1}" y1="${Y1}" x2="${X2}" y2="${Y2}" stroke="#8a7f6d" stroke-width="${sw2}"/>`);
+    const mx2 = ((p1.x + p2.x) / 2 - bb.minX + margin).toFixed(2);
+    const my2 = ((p1.y + p2.y) / 2 - bb.minY + margin).toFixed(2);
+    let rot2 = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+    if (rot2 > 90) rot2 -= 180;
+    if (rot2 < -90) rot2 += 180;
+    const fsz = (2.6 / k).toFixed(2);
+    parts.push(`<text x="${mx2}" y="${my2}" font-size="${fsz}" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="${o.type === 'door' ? '#8a6a4a' : '#4f6c85'}" transform="rotate(${rot2.toFixed(1)} ${mx2} ${my2})" stroke="#fff" stroke-width="${(0.5 / k).toFixed(2)}" paint-order="stroke">${Math.round(o.width)}</text>`);
   }
 
   // المقاسات — كل مقاس مرة واحدة، بره الحيطة، بخط مقروء من متر

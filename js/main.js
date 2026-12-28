@@ -2249,6 +2249,17 @@ function settingsModal() {
       <label style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px"><span>لون مخصص</span><input type="color" id="setPaint" value="${st.wallPaint || '#f3f2ef'}" style="padding:2px;height:34px;flex:1"></label>
     </div>
     <p class="hintline">العملة بتظهر في جدول الكميات وكل المستندات.</p>
+    <label class="field"><span>سُمك الحيطان (سم)</span>
+      <select id="setWallT">
+        ${[10, 15, 20, 25].map(t => `<option value="${t}"${Number(st.wallThickness || 10) === t ? ' selected' : ''}>${t} سم</option>`).join('')}
+      </select>
+    </label>
+    <label class="field"><span>جودة «صورة للعميل»</span>
+      <select id="setHq">
+        <option value="high"${(st.hqQuality || 'high') === 'high' ? ' selected' : ''}>عالية (٢× بتنعيم — الأجود)</option>
+        <option value="fast"${st.hqQuality === 'fast' ? ' selected' : ''}>سريعة (أسرع بكتير)</option>
+      </select>
+    </label>
     <label class="field"><span>اللغة</span>
       <select id="setLang">
         <option value="ar"${(localStorage.getItem('orbitKitchen.lang') || 'ar') === 'ar' ? ' selected' : ''}>العربية</option>
@@ -2330,6 +2341,8 @@ function settingsModal() {
       topColor: state.project.settings.topColor || '#3d3831',
       wallPaint: ($('#setPaint') && $('#setPaint').value) || state.project.settings.wallPaint || '#f3f2ef',
       brand: readBrandForm(),
+      wallThickness: Number(($('#setWallT') || {}).value || 10),
+      hqQuality: ($('#setHq') || {}).value || 'high',
     });
     state.project.wallColor = $('#setWall').value;
     state.project.settings.units = $('#setUnits').value;
@@ -2964,7 +2977,8 @@ async function clientImage() {
   await sleepMs(400);
   let data = null;
   try {
-    data = snapshot3D(2, 2);          // ٢× دقة + عينتين تنعيم (زمن معقول)
+    const hqFast = ((state.project.settings || {}).hqQuality === 'fast');
+    data = hqFast ? snapshot3D(1, 1) : snapshot3D(2, 2);   // عالية: ٢× بتنعيم — سريعة: لقطة فورية
   } catch (e) { data = null; }
   if (!data) { try { data = snapshot3D(1, 1); } catch (e) { data = null; } }   // خطة بديلة لو الرندر العالي فشل
   busy(false);

@@ -4,7 +4,7 @@ import { currentLanguage } from './i18n.js';
 const LANG = () => currentLanguage();
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR, decorDef, powerSockets } from './catalog.js';
 
-const WALL_T = 10;        // سماكة الحيطة في المسقط (سم)
+let WALL_T = 10;          // سماكة الحيطة في المسقط (سم) — بتتجاب من إعدادات المشروع
 const MIN_SCALE = 0.04;
 const MAX_SCALE = 3.2;
 
@@ -158,6 +158,8 @@ export class PlanView {
     ctx.fill();
     ctx.restore();
 
+    WALL_T = Number((this.project.settings || {}).wallThickness) || 10;
+
     // الحيطان
     ctx.save();
     ctx.lineJoin = 'miter';
@@ -275,6 +277,7 @@ export class PlanView {
       bucket.set(ang, n + 1);
       this.drawWallDimension(w, n * 26);
     });
+    this.drawOpeningDimensions();
 
     if (this.lasso) {
       const a = this.w2s(this.lasso.a), b = this.w2s(this.lasso.b);
@@ -465,6 +468,55 @@ export class PlanView {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, 0, 0);
+    ctx.restore();
+  }
+
+
+  // مقاس كل فتحة (باب/شباك) على المسقط
+  drawOpeningDimensions() {
+    const ctx = this.ctx, geo = this.geo;
+    const list = (this.project.openings || []);
+    if (!list.length) return;
+    ctx.save();
+    ctx.strokeStyle = '#a99c88';
+    ctx.lineWidth = 1;
+    ctx.font = '600 10px system-ui,sans-serif';
+    for (const o of list) {
+      const wall = geo.walls.find(w => w.id === o.wallId);
+      if (!wall) continue;
+      const s = this.view.scale;
+      if (o.width * s < 22) continue;                        // صغيرة أوي على الشاشة
+      const off = WALL_T * s / 2 + 16;                       // بره الحيطة وقبل خط مقاس الحيطة
+      const dx = -wall.normal.x, dy = -wall.normal.y;
+      const p1 = this.w2s(wallPoint(wall, o.offset, 0));
+      const p2 = this.w2s(wallPoint(wall, o.offset + o.width, 0));
+      const ax = p1.x + dx * off, ay = p1.y - dy * off;
+      const bx = p2.x + dx * off, by = p2.y - dy * off;
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(ax, ay);
+      ctx.moveTo(p2.x, p2.y); ctx.lineTo(bx, by); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      const ang = Math.atan2(by - ay, bx - ax), tick = 4.5;
+      [[ax, ay], [bx, by]].forEach(([x, y]) => {
+        ctx.beginPath();
+        ctx.moveTo(x - Math.sin(ang) * tick, y + Math.cos(ang) * tick);
+        ctx.lineTo(x + Math.sin(ang) * tick, y - Math.cos(ang) * tick);
+        ctx.stroke();
+      });
+      let rot = ang;
+      if (rot > Math.PI / 2) rot -= Math.PI;
+      if (rot < -Math.PI / 2) rot += Math.PI;
+      const mx = (ax + bx) / 2, my = (ay + by) / 2;
+      ctx.save();
+      ctx.translate(mx, my); ctx.rotate(rot);
+      const label = String(Math.round(o.width));
+      const wd = ctx.measureText(label).width + 8;
+      ctx.fillStyle = 'rgba(250,248,244,.94)';
+      ctx.fillRect(-wd / 2, -7, wd, 14);
+      ctx.fillStyle = o.type === 'door' ? '#8a6a4a' : '#4f6c85';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, 0, 0);
+      ctx.restore();
+    }
     ctx.restore();
   }
 
