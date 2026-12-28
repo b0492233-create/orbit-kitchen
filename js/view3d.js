@@ -4,6 +4,7 @@ import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUnifo
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { doorLeaves } from './panels.js';
+import { hingePositions } from './hardware.js';
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR, decorDef } from './catalog.js';
 import { drawerRows } from './drawers.js';
 import { materials, pbrMaterials, envEquirect, subwayTileTexture } from './materials.js';
@@ -120,6 +121,9 @@ export function open3D(container, project, geo, opts = {}) {
   };
   const APPLIANCE_FINISH = { steel: '#dfe4ea', black: '#2b2f36', white: '#eff0f1' };
   const APPL_TYPES = ['fridge', 'freezer', 'washer', 'dishwasher', 'ovenBuilt', 'ovenFree', 'microwave', 'hood', 'heater'];
+  // أجزاء بتتفتح بالضغط: أبواب بمفصلة + أدراج بتتسحب
+  const openables = [];
+  const drawerSlides = [];
 
   if (hi) {
     try {
@@ -183,6 +187,9 @@ export function open3D(container, project, geo, opts = {}) {
   const floorMat = M.tiles.clone();
   if (FIN.floor) floorMat.color.set(FIN.floor);
   floorMat.side = THREE.DoubleSide;
+  floorMat.roughness = Math.min(floorMat.roughness == null ? 0.5 : floorMat.roughness, 0.3);
+  floorMat.metalness = 0.03;
+  floorMat.envMapIntensity = 0.55;
   if (floorMat.map) {
     const ft = floorMat.map.clone();
     ft.repeat.set(1 / 120, 1 / 120); // بلاطة 120 سم (الشيت الأصلي 120 سم)
@@ -365,8 +372,8 @@ export function open3D(container, project, geo, opts = {}) {
         group.add(leg);
       }
     }
-    // أرفف داخلية تبان في وضع «من غير واجهات»
-    if (!showFronts) {
+    // أرفف داخلية — بتترسم دايمًا عشان تبان لما الباب يتفتح
+    {
       const shelfMat = M.wood.clone();
       shelfMat.transparent = false; shelfMat.opacity = 1;
       shelfMat.color = new THREE.Color('#efe7da');
@@ -378,7 +385,8 @@ export function open3D(container, project, geo, opts = {}) {
         const sLocal = new THREE.Vector3(0, 0, 0);
         sLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
         sh.position.copy(mesh.position);
-        sh.position.y = yBase + PLINTH + ((h - PLINTH) * si) / (nShelf + 1);
+        const base0 = isWallUnit(u) ? 0 : PLINTH;
+        sh.position.y = yBase + base0 + ((h - base0) * si) / (nShelf + 1);
         sh.rotation.copy(mesh.rotation);
         group.add(sh);
       }
@@ -446,12 +454,44 @@ export function open3D(container, project, geo, opts = {}) {
       const doorG = rbox(lw, faceH, 2, 0.55);
       const door = new THREE.Mesh(doorG, isWallUnit(u) && u.glass ? M.glass : doorMat);
       door.castShadow = true;
-      const dLocal = new THREE.Vector3((lf.x + lf.w / 2) - w / 2, 0, dOff);
-      dLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
-      door.position.copy(mesh.position).add(dLocal);
-      door.position.y = yBase + PLINTH + faceH / 2;
-      door.rotation.copy(mesh.rotation);
-      group.add(door);
+      // مفصلة على حرف الضلفة: الضلفة الشمال مفصلة يمينها، واليمين مفصلة شمالها
+      const hingeLeft = (lf.x + lf.w / 2) <= w / 2;
+      const pivot = new THREE.Group();
+      pivot.position.copy(mesh.position);
+      pivot.rotation.copy(mesh.rotation);
+      pivot.position.y = yBase + PLINTH + faceH / 2;
+      const hingeX = (hingeLeft ? lf.x : lf.x + lf.w) - w / 2;
+      const pLocal = new THREE.Vector3(hingeX, 0, dOff);
+      pLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
+      pivot.position.add(pLocal);
+      group.add(pivot);
+      door.position.set(hingeLeft ? lw / 2 : -lw / 2, 0, 0);
+      pivot.add(door);
+      const item = { pivot, angle: 0, target: 0, dir: hingeLeft ? -1 : 1 };
+      door.userData.openable = item;
+      openables.push(item);
+      // مفصلة ظاهرة على حرف الباب — ثابتة على الجسم والباب بيلف حوالينها
+      if (!M.__hinge) M.__hinge = new THREE.MeshStandardMaterial({ color: '#b9bec4', metalness: 0.95, roughness: 0.32, envMapIntensity: 1.1 });
+      const hPos = hingePositions(faceH, project);
+      for (const hy of hPos) {
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, 1.1, 12), M.__hinge);
+        cup.rotation.z = Math.PI / 2;
+        const cLocal = new THREE.Vector3(hingeX + (hingeLeft ? 2.4 : -2.4), (hy - faceH / 2), dOff - 2.6);
+        cLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
+        cup.position.copy(mesh.position).add(cLocal);
+        cup.position.y = yBase + PLINTH + hy;
+        cup.rotation.y = mesh.rotation.y;
+        cup.castShadow = true;
+        group.add(cup);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.6, 1.4), M.__hinge);
+        const aLocal = new THREE.Vector3(hingeX + (hingeLeft ? 0.6 : -0.6), (hy - faceH / 2), dOff - 3.4);
+        aLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
+        arm.position.copy(mesh.position).add(aLocal);
+        arm.position.y = yBase + PLINTH + hy;
+        arm.rotation.copy(mesh.rotation);
+        arm.castShadow = true;
+        group.add(arm);
+      }
     }
     // فاصل غامق عند طرف كل ضلفة عشان الفصل يبان
     if (!M.__seam) M.__seam = new THREE.MeshStandardMaterial({ color: '#2a231c', roughness: 0.85 });
@@ -521,6 +561,9 @@ export function open3D(container, project, geo, opts = {}) {
       front.position.y = yBase + r.y0 + r.h / 2;
       front.rotation.copy(mesh.rotation);
       group.add(front);
+      const slide = { mesh: front, base: front.position.clone(), out: 0, target: 0, axis: new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y) };
+      front.userData.slide = slide;
+      drawerSlides.push(slide);
       const hbw = Math.min(30, Math.max(10, w - 14));
       const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, hbw, 14), M.handle);
       hb.rotation.z = Math.PI / 2;
@@ -571,22 +614,12 @@ export function open3D(container, project, geo, opts = {}) {
     } else {
 
     }
-    // شريط إضاءة تحت الوحدة العلوية
-    if (u.type === 'wall') {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(Math.max(6, w - 14), 1.2, 3), M.lightStrip);
-      const sLocal = new THREE.Vector3(0, 0, d / 2 - 2);
-      sLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
-      strip.position.copy(mesh.position).add(sLocal);
-      strip.position.y = yBase - 2.2;
-      strip.rotation.copy(mesh.rotation);
-      group.add(strip);
-      if (hi && lights < 4) {
-        lights++;
-        const pl = new THREE.PointLight('#ffe6bd', 0.22, 140, 2);
-        pl.position.copy(strip.position);
-        pl.position.y -= 3;
-        scene.add(pl);
-      }
+    // إضاءة تحت الوحدة العلوية: ضوء خفيف من غير أي جسم ظاهر (كان بيبان كلوح رمادي)
+    if (u.type === 'wall' && hi && lights < 4) {
+      lights++;
+      const pl = new THREE.PointLight('#ffe6bd', 0.18, 150, 2);
+      pl.position.set(mesh.position.x, yBase - 3, mesh.position.z);
+      scene.add(pl);
     }
 
     // سطح العمل فوق الوحدات الأرضية
@@ -1064,10 +1097,80 @@ export function open3D(container, project, geo, opts = {}) {
   controls.maxPolarAngle = Math.PI * 0.52;
   controls.minDistance = 40;
   controls.maxDistance = 1200;
+  // حدود الغرفة: الكاميرا ما تخرجش بره الحيطان ولا تنزل تحت الأرض ولا تطلع فوق السقف
+  const clampCam = () => {
+    const b2 = new THREE.Box3().setFromObject(floor);
+    if (b2.isEmpty()) return;
+    const m = 12;                                   // هامش 12 سم جوه الحيطة
+    const H = (project.room && project.room.height) || 270;
+    camera.position.x = THREE.MathUtils.clamp(camera.position.x, b2.min.x + m, b2.max.x - m);
+    camera.position.z = THREE.MathUtils.clamp(camera.position.z, b2.min.z + m, b2.max.z - m);
+    camera.position.y = THREE.MathUtils.clamp(camera.position.y, 35, H - 10);
+    controls.target.x = THREE.MathUtils.clamp(controls.target.x, b2.min.x + m, b2.max.x - m);
+    controls.target.z = THREE.MathUtils.clamp(controls.target.z, b2.min.z + m, b2.max.z - m);
+    controls.target.y = THREE.MathUtils.clamp(controls.target.y, 20, H - 10);
+  };
+  controls.addEventListener('change', clampCam);
+  clampCam();
   controls.update();
+
+  // الضغط على باب يفتحه، وعلى درج يسحبه
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const pick = (ev) => {
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+    ndc.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+    ray.setFromCamera(ndc, camera);
+    const targets = [];
+    for (const o of openables) targets.push(o.pivot.children[0]);
+    for (const d of drawerSlides) targets.push(d.mesh);
+    const hits = ray.intersectObjects(targets, false);
+    if (!hits.length) return false;
+    const obj = hits[0].object;
+    if (obj.userData.openable) {
+      const it = obj.userData.openable;
+      it.target = it.target ? 0 : (Math.PI * 100) / 180;
+      return true;
+    }
+    if (obj.userData.slide) {
+      const sl = obj.userData.slide;
+      sl.target = sl.target ? 0 : Math.max(18, Math.min(45, d * 0.55));
+      return true;
+    }
+    return false;
+  };
+  renderer.domElement.addEventListener('click', (ev) => { if (!pick(ev)) return; });
+  renderer.domElement.style.cursor = 'pointer';
+  const setDoors = (open, snap) => {
+    const ang = open ? (Math.PI * 100) / 180 : 0;
+    for (const o of openables) {
+      o.target = ang;
+      if (snap) { o.angle = ang; if (o.pivot.userData.baseY == null) o.pivot.userData.baseY = o.pivot.rotation.y; o.pivot.rotation.y = o.pivot.userData.baseY + o.angle * o.dir; }
+    }
+    for (const d of drawerSlides) {
+      d.target = open ? 30 : 0;
+      if (snap) { d.out = d.target; d.mesh.position.copy(d.base).addScaledVector(d.axis, d.out); }
+    }
+  };
+  window.__okDoors = {
+    openAll: (snap) => setDoors(true, snap),
+    closeAll: (snap) => setDoors(false, snap),
+    count: () => ({ doors: openables.length, drawers: drawerSlides.length }),
+  };
 
   const tick = () => {
     if (renderer.xr.isPresenting) { renderer.render(scene, camera); return; }
+    let moving = false;
+    for (const o of openables) {
+      if (o.pivot.userData.baseY == null) o.pivot.userData.baseY = o.pivot.rotation.y;
+      if (Math.abs(o.target - o.angle) > 0.002) { o.angle += (o.target - o.angle) * 0.18; moving = true; }
+      o.pivot.rotation.y = o.pivot.userData.baseY + o.angle * o.dir;
+    }
+    for (const d of drawerSlides) {
+      if (Math.abs(d.target - d.out) > 0.2) { d.out += (d.target - d.out) * 0.18; moving = true; }
+      d.mesh.position.copy(d.base).addScaledVector(d.axis, d.out);
+    }
     controls.update();
     renderer.render(scene, camera);
   };

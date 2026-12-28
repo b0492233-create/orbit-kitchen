@@ -981,7 +981,7 @@ function renderStage() {
     const b = $(sel);
     if (b) b.style.display = isThree ? 'none' : 'grid';
   });
-  ['#btnShot', '#btnNight', '#btnPano', '#btnVR', '#btnFronts', '#btnQuality', '#btnViewFront', '#btnViewCorner', '#btnViewCounter'].forEach(sel => {
+  ['#btnShot', '#btnNight', '#btnPano', '#btnVR', '#btnFronts', '#btnDoorsOpen', '#btnDoorsClose', '#btnQuality', '#btnViewFront', '#btnViewCorner', '#btnViewCounter'].forEach(sel => {
     const b = $(sel);
     if (!b) return;
     b.classList.remove('hidden');
@@ -1601,6 +1601,10 @@ function bindUI() {
       : (isEn() ? 'Realistic quality' : 'جودة واقعية'));
   });
 
+  const doorsOpen = $('#btnDoorsOpen');
+  if (doorsOpen) doorsOpen.addEventListener('click', () => { if (window.__okDoors) { window.__okDoors.openAll(); toast('الأبواب والأدراج اتفتحت'); } });
+  const doorsClose = $('#btnDoorsClose');
+  if (doorsClose) doorsClose.addEventListener('click', () => { if (window.__okDoors) { window.__okDoors.closeAll(); toast('الأبواب والأدراج اتقفلت'); } });
   const frontsBtn = $('#btnFronts');
   if (frontsBtn) frontsBtn.addEventListener('click', () => {
     const st = state.project.settings = state.project.settings || {};

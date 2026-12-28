@@ -220,7 +220,7 @@ export function pbrMaterials(quality = 'realistic') {
   const M = {
     wood: mk('wood_body', { repeat: 2, color: '#c9b193', roughness: 0.72 }),
     door: mk('wood_door', { repeat: 2, color: '#f7e6ca', roughness: 0.6 }),
-    marble: mk('marble', { repeat: 2, color: '#3d3831', roughness: 0.58, physical: true }),
+    marble: mk('marble', { repeat: 2, color: '#3d3831', roughness: 0.32, metalness: 0.05, physical: true }),
     tiles: mk('tiles', { repeat: 1, color: '#efece5', roughness: 0.55 }),
     steel: mk('metal', { repeat: 1, color: '#dfe4ea', roughness: 0.45, metalness: 0.85 }),
     paint: new THREE.MeshStandardMaterial({ color: '#f3f2ef', roughness: 0.94, metalness: 0 }),
