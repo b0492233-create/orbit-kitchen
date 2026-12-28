@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "echo \"static app - no dependencies\"",
-  "buildCommand": "rm -rf dist && mkdir -p dist && cp -r index.html css js vendor assets dist/",
+  "buildCommand": "rm -rf dist && mkdir -p dist && cp -r index.html css js vendor assets dist/ && cp sw.js manifest.webmanifest dist/",
   "outputDirectory": "dist",
   "cleanUrls": true,
   "headers": [
