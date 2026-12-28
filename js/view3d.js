@@ -68,6 +68,24 @@ export function open3D(container, project, geo, opts = {}) {
     return pl;
   };
 
+  // نتوء مجهري لخامة اللامينيت/الميلامين (كانت الوشوش البيضا بلاستيك فلات)
+  let __lamBump = null;
+  const laminateBump = () => {
+    if (__lamBump) return __lamBump;
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d');
+    x.fillStyle = '#808080'; x.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 2600; i++) {
+      const v = 118 + Math.floor(Math.random() * 22);
+      x.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',0.5)';
+      x.fillRect(Math.random() * 128, Math.random() * 128, 1.6, 1.6);
+    }
+    __lamBump = new THREE.CanvasTexture(c);
+    __lamBump.wrapS = __lamBump.wrapT = THREE.RepeatWrapping;
+    __lamBump.repeat.set(3, 3);
+    return __lamBump;
+  };
+
   const mobile = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 760px)').matches;
   const quality = opts.quality || (project.settings && project.settings.quality) || (mobile ? 'fast' : 'realistic');
   const hi = quality !== 'fast' && !mobile;
@@ -346,6 +364,22 @@ export function open3D(container, project, geo, opts = {}) {
       doorMat.needsUpdate = true;
     } else if (u.color) doorMat.color = new THREE.Color(u.color).lerp(new THREE.Color(0xffffff), 0.55);
     else doorMat.color.set('#f3ece0');
+    // لامينيت: نتوء ناعم + لمعة خفيفة + فرق درجة بين الجسم والباب
+    if (dfin && !dfin.map) {
+      const lb = laminateBump();
+      doorMat.bumpMap = lb; doorMat.bumpScale = 0.3;
+      doorMat.roughness = Math.max(0.34, Math.min(0.44, dfin.roughness || 0.38));
+      doorMat.metalness = 0.02;
+      if ('clearcoat' in doorMat) { doorMat.clearcoat = 0.3; doorMat.clearcoatRoughness = 0.14; }
+      doorMat.envMapIntensity = 0.9;
+      doorMat.color.offsetHSL(0, 0, 0.018); // الباب أفتح شعرة من الجسم
+      mat.map = null;
+      mat.color = new THREE.Color(dfin.color).multiplyScalar(0.94);
+      mat.roughness = 0.58; mat.metalness = 0.02;
+      mat.bumpMap = lb; mat.bumpScale = 0.4;
+      mat.needsUpdate = true;
+      doorMat.needsUpdate = true;
+    }
     // أدراج: الوش بيتقسم على عدد الأدراج بدل باب واحد
     const drRows = drawerRows(u, t, project);
     if (!drRows.length) {
@@ -501,12 +535,14 @@ export function open3D(container, project, geo, opts = {}) {
       const tm = topMat.clone();
       tm.map = topMat.map ? topMat.map.clone() : null;
       if (tm.map) { tm.map.repeat.set(Math.max(1, w / 120), 1); tm.map.needsUpdate = true; }
-      if (tfin) tm.color = new THREE.Color(tfin.color);
-      else if (project.settings && project.settings.topColor) tm.color = new THREE.Color(project.settings.topColor);
+      // اللون المختار بيخفّف مش بيطمس عروق الرخامة
+      if (tfin) tm.color = new THREE.Color(tfin.color).lerp(new THREE.Color(0xffffff), 0.3);
+      else if (project.settings && project.settings.topColor) tm.color = new THREE.Color(project.settings.topColor).lerp(new THREE.Color(0xffffff), 0.3);
       tm.roughnessMap = null; tm.metalnessMap = null;
-      tm.roughness = Math.min(0.6, Math.max(0.28, Number(topMat.roughness) || 0.5));
+      tm.roughness = (topKey === 'marble' || topKey === 'quartz' || topKey === 'granite') ? 0.3 : Math.min(0.6, Math.max(0.28, Number(topMat.roughness) || 0.5));
+      if (topKey === 'marble' || topKey === 'quartz') { if ('clearcoat' in tm) { tm.clearcoat = 0.22; tm.clearcoatRoughness = 0.18; } }
       tm.metalness = Number(topMat.metalness) || 0;
-      tm.envMapIntensity = topKey === 'steel' ? 1 : 0.35;
+      tm.envMapIntensity = topKey === 'steel' ? 1 : 0.75;
       tm.clearcoat = topKey === 'quartz' ? 0.5 : 0;
       if ('specularIntensity' in tm) tm.specularIntensity = 0.3;
       const top = new THREE.Mesh(tg, tm);
