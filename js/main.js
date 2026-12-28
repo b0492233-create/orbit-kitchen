@@ -1867,10 +1867,13 @@ function moreMenu() {
       <button id="mDxf">استيراد غرفة من ملف DXF</button>
       <button id="mDocs">المستندات (فاتورة، أمر شراء، قوائم قطع، رسم رخامة)</button>
       <button id="mUndo">تراجع عن آخر تعديل</button>
+      <button id="mHome">الشاشة الرئيسية</button>
       <button id="mAbout">${isEn() ? 'About' : 'عن البرنامج'}</button>
     </div>
     <div class="modal-actions"><button class="btn ghost" id="mClose">إغلاق</button></div>`);
   $('#mClose').addEventListener('click', closeModal);
+  const mHome = $('#mHome');
+  if (mHome) mHome.addEventListener('click', () => { closeModal(); showWelcome(); });
   $('#mExport').addEventListener('click', async () => {
     await store.exportProject(state.project);
     closeModal();
