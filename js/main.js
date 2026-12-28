@@ -242,6 +242,18 @@ function setProject(p, fit) {
   updateProjectName();
 }
 
+let autosaveTimer = null;
+function scheduleAutosave() {
+  if (autosaveTimer) clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(async () => {
+    try {
+      await saveCurrent(false);
+      const el = document.getElementById('saveBadge');
+      if (el) { el.textContent = 'محفوظ ✓'; el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 1800); }
+    } catch (e) { /* الحفظ التلقائي اختياري */ }
+  }, 1200);
+}
+
 function commit(opts = {}) {
   const p = state.project;
   state.geo = buildRoom(p.room);
@@ -259,6 +271,7 @@ function commit(opts = {}) {
   refreshWallChips();
   refreshStatus();
   renderStage();
+  if (!opts.noAutosave) scheduleAutosave();
 }
 
 function overlapSet() {
