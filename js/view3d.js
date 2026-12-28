@@ -28,7 +28,7 @@ export function open3D(container, project, geo, opts = {}) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.86;
+  renderer.toneMappingExposure = 0.98;
   renderer.setSize(width, height);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.xr.enabled = true;
@@ -270,7 +270,7 @@ export function open3D(container, project, geo, opts = {}) {
     const cy = wall.a.y + wall.dir.y * (u.offset + w / 2) + wall.normal.y * (d / 2);
     const g = new THREE.BoxGeometry(w, h, d);
     const mat = M.wood.clone();
-    if (u.color) mat.color = new THREE.Color(u.color);
+    if (u.color) mat.color = new THREE.Color(u.color).lerp(new THREE.Color(0xffffff), 0.42); // تلوين خفيف بدل ما يطمس تعريق الخشب
     const mesh = new THREE.Mesh(g, mat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -296,8 +296,8 @@ export function open3D(container, project, geo, opts = {}) {
       doorMat.metalness = dfin.map ? 0.03 : 0.06;
       if ('clearcoat' in doorMat) { doorMat.clearcoat = dfin.map ? 0.25 : 0.45; doorMat.clearcoatRoughness = 0.22; }
       doorMat.needsUpdate = true;
-    } else if (u.color) doorMat.color = new THREE.Color(u.color).offsetHSL(0, 0, 0.13);
-    else doorMat.color.setRGB(2.05, 1.9, 1.7);
+    } else if (u.color) doorMat.color = new THREE.Color(u.color).lerp(new THREE.Color(0xffffff), 0.55);
+    else doorMat.color.set('#f3ece0');
     // أدراج: الوش بيتقسم على عدد الأدراج بدل باب واحد
     const drRows = drawerRows(u, t, project);
     if (!drRows.length) {
