@@ -77,7 +77,7 @@ export class PlanView {
       return;
     }
     const bb = bbox(this.geo.points);
-    const pad = 96;
+    const pad = 126;   // مساحة كافية للمقاسات وأسماء الحيطان بره الغرفة
     const sx = (this.w - pad * 2) / Math.max(bb.w, 120);
     const sy = (this.h - pad * 2) / Math.max(bb.h, 120);
     const s = Math.max(MIN_SCALE, Math.min(sx, sy, MAX_SCALE));
