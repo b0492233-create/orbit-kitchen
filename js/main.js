@@ -8,6 +8,7 @@ import { computeQuote } from './quote.js';
 import { toDisplay, toCm, fmtLen, fmtArea as fmtAreaU } from './units.js';
 import { setLang, observeDom, currentLanguage } from './i18n.js';
 import * as store from './storage.js';
+import { planSVG, elevationSVG } from './vectorsvg.js';
 import { PlanView } from './plan2d.js';
 import { open3D, close3D, isOpen, snapshot3D, panorama3D, vrStatus3D, startVR3D } from './view3d.js';
 
@@ -2334,8 +2335,24 @@ function printScaled(paperKey, scaleN, kind) {
     document.head.appendChild(st);
   }
   st.textContent = `@page { size: ${paper.w}mm ${paper.h}mm; margin: 0 }`;
-  const img = renderPlanPrint(paperKey, scaleN, kind);
-  area.innerHTML = `<img src="${img}" style="width:${paper.w}mm;height:${paper.h}mm;display:block">`;
+  // متجهات أولًا (مقياس مضمون)، وصورة نقطية كاحتياطي
+  let html = '';
+  try {
+    const wall = state.geo.walls.find(w => w.id === state.wallId) || state.geo.walls[0];
+    const r = kind === 'elevation'
+      ? elevationSVG(state.project, state.geo, wall, { paper, scale: scaleN })
+      : planSVG(state.project, state.geo, { paper, scale: scaleN });
+    const titleBlock = `<div style="position:absolute;left:12mm;right:12mm;bottom:12mm;height:22mm;border:0.3mm solid #333;font:9pt system-ui,sans-serif;padding:2mm 3mm;box-sizing:border-box">
+      <div style="font-weight:600">أوربت كيتشن — Orbit Kitchen</div>
+      <div style="font-size:8pt;color:#444">${kind === 'elevation' ? 'واجهة — Elevation' : 'مسقط علوي — Plan'} · مقياس ${scaleN === 50 ? '1:50' : '1:' + scaleN} · ${paperKey}</div>
+      <div style="font-size:7.5pt;color:#666">${new Date().toLocaleDateString('ar-EG')} · المقاسات بالسنتيمتر</div>
+    </div>`;
+    html = `<div style="position:relative;width:${paper.w}mm;height:${paper.h}mm;background:#fff;overflow:hidden"><div style="position:absolute;left:12mm;top:12mm">${r.svg}</div>${titleBlock}</div>`;
+  } catch (e) {
+    const img = renderPlanPrint(paperKey, scaleN, kind);
+    html = `<img src="${img}" style="width:${paper.w}mm;height:${paper.h}mm;display:block">`;
+  }
+  area.innerHTML = html;
   document.body.classList.add('printing');
   setTimeout(() => {
     window.print();
