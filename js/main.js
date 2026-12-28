@@ -1492,6 +1492,7 @@ function bindUI() {
   })();
 
   $('#btnDocs').addEventListener('click', documentsModal);
+  const bsi = $('#btnSaveImg'); if (bsi) bsi.addEventListener('click', () => { const v = state.mode; saveImage(v === 'three' ? 'three' : v === 'elevation' ? 'elevation' : 'plan'); });
   const bc = $('#btnClient'); if (bc) bc.addEventListener('click', () => { closeModal(); clientExport(); });
   $('#btnSettings').addEventListener('click', settingsModal);
   $('#btnNew').addEventListener('click', newProjectModal);
@@ -1746,10 +1747,11 @@ function printQuote() {
     document.body.appendChild(area);
   }
   area.innerHTML = `
+    ${brandHeaderHTML({ big: false }).replace(/class="br-/g, 'style="margin:0" class="pr-brand br-')}
     <div class="print-head">
       <div>
         <h1>عرض سعر — ${escapeHtml(p.name)}</h1>
-        <div class="print-sub">أوربت كيتشن · تصميم مطابخ</div>
+        <div class="print-sub">${brand().company ? escapeHtml(brand().company) : 'أوربت كيتشن · تصميم مطابخ'}</div>
       </div>
       <div class="print-date">${new Date().toLocaleDateString('ar-EG')}</div>
     </div>
@@ -1757,7 +1759,7 @@ function printQuote() {
       <thead><tr><th>البند</th><th>العدد</th><th>الأمتار</th><th>سعر المتر</th><th>الإجمالي</th></tr></thead>
       <tbody>${rows}${top}<tr class="ptotal"><td colspan="4">الإجمالي</td><td>${money(q.total)} ${curLabel(q.currency)}</td></tr></tbody>
     </table>
-    <div class="print-foot">${isEn() ? 'Room area' : 'مساحة الغرفة'}: ${fmtArea(state.geo ? state.geo.area : 0)} ${isEn() ? 'm²' : 'م²'} · ${isEn() ? 'Units' : 'عدد الوحدات'}: ${q.unitCount}</div>`;
+    <div class="print-foot">${isEn() ? 'Room area' : 'مساحة الغرفة'}: ${fmtArea(state.geo ? state.geo.area : 0)} ${isEn() ? 'm²' : 'م²'} · ${isEn() ? 'Units' : 'عدد الوحدات'}: ${q.unitCount}${brand().foot1 ? `<br>${escapeHtml(brand().foot1)}` : ''}${brand().foot2 ? `<br>${escapeHtml(brand().foot2)}` : ''}</div>`;
   document.body.classList.add('printing');
   setTimeout(() => {
     window.print();
@@ -2162,10 +2164,46 @@ function infoModal() {
   });
 }
 
+function readBrandForm() {
+  const v = (id) => { const el = $('#' + id); return el ? String(el.value || '').trim() : ''; };
+  return {
+    company: v('brCompany'), logo: v('brLogo'), address: v('brAddress'), phones: v('brPhones'),
+    tax: v('brTax'), cr: v('brCr'), email: v('brEmail'), site: v('brSite'), foot1: v('brFoot1'), foot2: v('brFoot2'),
+  };
+}
+
 function settingsModal() {
   const st = state.project.settings || { currency: 'ج.م' };
   openModal(`
     <h3>الإعدادات</h3>
+    <div class="br-section">
+      <div class="section-head" style="margin-top:0"><span>بيانات الشركة (بتطلع في كل المخرجات)</span></div>
+      <div class="br-prof-row">
+        <select id="brProfile" aria-label="بروفايل الشركة">
+          <option value="">— بروفايل محفوظ —</option>
+          ${brandProfiles().map((b, i) => `<option value="${i}"${b.company && b.company === brand().company ? ' selected' : ''}>${escapeHtml(b.company || 'بدون اسم')}</option>`).join('')}
+        </select>
+        <button class="btn ghost small" id="brSave">حفظ كبروفايل</button>
+        <button class="btn ghost small" id="brDel">حذف</button>
+      </div>
+      <label class="field"><span>اسم الشركة</span><input type="text" id="brCompany" value="${escapeHtml(brand().company)}" placeholder="مثال: أوربت تِك"></label>
+      <div class="field"><span>اللوجو</span>
+        <div style="display:flex;align-items:center;gap:8px;flex:1">
+          ${brand().logo ? `<img src="${brand().logo}" style="height:34px;width:auto;max-width:90px;object-fit:contain;border:1px solid var(--line);border-radius:8px;padding:3px;background:#fff">` : '<span class="hintline" style="margin:0">مفيش لوجو</span>'}
+          <label class="btn ghost small" style="cursor:pointer;margin:0">اختيار صورة<input type="file" id="brLogoFile" accept="image/png,image/jpeg,image/svg+xml,image/webp" style="display:none"></label>
+          ${brand().logo ? '<button class="btn ghost small" id="brLogoClear">شيل</button>' : ''}
+        </div>
+      </div>
+      <input type="hidden" id="brLogo" value="${brand().logo}">
+      <label class="field"><span>العنوان</span><input type="text" id="brAddress" value="${escapeHtml(brand().address)}" placeholder="المدينة — الشارع"></label>
+      <label class="field"><span>أرقام التليفون</span><input type="text" id="brPhones" value="${escapeHtml(brand().phones)}" placeholder="0100… / 0122…"></label>
+      <label class="field"><span>الرقم الضريبي</span><input type="text" id="brTax" value="${escapeHtml(brand().tax)}" placeholder="اختياري"></label>
+      <label class="field"><span>السجل التجاري</span><input type="text" id="brCr" value="${escapeHtml(brand().cr)}" placeholder="اختياري"></label>
+      <label class="field"><span>الإيميل</span><input type="text" id="brEmail" value="${escapeHtml(brand().email)}" placeholder="اختياري"></label>
+      <label class="field"><span>الموقع الإلكتروني</span><input type="text" id="brSite" value="${escapeHtml(brand().site)}" placeholder="اختياري"></label>
+      <label class="field"><span>سطر الفوتر ١</span><input type="text" id="brFoot1" value="${escapeHtml(brand().foot1)}" placeholder="مثال: العرض ساري ١٥ يوم من التاريخ"></label>
+      <label class="field"><span>سطر الفوتر ٢</span><input type="text" id="brFoot2" value="${escapeHtml(brand().foot2)}" placeholder="مثال: الدفع ٥٠٪ مقدم و٥٠٪ قبل التركيب"></label>
+    </div>
     <label class="field"><span>العملة</span>
       <select id="setCur">
         ${['ج.م', 'ر.س', 'د.ك', 'د.إ', '$', '€'].map(c => `<option value="${c}"${c === st.currency ? ' selected' : ''}>${curLabel(c)}</option>`).join('')}
@@ -2204,6 +2242,48 @@ function settingsModal() {
       <button class="btn ghost" id="setCancel">إلغاء</button>
     </div>`);
   $('#setCancel').addEventListener('click', closeModal);
+  (() => {
+    const file = $('#brLogoFile');
+    if (file) file.addEventListener('change', () => {
+      const f = file.files && file.files[0];
+      if (!f) return;
+      if (f.size > 900 * 1024) { toast('اللوجو كبير — اختار صورة أصغر من ٩٠٠ كيلوبايت'); return; }
+      const r = new FileReader();
+      r.onload = () => { const h = $('#brLogo'); if (h) h.value = String(r.result || ''); toast('اللوجو اتقرأ — اضغط حفظ'); };
+      r.readAsDataURL(f);
+    });
+    const clr = $('#brLogoClear');
+    if (clr) clr.addEventListener('click', () => { const h = $('#brLogo'); if (h) h.value = ''; toast('اللوجو هيتشال بعد الحفظ'); });
+    const sel = $('#brProfile');
+    if (sel) sel.addEventListener('change', () => {
+      const list = brandProfiles();
+      const b = list[Number(sel.value)];
+      if (!b) return;
+      const set = (id, v) => { const el = $('#' + id); if (el) el.value = v || ''; };
+      set('brCompany', b.company); set('brAddress', b.address); set('brPhones', b.phones); set('brTax', b.tax);
+      set('brCr', b.cr); set('brEmail', b.email); set('brSite', b.site); set('brFoot1', b.foot1); set('brFoot2', b.foot2);
+      const h = $('#brLogo'); if (h) h.value = b.logo || '';
+      toast('البروفايل اتحدد — اضغط حفظ');
+    });
+    const save = $('#brSave');
+    if (save) save.addEventListener('click', () => {
+      const cur = readBrandForm();
+      if (!cur.company) { toast('اكتب اسم الشركة الأول'); return; }
+      const list = brandProfiles();
+      const i = list.findIndex(x => x.company === cur.company);
+      if (i >= 0) list[i] = cur; else list.push(cur);
+      saveBrandProfiles(list);
+      toast('البروفايل اتحفظ');
+    });
+    const del = $('#brDel');
+    if (del) del.addEventListener('click', () => {
+      const list = brandProfiles();
+      const i = Number($('#brProfile').value);
+      if (!list[i]) { toast('اختار بروفايل الأول'); return; }
+      list.splice(i, 1); saveBrandProfiles(list); toast('البروفايل اتحذف');
+      const sel2 = $('#brProfile'); if (sel2) sel2.selectedIndex = 0;
+    });
+  })();
   document.querySelectorAll('#modal .swatch').forEach(b => b.addEventListener('click', () => {
     const inp = $('#setPaint'); if (inp) inp.value = b.dataset.paint;
     document.querySelectorAll('#modal .swatch').forEach(x => x.style.borderColor = '#d8d2c8');
@@ -2215,6 +2295,7 @@ function settingsModal() {
       topMaterial: $('#setTopMat').value,
       topColor: $('#setTopColor').value,
       wallPaint: ($('#setPaint') && $('#setPaint').value) || state.project.settings.wallPaint || '#f3f2ef',
+      brand: readBrandForm(),
     });
     state.project.wallColor = $('#setWall').value;
     state.project.settings.units = $('#setUnits').value;
@@ -2674,6 +2755,162 @@ function printScaled(paperKey, scaleN, kind) {
 }
 
 
+
+/* ---------------- البراندنج: بيانات الشركة لكل عميل ---------------- */
+const BRAND_KEY = 'orbitKitchen.brands.v1';
+function brand() {
+  const b = (state.project && state.project.settings && state.project.settings.brand) || {};
+  return {
+    company: b.company || '', logo: b.logo || '', address: b.address || '', phones: b.phones || '',
+    tax: b.tax || '', cr: b.cr || '', email: b.email || '', site: b.site || '',
+    foot1: b.foot1 || '', foot2: b.foot2 || '',
+  };
+}
+function brandHasData(b) { return !!(b && (b.company || b.logo || b.address || b.phones || b.tax || b.cr || b.email || b.site || b.foot1 || b.foot2)); }
+function brandProfiles() { try { return JSON.parse(localStorage.getItem(BRAND_KEY) || '[]'); } catch (e) { return []; } }
+function saveBrandProfiles(list) { localStorage.setItem(BRAND_KEY, JSON.stringify(list)); }
+
+// هيدر مختصر للمخرجات: لوجو + اسم + بيانات تواصل (بدون فراغات لو فاضي)
+function brandHeaderHTML({ big } = {}) {
+  const b = brand();
+  if (!brandHasData(b)) return '';
+  const contact = [b.phones, b.email, b.site].filter(Boolean).join(' · ');
+  const legal = [b.tax ? `الرقم الضريبي: ${escapeHtml(b.tax)}` : '', b.cr ? `السجل التجاري: ${escapeHtml(b.cr)}` : ''].filter(Boolean).join(' · ');
+  const logo = b.logo ? `<img src="${b.logo}" style="height:${big ? 20 : 12}mm;width:auto;object-fit:contain;display:block">` : '';
+  return `<div class="br-head">
+      ${logo}
+      <div class="br-txt">
+        ${b.company ? `<div class="br-name">${escapeHtml(b.company)}</div>` : ''}
+        ${b.address ? `<div class="br-line">${escapeHtml(b.address)}</div>` : ''}
+        ${contact ? `<div class="br-line">${escapeHtml(contact)}</div>` : ''}
+        ${legal ? `<div class="br-line">${escapeHtml(legal)}</div>` : ''}
+      </div>
+    </div>`;
+}
+function brandFooterHTML() {
+  const b = brand();
+  const lines = [b.foot1, b.foot2].filter(Boolean);
+  if (!lines.length) return '';
+  return `<div class="br-foot">${lines.map(l => `<div>${escapeHtml(l)}</div>`).join('')}</div>`;
+}
+
+/* ---------------- حفظ صورة نظيفة للعميل (PNG) ---------------- */
+function loadImage(src) {
+  return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('img')); im.src = src; });
+}
+function svgImage(svg) {
+  const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  return loadImage(url).then(im => { setTimeout(() => URL.revokeObjectURL(url), 500); return im; });
+}
+function slugName() {
+  const p = state.project || {};
+  const d = new Date();
+  const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const base = String(p.name || 'مشروع').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '-').slice(0, 40);
+  return `${base}-${stamp}`;
+}
+
+async function saveImage(kind) {
+  const p = state.project;
+  if (!p) return;
+  toast('بنجهّز الصورة...', 2500);
+  const b = brand();
+  let img = null, tag = 'منظور';
+  try {
+    if (kind === 'three') {
+      if (!isOpen()) {
+        const tab = document.querySelector('.vtab[data-view="three"]');
+        if (tab) tab.click();
+        await waitFor(() => isOpen(), 120, 100);
+        await sleepMs(1200);
+      }
+      const d = snapshot3D(2);
+      if (!d) throw new Error('no 3d');
+      img = await loadImage(d);
+      tag = 'منظور-3D';
+    } else if (kind === 'plan') {
+      const r = planSVG(p, state.geo, { paper: { w: 210, h: 297 }, scale: 20 });
+      img = await svgImage(r.svg);
+      tag = 'مسقط';
+    } else {
+      const wall = state.geo.walls.find(w => w.id === state.wallId) || state.geo.walls[0];
+      const r = elevationSVG(p, state.geo, wall, { paper: { w: 210, h: 297 }, scale: 20 });
+      img = await svgImage(r.svg);
+      tag = 'واجهة-' + String((wall && wall.name) || '').replace(/\s+/g, '');
+    }
+  } catch (e) { toast('مش قادر أجهّز الصورة — جرّب تاني'); return; }
+
+  const K = 2;                                   // ٢× على الأقل
+  const pad = 44 * K;
+  const hasHead = !!(b.company || b.logo || b.phones || b.address);
+  const hasFoot = !!(b.foot1 || b.foot2);
+  const headH = hasHead ? 132 * K : 0;
+  const footH = hasFoot ? 74 * K : 0;
+  const dw = Math.round(img.width * K), dh = Math.round(img.height * K);
+  const cv = document.createElement('canvas');
+  cv.width = dw + pad * 2;
+  cv.height = dh + pad * 2 + headH + footH;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#F7F6F3';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  // كارت أبيض للرسم
+  const cardX = pad, cardY = pad + headH, cardW = dw, cardH = dh;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(cardX, cardY, cardW, cardH);
+
+  // هيدر البراندنج
+  if (hasHead) {
+    let x = cv.width - pad;
+    const y0 = pad;
+    if (b.logo) {
+      try {
+        const lg = await loadImage(b.logo);
+        const lh = 84 * K / 2, lw = lg.width * (lh / lg.height);
+        ctx.drawImage(lg, cv.width - pad - lw, y0, lw, lh);
+        x = cv.width - pad - lw - 24 * K / 2;
+      } catch (e) { /* لوجو تالف */ }
+    }
+    ctx.textAlign = 'right';
+    ctx.direction = 'rtl';
+    ctx.fillStyle = '#1B1F24';
+    ctx.font = `700 ${22 * K / 2}px "Segoe UI","Noto Kufi Arabic",system-ui,sans-serif`;
+    if (b.company) ctx.fillText(b.company, x, y0 + 26 * K / 2);
+    ctx.fillStyle = '#6E7681';
+    ctx.font = `${14 * K / 2}px "Segoe UI","Noto Kufi Arabic",system-ui,sans-serif`;
+    const line2 = [b.address, b.phones].filter(Boolean).join(' · ');
+    if (line2) ctx.fillText(line2, x, y0 + 50 * K / 2);
+    const line3 = [b.tax ? 'ضريبي: ' + b.tax : '', b.cr ? 'س.ت: ' + b.cr : '', b.email, b.site].filter(Boolean).join(' · ');
+    if (line3) ctx.fillText(line3, x, y0 + 72 * K / 2);
+  }
+
+  ctx.drawImage(img, cardX, cardY, cardW, cardH);
+  ctx.strokeStyle = '#E7E4DE';
+  ctx.lineWidth = K;
+  ctx.strokeRect(cardX + 0.5, cardY + 0.5, cardW - 1, cardH - 1);
+
+  // فوتر
+  if (hasFoot) {
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#6E7681';
+    ctx.font = `${13 * K / 2}px "Segoe UI","Noto Kufi Arabic",system-ui,sans-serif`;
+    const fy = cardY + cardH + 30 * K / 2;
+    if (b.foot1) ctx.fillText(b.foot1, cv.width - pad, fy);
+    if (b.foot2) ctx.fillText(b.foot2, cv.width - pad, fy + 22 * K / 2);
+  }
+  // اسم المشروع + التاريخ (على الشمال)
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#8A9099';
+  ctx.font = `${12 * K / 2}px "Segoe UI","Noto Kufi Arabic",system-ui,sans-serif`;
+  ctx.fillText(`${p.name || ''} · ${new Date().toLocaleDateString('ar-EG')}`, pad, cv.height - pad * 0.5);
+
+  const url = cv.toDataURL('image/png');
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${slugName()}-${tag}.png`;
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('الصورة اتحفظت');
+}
 /* ---------------- تصدير للعميل: ملف PDF واحد بكل الصفحات ---------------- */
 function sleepMs(ms) { return new Promise(r => setTimeout(r, ms)); }
 function waitFor(fn, tries = 80, ms = 100) {
@@ -2691,13 +2928,12 @@ function fittedSVG(build, availW, availH, startScale) {
     if (cand < startScale) continue;
     const t = build(cand);
     if (t.drawWmm <= availW && t.drawHmm <= availH) { sc = cand; r = t; ok = true; }  // آخر مقياس داخل = الأكبر
-    else break;
   }
   return { ...r, scale: sc, fits: ok };
 }
 
 function clientSheet(inner, { w = 210, h = 297, last = false } = {}) {
-  return `<section class="pg" style="width:${w}mm;height:${h}mm;${last ? '' : 'page-break-after:always;break-after:page;'}">${inner}</section>`;
+  return `<section class="pg" style="width:${w}mm;height:${h}mm;${last ? '' : 'page-break-after:always;break-after:page;'}">${inner}${brandFooterHTML()}</section>`;
 }
 
 async function clientExport() {
@@ -2726,15 +2962,20 @@ async function clientExport() {
   const phone = escapeHtml(info.phone || '');
   const addr = escapeHtml(info.address || info.notes || '');
 
-  const head = (title, sub) => `<div class="pg-head">
+  const bh = brandHeaderHTML({ big: false });
+  const bf = brandFooterHTML();
+  const head = (title, sub) => `${bh}
+    <div class="pg-head">
       <div class="pg-brand">أوربت كيتشن — Orbit Kitchen</div>
       <div class="pg-title">${title}</div>
       <div class="pg-sub">${sub}</div>
     </div>`;
 
   // غلاف
+  const coverBrand = brandHeaderHTML({ big: true });
   const cover = clientSheet(`
     <div class="cover">
+      ${coverBrand}
       <div class="cover-top">
         <div class="cover-brand">أوربت كيتشن — Orbit Kitchen</div>
         <div class="cover-date">${dateStr}</div>
@@ -2814,6 +3055,10 @@ async function clientExport() {
     .pg-table .c{text-align:center;white-space:nowrap}
     .pg-table tr.tot td{font-weight:700;background:#F7F6F3;border-bottom:0}
     .pg-note{margin-top:5mm;font-size:8.5pt;color:#6E7681}
+    .br-head{display:flex;align-items:center;gap:4mm;border-bottom:0.3mm solid #E7E4DE;padding-bottom:2.5mm;margin-bottom:3mm}
+    .br-name{font-size:11pt;font-weight:700;color:#1B1F24}
+    .br-line{font-size:8pt;color:#6E7681;margin-top:.4mm}
+    .br-foot{margin-top:auto;padding-top:3mm;border-top:0.25mm solid #E7E4DE;font-size:7.8pt;color:#6E7681;line-height:1.5}
   `;
 
   const body = cover + planPage + elevPages + threePage + quotePage;

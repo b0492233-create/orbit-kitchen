@@ -440,3 +440,9 @@ input:focus,select:focus{outline:2px solid var(--accent-soft);border-color:var(-
   .hud button{width:44px;height:44px;font-size:14px}
   .hud button .hud-lbl{font-size:8px}
 }
+
+/* براندنج في الإعدادات */
+.br-section{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px;background:var(--surface-2)}
+.br-prof-row{display:flex;gap:6px;margin-bottom:10px}
+.br-prof-row select{flex:1}
+.br-section .field>span{min-width:96px}
