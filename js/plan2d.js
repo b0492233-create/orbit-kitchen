@@ -3,6 +3,7 @@ import { fmtLen, toDisplay } from './units.js';
 import { currentLanguage } from './i18n.js';
 const LANG = () => currentLanguage();
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR, decorDef, powerSockets } from './catalog.js';
+const isWallUnit = (u) => u && (u.type === 'wall' || u.type === 'cornerWall' || u.type === 'cornerWall45');
 
 let WALL_T = 10;          // سماكة الحيطة في المسقط (سم) — بتتجاب من إعدادات المشروع
 const MIN_SCALE = 0.04;
@@ -370,17 +371,33 @@ export class PlanView {
     pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
     ctx.closePath();
     ctx.fillStyle = u.color || t.color;
-    if (u.type === 'wall') ctx.globalAlpha = 0.72;
+    if (isWallUnit(u)) ctx.globalAlpha = 0.72;
     ctx.fill();
     ctx.globalAlpha = 1;
     ctx.lineWidth = selected ? 2.6 : 1.2;
     ctx.strokeStyle = selected ? '#b96a2c' : (bad ? '#b03a2e' : t.edge);
-    if (u.type === 'wall') ctx.setLineDash([5, 4]);
+    if (isWallUnit(u)) ctx.setLineDash([5, 4]);
     ctx.stroke();
     ctx.setLineDash([]);
 
+    // علامة الركنة: قُطر للركنة ٤٥° أو مربع صغير في الزاوية
+    if (t.corner) {
+      const cs = pts.map(q => ({ x: q.x, y: q.y }));
+      ctx.save();
+      ctx.strokeStyle = t.edge;
+      ctx.lineWidth = 1;
+      if (t.diag) {
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(cs[0].x, cs[0].y); ctx.lineTo(cs[2].x, cs[2].y); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      const cc = { x: (cs[0].x + cs[2].x) / 2, y: (cs[0].y + cs[2].y) / 2 };
+      ctx.beginPath(); ctx.arc(cc.x, cc.y, 3, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
     // شريط سطح العمل بلونه/خامته المختارة
-    if (u.type === 'base') {
+    if (u.type === 'base' || u.type === 'cornerBase' || u.type === 'corner45' || u.type === 'cornerCarousel') {
       const wc = unitCorners(wall, u);
       const inset = 6;
       const quad = [wc[2], wc[3], { x: wc[3].x - wall.normal.x * inset, y: wc[3].y - wall.normal.y * inset }, { x: wc[2].x - wall.normal.x * inset, y: wc[2].y - wall.normal.y * inset }].map(q => this.w2s(q));
@@ -629,8 +646,8 @@ export class PlanView {
 
     units.forEach(u => {
       const t = TYPES[u.type] || TYPES.base;
-      const yBottom = u.type === 'wall' ? WALL_UNIT_ALT : 0;
-      const yTop = yBottom + (u.type === 'wall' ? t.height : (Number(u.height) || t.height));
+      const yBottom = isWallUnit(u) ? WALL_UNIT_ALT : 0;
+      const yTop = yBottom + (isWallUnit(u) ? t.height : (Number(u.height) || t.height));
       const p0 = this.w2s({ x: u.offset, y: yBottom });
       const p1 = this.w2s({ x: u.offset + u.width, y: yTop });
       const selected = this.selection && this.selection.kind === 'unit' && this.selection.id === u.id;
@@ -819,8 +836,8 @@ export class PlanView {
       const u = this.project.units.slice().reverse().find(u => {
         if (u.wallId !== wall.id) return false;
         const t = TYPES[u.type] || TYPES.base;
-        const yB = u.type === 'wall' ? WALL_UNIT_ALT : 0;
-        const yT = yB + (u.type === 'wall' ? t.height : (Number(u.height) || t.height));
+        const yB = isWallUnit(u) ? WALL_UNIT_ALT : 0;
+        const yT = yB + (isWallUnit(u) ? t.height : (Number(u.height) || t.height));
         return world.x >= u.offset && world.x <= u.offset + u.width && world.y >= yB && world.y <= yT;
       });
       if (u) {

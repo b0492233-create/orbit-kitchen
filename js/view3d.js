@@ -37,6 +37,7 @@ export function open3D(container, project, geo, opts = {}) {
   const quality = opts.quality || (project.settings && project.settings.quality) || (mobile ? 'fast' : 'realistic');
   const hi = quality !== 'fast' && !mobile;
   const M = pbrMaterials(quality);
+  const isWallUnit = (u) => u && (u.type === 'wall' || u.type === 'cornerWall' || u.type === 'cornerWall45');
   // ---- خامات وألوان يختارها المستخدم (بتتحفظ مع المشروع) ----
   const FIN = (project.settings && project.settings.finish) || {};
   const DOOR_FINISH = {
@@ -261,8 +262,8 @@ export function open3D(container, project, geo, opts = {}) {
     const t = TYPES[u.type] || TYPES.base;
     const w = Number(u.width) || t.widths[0];
     const d = Number(u.depth) || t.depth;
-    const h = u.type === 'wall' ? t.height : (Number(u.height) || t.height);
-    const yBase = (u.type === 'wall' ? WALL_UNIT_ALT : 0) + (Number(u.dy) || 0);
+    const h = isWallUnit(u) ? t.height : (Number(u.height) || t.height);
+    const yBase = (isWallUnit(u) ? WALL_UNIT_ALT : 0) + (Number(u.dy) || 0);
 
     const cx = wall.a.x + wall.dir.x * (u.offset + w / 2) + wall.normal.x * (d / 2);
     const cy = wall.a.y + wall.dir.y * (u.offset + w / 2) + wall.normal.y * (d / 2);
@@ -297,7 +298,7 @@ export function open3D(container, project, geo, opts = {}) {
     } else if (u.color) doorMat.color = new THREE.Color(u.color).offsetHSL(0, 0, 0.13);
     else doorMat.color.setRGB(2.05, 1.9, 1.7);
     const doorG = new THREE.BoxGeometry(Math.max(4, w - 4), Math.max(4, h - 6), 2);
-    const door = new THREE.Mesh(doorG, u.type === 'wall' && u.glass ? M.glass : doorMat);
+    const door = new THREE.Mesh(doorG, isWallUnit(u) && u.glass ? M.glass : doorMat);
     door.castShadow = true;
     const dOff = d / 2 + 1.1;
     const dLocal = new THREE.Vector3(0, 0, dOff);
@@ -317,7 +318,7 @@ export function open3D(container, project, geo, opts = {}) {
     seam.rotation.copy(mesh.rotation);
     group.add(seam);
 
-    if (u.type === 'wall') {
+    if (isWallUnit(u)) {
       // كورنيش أعلى الدولاب بنفس لون الباب + مقبض معدني أفقي تحت
       const corMat = doorMat.clone(); corMat.color = doorMat.color.clone().offsetHSL(0, 0, -0.12);
       const cor = new THREE.Mesh(new THREE.BoxGeometry(w, 2.2, d + 1), corMat);
@@ -378,7 +379,7 @@ export function open3D(container, project, geo, opts = {}) {
     }
 
     // سطح العمل فوق الوحدات الأرضية
-    if (u.type === 'base') {
+    if (u.type === 'base' || u.type === 'cornerBase' || u.type === 'corner45' || u.type === 'cornerCarousel') {
       const tg = new THREE.BoxGeometry(w + 1, TOP_HEIGHT, d + 3);
       const TOP_MATS = { marble: M.marble, quartz: M.quartz, granite: M.granite, wood: M.wood, steel: M.steel };
       const tfin = TOP_FINISH[FIN.top] || null;

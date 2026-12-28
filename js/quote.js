@@ -1,4 +1,4 @@
-import { TYPES, TYPE_ORDER, DEFAULT_PRICES, LINEARS, DECOR, EDGE_PROFILES } from './catalog.js';
+import { TYPES, TYPE_ORDER, CORNER_ORDER, DEFAULT_PRICES, LINEARS, DECOR, EDGE_PROFILES } from './catalog.js';
 
 // جدول كميات وأسعار من الوحدات المستخدمة
 export function computeQuote(project) {
@@ -25,6 +25,15 @@ export function computeQuote(project) {
       cm, meters, price, total: Math.round(meters * price),
     };
   });
+  // وحدات الركنة — بنود لوحدها في المقايسة
+  for (const t of CORNER_ORDER) {
+    const units = project.units.filter(u => u.type === t && !(Number(u.price) > 0));
+    if (!units.length) continue;
+    const cm = units.reduce((s, u) => s + (Number(u.width) || 0), 0);
+    const meters = cm / 100;
+    const price = Number(prices[t]) || 0;
+    rows.push({ type: t, label: TYPES[t].label, count: units.length, cm, meters, price, total: Math.round(meters * price) });
+  }
   // وحدات بسعر خاص لكل وحدة
   const specialRows = project.units.filter(u => Number(u.price) > 0).map(u => {
     const sp = supByName(unitSupplier(u));
@@ -37,7 +46,7 @@ export function computeQuote(project) {
       supplier: (sp && sp.name) || unitSupplier(u), coef,
     };
   });
-  const baseCm = project.units.filter(u => u.type === 'base').reduce((s, u) => s + (Number(u.width) || 0), 0);
+  const baseCm = project.units.filter(u => u.type === 'base' || u.type === 'cornerBase' || u.type === 'corner45' || u.type === 'cornerCarousel').reduce((s, u) => s + (Number(u.width) || 0), 0);
   const topMeters = baseCm / 100;
   const topPrice = Number(prices.top) || 0;
   const topTotal = Math.round(topMeters * topPrice);
@@ -45,7 +54,7 @@ export function computeQuote(project) {
   const linearRows = [];
   const enabledLinears = project.linears || { top: true, plinth: true, pelmet: false, cornice: false, edge: false };
   const topLen = baseCm;
-  const wallCm = project.units.filter(u => u.type === 'wall').reduce((s, u) => s + (Number(u.width) || 0), 0);
+  const wallCm = project.units.filter(u => u.type === 'wall' || u.type === 'cornerWall' || u.type === 'cornerWall45').reduce((s, u) => s + (Number(u.width) || 0), 0);
   const tallCm = project.units.filter(u => u.type === 'tall').reduce((s, u) => s + (Number(u.width) || 0), 0);
   for (const key of Object.keys(LINEARS)) {
     if (!enabledLinears[key]) continue;

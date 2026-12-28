@@ -15,9 +15,34 @@ export const TYPES = {
     widths: [40, 45, 50, 60, 80, 90],
     color: '#c9a074', edge: '#a87d50',
   },
+  cornerBase: {
+    key: 'cornerBase', label: 'ركنة أرضية', depth: 60, height: 85,
+    widths: [90], color: '#d2ad86', edge: '#b98a5f', corner: true, like: 'base',
+  },
+  cornerWall: {
+    key: 'cornerWall', label: 'ركنة علوية', depth: 35, height: 70,
+    widths: [90], color: '#e3d2ba', edge: '#c6a884', corner: true, like: 'wall',
+  },
+  corner45: {
+    key: 'corner45', label: 'ركنة ٤٥° أرضية', depth: 60, height: 85,
+    widths: [90], color: '#d9b48f', edge: '#b98a5f', corner: true, diag: true, like: 'base',
+  },
+  cornerWall45: {
+    key: 'cornerWall45', label: 'ركنة ٤٥° علوية', depth: 35, height: 70,
+    widths: [90], color: '#e8d8c1', edge: '#c6a884', corner: true, diag: true, like: 'wall',
+  },
+  cornerCarousel: {
+    key: 'cornerCarousel', label: 'ركنة كاروسيل', depth: 60, height: 85,
+    widths: [90], color: '#c9a074', edge: '#a87d50', corner: true, like: 'base',
+  },
+  cornerPlinth: {
+    key: 'cornerPlinth', label: 'قاعدة ركنة', depth: 60, height: 12,
+    widths: [90], color: '#8a7358', edge: '#6f5c46', corner: true, like: 'base',
+  },
 };
 
 export const TYPE_ORDER = ['base', 'wall', 'tall'];
+export const CORNER_ORDER = ['cornerBase', 'cornerWall', 'corner45', 'cornerWall45', 'cornerCarousel', 'cornerPlinth'];
 
 export const LINEARS = {
   top:    { key: 'top',    label: 'سطح عمل (رخامة)', priceKey: 'top',    color: '#40372e' },
@@ -126,6 +151,12 @@ export const DEFAULT_PRICES = {
   edge: 140,    // سعر المتر الطولي للحواف
   edgeRadius: 90,  // إضافة للمتر لتشكيل نصف قطر
   edgePolish: 45,  // إضافة للمتر للتجليخ
+  cornerBase: 4200,   // ركنة أرضية ٩٠×٩٠ (سعر المتر الطولي)
+  cornerWall: 3200,   // ركنة علوية
+  corner45: 4600,     // ركنة ٤٥°
+  cornerWall45: 3400, // ركنة ٤٥° علوية
+  cornerCarousel: 5200, // ركنة كاروسيل
+  cornerPlinth: 450,  // قاعدة ركنة
   currency: 'ج.م',
 };
 

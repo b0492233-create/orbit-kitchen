@@ -1,6 +1,7 @@
 // طباعة هندسية متجهات (SVG) — مقياس مضمون على أي طابعة لأن الوحدات مليمتر حقيقية.
 import { TYPES, DECOR, decorDef, powerSockets } from './catalog.js';
 import { unitCorners } from './geometry.js';
+const isWallUnit = (u) => u && (u.type === 'wall' || u.type === 'cornerWall' || u.type === 'cornerWall45');
 
 const SYM_COLOR = { socket: '#c0392b', water: '#1f6fb2', gas: '#c9a227', switch: '#2f8f4e' };
 const SYM_LABEL = { socket: 'كهرباء', water: 'مياه', gas: 'غاز', switch: 'مفتاح' };
@@ -122,7 +123,7 @@ export function planSVG(project, geo, { paper, scale, lang }) {
     if (!wall) continue;
     const t = TYPES[u.type] || TYPES.base;
     const pts = unitCorners(wall, u).map(p => `${(p.x - bb.minX + margin).toFixed(2)},${(p.y - bb.minY + margin).toFixed(2)}`).join(' ');
-    parts.push(`<polygon points="${pts}" fill="${u.color || t.color}" fill-opacity="${u.type === 'wall' ? 0.55 : 0.9}" stroke="#5b4a38" stroke-width="0.6"${u.type === 'wall' ? ' stroke-dasharray="4 3"' : ''}/>`);
+    parts.push(`<polygon points="${pts}" fill="${u.color || t.color}" fill-opacity="${isWallUnit(u) ? 0.55 : 0.9}" stroke="#5b4a38" stroke-width="0.6"${isWallUnit(u) ? ' stroke-dasharray="4 3"' : ''}/>`);
     if (u.type === 'base') {
       const wc = unitCorners(wall, u), ins = 6;
       const quad = [wc[2], wc[3], { x: wc[3].x - wall.normal.x * ins, y: wc[3].y - wall.normal.y * ins }, { x: wc[2].x - wall.normal.x * ins, y: wc[2].y - wall.normal.y * ins }]
@@ -260,8 +261,8 @@ export function elevationSVG(project, geo, wall, { paper, scale, label }) {
   const behind = [];
   for (const u of project.units.filter(u => u.wallId === wall.id)) {
     const t = TYPES[u.type] || TYPES.base;
-    const yB = (u.type === 'wall' ? 145 : 0) + (Number(u.dy) || 0);
-    const h = u.type === 'wall' ? t.height : (Number(u.height) || t.height);
+    const yB = (isWallUnit(u) ? 145 : 0) + (Number(u.dy) || 0);
+    const h = isWallUnit(u) ? t.height : (Number(u.height) || t.height);
     behind.push(`<rect x="${X(u.offset)}" y="${Y(yB + h)}" width="${u.width}" height="${h}" fill="${u.color || t.color}" fill-opacity="0.9" stroke="#5b4a38" stroke-width="0.6"/>`);
     if (u.type === 'base') {
       behind.push(`<rect x="${X(u.offset)}" y="${Y(yB + h + 4)}" width="${u.width}" height="5" fill="${(project.settings && project.settings.topColor) || '#3d3831'}" stroke="#5b4a38" stroke-width="0.45"/>`);
@@ -306,10 +307,10 @@ export function elevationSVG(project, geo, wall, { paper, scale, label }) {
   parts.push(`<text x="${(lx - fsDim * 0.55).toFixed(2)}" y="${Y(H / 2)}" font-size="${fsDim.toFixed(2)}" font-weight="600" text-anchor="middle" fill="#b96a2c" transform="rotate(-90 ${(lx - fsDim * 0.55).toFixed(2)} ${Y(H / 2)})">${Math.round(H)}</text>`);
   for (const u of project.units.filter(u => u.wallId === wall.id)) {
     if (Number(u.width) < 45) continue;
-    const yB = (u.type === 'wall' ? 145 : 0) + (Number(u.dy) || 0);
-    const h = u.type === 'wall' ? (TYPES[u.type] ? TYPES[u.type].height : 145) : (Number(u.height) || (TYPES[u.type] ? TYPES[u.type].height : 90));
+    const yB = (isWallUnit(u) ? 145 : 0) + (Number(u.dy) || 0);
+    const h = isWallUnit(u) ? (TYPES[u.type] ? TYPES[u.type].height : 145) : (Number(u.height) || (TYPES[u.type] ? TYPES[u.type].height : 90));
     // الأرضية: الرقم جوّه الوحدة تحت شريط الرخامة | العلوية: الرقم فوق الوحدة
-    const ty = u.type === 'wall'
+    const ty = isWallUnit(u)
       ? (Number(Y(yB + h)) - fsSm * 0.5).toFixed(2)
       : (Number(Y(yB + h - 9)) + fsSm * 0.35).toFixed(2);
     parts.push(`<text x="${(u.offset + u.width / 2 + margin).toFixed(2)}" y="${ty}" font-size="${fsSm.toFixed(2)}" text-anchor="middle" fill="#33415c" stroke="#fff" stroke-width="${(0.45 / k).toFixed(2)}" paint-order="stroke">${Math.round(u.width)}</text>`);

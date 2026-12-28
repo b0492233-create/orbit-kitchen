@@ -3,7 +3,7 @@ window.addEventListener('error', (e) => window.__errs.push(String(e.message || e
 window.addEventListener('unhandledrejection', (e) => window.__errs.push('rejection ' + String(e.reason)));
 
 import { buildRoom, money, fmtM, fmtArea, wallPoint } from './geometry.js';
-import { TYPES, TYPE_ORDER, DEFAULT_PRICES, LINEARS, DECOR, EDGE_PROFILES, typeLabel, setCatalogLang, registerCustomDecor, powerSockets, decorDef, isFloorItem, freeSlots, decorOverlaps } from './catalog.js';
+import { TYPES, TYPE_ORDER, CORNER_ORDER, DEFAULT_PRICES, LINEARS, DECOR, EDGE_PROFILES, typeLabel, setCatalogLang, registerCustomDecor, powerSockets, decorDef, isFloorItem, freeSlots, decorOverlaps } from './catalog.js';
 import { computeQuote } from './quote.js';
 import { toDisplay, toCm, fmtLen, fmtArea as fmtAreaU } from './units.js';
 import { setLang, observeDom, currentLanguage } from './i18n.js';
@@ -325,9 +325,24 @@ function addUnit(type, width, depth, height) {
   };
   const onWall = state.project.units.filter(x => x.wallId === wall.id);
   let off = 0;
-  onWall.forEach(x => { off = Math.max(off, x.offset + x.width); });
-  if (off + u.width > wall.len) off = Math.max(0, wall.len - u.width);
-  u.offset = Math.round(off / 5) * 5;
+  if (t.corner) {
+    // الركنة بتتحط في أقرب طرف فاضي من الحيطة
+    const startFree = !onWall.some(x => x.offset < u.width - 1);
+    const endFree = !onWall.some(x => x.offset + x.width > wall.len - u.width + 1);
+    if (!startFree && !endFree) {
+      toast('الزاوية مشغولة — فاضي مكان الركنة الأول (امسح أو حرّك الوحدة اللي في الطرف)');
+      state.selection = null;
+      commit();
+      return;
+    }
+    off = startFree ? 0 : Math.max(0, wall.len - u.width);
+    u.offset = Math.round(off / 5) * 5;
+    u.cornerEnd = off === 0 ? 'start' : 'end';
+  } else {
+    onWall.forEach(x => { off = Math.max(off, x.offset + x.width); });
+    if (off + u.width > wall.len) off = Math.max(0, wall.len - u.width);
+    u.offset = Math.round(off / 5) * 5;
+  }
   state.project.units.push(u);
   state.selection = { kind: 'unit', id: u.id };
   state.dirty = true;
@@ -654,7 +669,11 @@ function refreshCatalog() {
       <div class="cat-group">
         <div class="cat-head"><strong>${TYPES[t].label}</strong><span>${isEn() ? 'depth' : 'عمق'} ${TYPES[t].depth} · ${isEn() ? 'height' : 'ارتفاع'} ${TYPES[t].height}</span></div>
         <div class="widths">${TYPES[t].widths.map(w => `<button class="chip" data-add="${t}" data-w="${w}">${w}</button>`).join('')}</div>
-      </div>`).join('');
+      </div>`).join('')
+      + `<div class="cat-group">
+        <div class="cat-head"><strong>ركنة</strong><span>${isEn() ? 'corner units' : '٩٠×٩٠ — بتتحط في زاوية الحيطة'}</span></div>
+        <div class="widths">${CORNER_ORDER.map(t => `<button class="chip" data-add="${t}" data-w="90">${TYPES[t].label}</button>`).join('')}</div>
+      </div>`;
     wrap.dataset.built = '1';
   }
   const mc = $('#myCatalog');
