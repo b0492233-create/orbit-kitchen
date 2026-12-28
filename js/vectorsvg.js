@@ -12,7 +12,7 @@ const SYM_LABEL = { socket: 'كهرباء', water: 'مياه', gas: 'غاز', sw
 // رمز مختلف لكل نوع جهاز — شكل مش لون بس، عشان يتفرق في الأبيض والأسود
 function decorGlyph(def) {
   const c = def.color || '#cfd4da';
-  const st = 'stroke="#243040" stroke-width="0.35"';
+  const st = 'stroke="#1B1F24" stroke-width="0.35"';
   const inner = {
     fridge: '<line x1="2.6" y1="0.35" x2="2.6" y2="3.65"/><line x1="2.6" y1="1.9" x2="5.65" y2="1.9"/>',
     freezer: '<line x1="0.35" y1="1.6" x2="5.65" y2="1.6"/><line x1="3" y1="1.6" x2="3" y2="3.65"/>',
@@ -104,7 +104,7 @@ export function planSVG(project, geo, { paper, scale, lang }) {
       const p1 = P(t0), p2 = P(t0 + wd);
       parts.push(`<line x1="${p1.x.toFixed(2)}" y1="${p1.y.toFixed(2)}" x2="${p2.x.toFixed(2)}" y2="${p2.y.toFixed(2)}" stroke="#ffffff" stroke-width="${WT}" stroke-linecap="butt"/>`);
       const half = WT / 2;
-      const col = o.type === 'door' ? '#8a6a4a' : '#4f6c85';
+      const col = o.type === 'door' ? '#8a6a4a' : '#6E7681';
       const a1 = { x: p1.x + nx * half, y: p1.y + ny * half }, a2 = { x: p2.x + nx * half, y: p2.y + ny * half };
       const b1 = { x: p1.x - nx * half, y: p1.y - ny * half }, b2 = { x: p2.x - nx * half, y: p2.y - ny * half };
       parts.push(`<line x1="${a1.x.toFixed(2)}" y1="${a1.y.toFixed(2)}" x2="${a2.x.toFixed(2)}" y2="${a2.y.toFixed(2)}" stroke="${col}" stroke-width="0.35"/>`);
@@ -146,7 +146,7 @@ export function planSVG(project, geo, { paper, scale, lang }) {
     const fsUse = Math.max(fsMin, fsFit);
     const fitsInside = fsUse <= fsFit + 1e-6;
     parts.push(`<g transform="translate(${(c.x - bb.minX + margin).toFixed(2)} ${(c.y - bb.minY + margin).toFixed(2)}) rotate(${Number(d.rot) || 0})"><rect x="${-def.w / 2}" y="${-def.d / 2}" width="${def.w}" height="${def.d}" fill="${def.color || '#cfd4da'}" fill-opacity="0.92" stroke="#5b6470" stroke-width="0.5"/>`
-      + `<text x="0" y="${(fsUse * 0.36).toFixed(2)}" font-size="${fsUse.toFixed(2)}" text-anchor="middle" fill="#243040">${esc(lblTxt)}</text>`
+      + `<text x="0" y="${(fsUse * 0.36).toFixed(2)}" font-size="${fsUse.toFixed(2)}" text-anchor="middle" fill="#1B1F24">${esc(lblTxt)}</text>`
       + `</g>`);
   }
   // رموز كهرباء/سباكة/غاز — ألوان متمايزة
@@ -198,7 +198,7 @@ export function planSVG(project, geo, { paper, scale, lang }) {
     if (rot2 > 90) rot2 -= 180;
     if (rot2 < -90) rot2 += 180;
     const fsz = (2.6 / k).toFixed(2);
-    parts.push(`<text x="${mx2}" y="${my2}" font-size="${fsz}" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="${o.type === 'door' ? '#8a6a4a' : '#4f6c85'}" transform="rotate(${rot2.toFixed(1)} ${mx2} ${my2})" stroke="#fff" stroke-width="${(0.5 / k).toFixed(2)}" paint-order="stroke">${Math.round(o.width)}</text>`);
+    parts.push(`<text x="${mx2}" y="${my2}" font-size="${fsz}" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="${o.type === 'door' ? '#8a6a4a' : '#6E7681'}" transform="rotate(${rot2.toFixed(1)} ${mx2} ${my2})" stroke="#fff" stroke-width="${(0.5 / k).toFixed(2)}" paint-order="stroke">${Math.round(o.width)}</text>`);
   }
 
   // المقاسات — كل مقاس مرة واحدة، بره الحيطة، بخط مقروء من متر
@@ -223,13 +223,13 @@ export function planSVG(project, geo, { paper, scale, lang }) {
   const wLen = Math.round(bb.w), hLen = Math.round(bb.h);
   const dimY = bb.h + margin + 13;
   if (!drawn.has(wLen)) {
-    parts.push(`<line x1="${margin}" y1="${dimY}" x2="${margin + bb.w}" y2="${dimY}" stroke="#b96a2c" stroke-width="${(0.35 / k).toFixed(2)}"/>`);
-    parts.push(`<text x="${margin + bb.w / 2}" y="${(dimY - 1.5).toFixed(2)}" font-size="${fsBig}" text-anchor="middle" fill="#b96a2c">${wLen}</text>`);
+    parts.push(`<line x1="${margin}" y1="${dimY}" x2="${margin + bb.w}" y2="${dimY}" stroke="#1F3A5F" stroke-width="${(0.35 / k).toFixed(2)}"/>`);
+    parts.push(`<text x="${margin + bb.w / 2}" y="${(dimY - 1.5).toFixed(2)}" font-size="${fsBig}" text-anchor="middle" fill="#1F3A5F">${wLen}</text>`);
   }
   if (!drawn.has(hLen)) {
     const lx = margin - 12;
-    parts.push(`<line x1="${lx}" y1="${margin}" x2="${lx}" y2="${margin + bb.h}" stroke="#b96a2c" stroke-width="${(0.35 / k).toFixed(2)}"/>`);
-    parts.push(`<text x="${(lx - 1.6).toFixed(2)}" y="${margin + bb.h / 2}" font-size="${fsBig}" text-anchor="middle" fill="#b96a2c" transform="rotate(-90 ${(lx - 1.6).toFixed(2)} ${margin + bb.h / 2})">${hLen}</text>`);
+    parts.push(`<line x1="${lx}" y1="${margin}" x2="${lx}" y2="${margin + bb.h}" stroke="#1F3A5F" stroke-width="${(0.35 / k).toFixed(2)}"/>`);
+    parts.push(`<text x="${(lx - 1.6).toFixed(2)}" y="${margin + bb.h / 2}" font-size="${fsBig}" text-anchor="middle" fill="#1F3A5F" transform="rotate(-90 ${(lx - 1.6).toFixed(2)} ${margin + bb.h / 2})">${hLen}</text>`);
   }
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${drawWmm.toFixed(1)}mm" height="${drawHmm.toFixed(1)}mm" viewBox="${(-pad).toFixed(1)} ${(-pad).toFixed(1)} ${(viewW + pad * 2).toFixed(1)} ${(viewH + pad * 2).toFixed(1)}" style="display:block">
@@ -323,13 +323,13 @@ export function elevationSVG(project, geo, wall, { paper, scale, label }) {
   // المقاسات — الطول الكلي والارتفاع الكلي وعرض كل وحدة
   const fsDim = 3.6 / k, fsSm = 3.0 / k, sw = 0.35 / k;
   const dimY = H + margin + 12;
-  parts.push(`<line x1="${X(0)}" y1="${dimY.toFixed(2)}" x2="${X(wall.len)}" y2="${dimY.toFixed(2)}" stroke="#b96a2c" stroke-width="${sw.toFixed(2)}"/>`);
-  parts.push(`<line x1="${X(0)}" y1="${(dimY - 2).toFixed(2)}" x2="${X(0)}" y2="${(dimY + 2).toFixed(2)}" stroke="#b96a2c" stroke-width="${sw.toFixed(2)}"/>`);
-  parts.push(`<line x1="${X(wall.len)}" y1="${(dimY - 2).toFixed(2)}" x2="${X(wall.len)}" y2="${(dimY + 2).toFixed(2)}" stroke="#b96a2c" stroke-width="${sw.toFixed(2)}"/>`);
-  parts.push(`<text x="${(margin + wall.len / 2).toFixed(2)}" y="${(dimY + fsDim * 1.35).toFixed(2)}" font-size="${fsDim.toFixed(2)}" font-weight="600" text-anchor="middle" fill="#b96a2c">${Math.round(wall.len)}</text>`);
+  parts.push(`<line x1="${X(0)}" y1="${dimY.toFixed(2)}" x2="${X(wall.len)}" y2="${dimY.toFixed(2)}" stroke="#1F3A5F" stroke-width="${sw.toFixed(2)}"/>`);
+  parts.push(`<line x1="${X(0)}" y1="${(dimY - 2).toFixed(2)}" x2="${X(0)}" y2="${(dimY + 2).toFixed(2)}" stroke="#1F3A5F" stroke-width="${sw.toFixed(2)}"/>`);
+  parts.push(`<line x1="${X(wall.len)}" y1="${(dimY - 2).toFixed(2)}" x2="${X(wall.len)}" y2="${(dimY + 2).toFixed(2)}" stroke="#1F3A5F" stroke-width="${sw.toFixed(2)}"/>`);
+  parts.push(`<text x="${(margin + wall.len / 2).toFixed(2)}" y="${(dimY + fsDim * 1.35).toFixed(2)}" font-size="${fsDim.toFixed(2)}" font-weight="600" text-anchor="middle" fill="#1F3A5F">${Math.round(wall.len)}</text>`);
   const lx = margin - 9;
-  parts.push(`<line x1="${lx.toFixed(2)}" y1="${Y(0)}" x2="${lx.toFixed(2)}" y2="${Y(H)}" stroke="#b96a2c" stroke-width="${sw.toFixed(2)}"/>`);
-  parts.push(`<text x="${(lx - fsDim * 0.55).toFixed(2)}" y="${Y(H / 2)}" font-size="${fsDim.toFixed(2)}" font-weight="600" text-anchor="middle" fill="#b96a2c" transform="rotate(-90 ${(lx - fsDim * 0.55).toFixed(2)} ${Y(H / 2)})">${Math.round(H)}</text>`);
+  parts.push(`<line x1="${lx.toFixed(2)}" y1="${Y(0)}" x2="${lx.toFixed(2)}" y2="${Y(H)}" stroke="#1F3A5F" stroke-width="${sw.toFixed(2)}"/>`);
+  parts.push(`<text x="${(lx - fsDim * 0.55).toFixed(2)}" y="${Y(H / 2)}" font-size="${fsDim.toFixed(2)}" font-weight="600" text-anchor="middle" fill="#1F3A5F" transform="rotate(-90 ${(lx - fsDim * 0.55).toFixed(2)} ${Y(H / 2)})">${Math.round(H)}</text>`);
   for (const u of project.units.filter(u => u.wallId === wall.id)) {
     if (Number(u.width) < 45) continue;
     const yB = (isWallUnit(u) ? 145 : 0) + (Number(u.dy) || 0);
@@ -338,7 +338,7 @@ export function elevationSVG(project, geo, wall, { paper, scale, label }) {
     const ty = isWallUnit(u)
       ? (Number(Y(yB + h)) - fsSm * 0.5).toFixed(2)
       : (Number(Y(yB + h - 9)) + fsSm * 0.35).toFixed(2);
-    parts.push(`<text x="${(u.offset + u.width / 2 + margin).toFixed(2)}" y="${ty}" font-size="${fsSm.toFixed(2)}" text-anchor="middle" fill="#33415c" stroke="#fff" stroke-width="${(0.45 / k).toFixed(2)}" paint-order="stroke">${Math.round(u.width)}</text>`);
+    parts.push(`<text x="${(u.offset + u.width / 2 + margin).toFixed(2)}" y="${ty}" font-size="${fsSm.toFixed(2)}" text-anchor="middle" fill="#1F3A5F" stroke="#fff" stroke-width="${(0.45 / k).toFixed(2)}" paint-order="stroke">${Math.round(u.width)}</text>`);
   }
   const wallName = label || (wall && wall.name) || '';
   if (wallName) {
@@ -346,7 +346,7 @@ export function elevationSVG(project, geo, wall, { paper, scale, label }) {
     const txt = `${wallName} — طول ${Math.round(wall.len)} سم`;
     const boxW = Math.min(viewW - 4, txt.length * fsLbl * 0.62 + 4);
     parts.push(`<rect x="${margin.toFixed(2)}" y="${(topPad - fsLbl - 3).toFixed(2)}" width="${boxW.toFixed(2)}" height="${(fsLbl + 2.4).toFixed(2)}" fill="#fff" stroke="none"/>`);
-    parts.push(`<text x="${(margin + 1.5).toFixed(2)}" y="${(topPad - 3.4).toFixed(2)}" font-size="${fsLbl.toFixed(2)}" font-weight="700" fill="#243040">${esc(txt)}</text>`);
+    parts.push(`<text x="${(margin + 1.5).toFixed(2)}" y="${(topPad - 3.4).toFixed(2)}" font-size="${fsLbl.toFixed(2)}" font-weight="700" fill="#1B1F24">${esc(txt)}</text>`);
   }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${drawWmm.toFixed(1)}mm" height="${drawHmm.toFixed(1)}mm" viewBox="${(-padL).toFixed(1)} 0 ${viewW.toFixed(1)} ${viewH.toFixed(1)}" style="display:block">
   <rect x="${(-padL).toFixed(1)}" y="0" width="100%" height="100%" fill="#fff"/>

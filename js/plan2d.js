@@ -181,7 +181,7 @@ export class PlanView {
     if (this.selection && this.selection.kind === 'wall') {
       const w = geo.walls.find(x => x.id === this.selection.id);
       if (w) {
-        ctx.strokeStyle = '#b96a2c';
+        ctx.strokeStyle = '#1F3A5F';
         ctx.lineWidth = Math.max(3, WALL_T * s * 0.55);
         const a = this.w2s(w.a), b = this.w2s(w.b);
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
@@ -259,12 +259,15 @@ export class PlanView {
       if (def.w * s > 26 && lbl) {
         const c = { x: (pts[0].x + pts[2].x) / 2, y: (pts[0].y + pts[2].y) / 2 };
         const maxW = Math.abs(pts[1].x - pts[0].x) || def.w * s;
-        const size = Math.max(5.5, Math.min(10, (maxW * 0.92) / Math.max(3, lbl.length * 0.58)));
-        ctx.fillStyle = '#3b3227';
-        ctx.font = `600 ${size.toFixed(1)}px system-ui,sans-serif`;
+        const size = Math.min(12, (maxW * 0.92) / Math.max(3, lbl.length * 0.58));
+        ctx.fillStyle = '#1B1F24';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(lbl, c.x, c.y);
+        // لو الاسم مش داخل في مساحة الوحدة، منكتبهوش — المقاس بيتفضل ظاهر
+        if (size >= 9) {
+          ctx.font = `600 ${size.toFixed(1)}px system-ui,sans-serif`;
+          ctx.fillText(lbl, c.x, c.y);
+        }
       }
       ctx.restore();
     }
@@ -286,7 +289,7 @@ export class PlanView {
       const a = this.w2s(this.lasso.a), b = this.w2s(this.lasso.b);
       ctx.save();
       ctx.fillStyle = 'rgba(185,106,44,.10)';
-      ctx.strokeStyle = '#b96a2c';
+      ctx.strokeStyle = '#1F3A5F';
       ctx.setLineDash([5, 4]);
       ctx.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
       ctx.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
@@ -300,7 +303,7 @@ export class PlanView {
     if (this.dimStart) {
       const q = this.w2s(this.dimStart);
       ctx.save();
-      ctx.fillStyle = '#b96a2c';
+      ctx.fillStyle = '#1F3A5F';
       ctx.beginPath(); ctx.arc(q.x, q.y, 4, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
@@ -318,7 +321,7 @@ export class PlanView {
       ctx.translate(m.x - w.normal.x * off, m.y + w.normal.y * off);
       ctx.rotate(rot);
       ctx.fillStyle = 'rgba(96,88,76,.92)';
-      ctx.font = '700 11px system-ui,sans-serif';
+      ctx.font = '700 13px system-ui,sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(w.name || (LANG() === 'en' ? `Wall ${i + 1}` : `حيطة ${i + 1}`), 0, 0);
@@ -377,7 +380,7 @@ export class PlanView {
     ctx.fill();
     ctx.globalAlpha = 1;
     ctx.lineWidth = selected ? 2.6 : 1.2;
-    ctx.strokeStyle = selected ? '#b96a2c' : (bad ? '#b03a2e' : t.edge);
+    ctx.strokeStyle = selected ? '#1F3A5F' : (bad ? '#b03a2e' : t.edge);
     if (isWallUnit(u)) ctx.setLineDash([5, 4]);
     ctx.stroke();
     ctx.setLineDash([]);
@@ -473,7 +476,7 @@ export class PlanView {
       const mid = { x: (pts[2].x + pts[3].x) / 2, y: (pts[2].y + pts[3].y) / 2 };
       ctx.beginPath();
       ctx.arc(mid.x, mid.y, 5, 0, Math.PI * 2);
-      ctx.fillStyle = '#b96a2c';
+      ctx.fillStyle = '#1F3A5F';
       ctx.fill();
     }
 
@@ -482,7 +485,7 @@ export class PlanView {
       const c = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
       const inward = this.w2s(wallPoint(wall, u.offset + u.width / 2, u.depth / 2));
       ctx.fillStyle = '#3b3227';
-      ctx.font = '600 11px system-ui,sans-serif';
+      ctx.font = '600 12px system-ui,sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(String(Math.round(toDisplay(u.width, (this.project.settings || {}).units))), inward.x, inward.y);
@@ -495,7 +498,7 @@ export class PlanView {
     const p1 = this.w2s(a), p2 = this.w2s(b);
     const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
     ctx.save();
-    ctx.strokeStyle = '#b96a2c';
+    ctx.strokeStyle = '#1F3A5F';
     ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
     const tick = 6;
@@ -513,7 +516,7 @@ export class PlanView {
     ctx.translate(mx, my);
     ctx.rotate(rot);
     const label = fmtLen(len, (this.project.settings || {}).units, undefined, LANG());
-    ctx.font = '700 11px system-ui,sans-serif';
+    ctx.font = '700 13px system-ui,sans-serif';
     const wd = ctx.measureText(label).width + 10;
     ctx.fillStyle = 'rgba(246,242,236,.94)';
     ctx.fillRect(-wd / 2, -9, wd, 18);
@@ -533,7 +536,7 @@ export class PlanView {
     ctx.save();
     ctx.strokeStyle = '#a99c88';
     ctx.lineWidth = 1;
-    ctx.font = '600 10px system-ui,sans-serif';
+    ctx.font = '600 12px system-ui,sans-serif';
     for (const o of list) {
       const wall = geo.walls.find(w => w.id === o.wallId);
       if (!wall) continue;
@@ -609,7 +612,7 @@ export class PlanView {
     ctx.translate(mx, my);
     ctx.rotate(rot);
     const label = fmtLen(w.len, (this.project.settings || {}).units, undefined, LANG());
-    ctx.font = '700 12px system-ui,sans-serif';
+    ctx.font = '700 13px system-ui,sans-serif';
     const wd = ctx.measureText(label).width + 10;
     ctx.fillStyle = 'rgba(246,242,236,.92)';
     ctx.fillRect(-wd / 2, -9, wd, 18);
@@ -693,7 +696,7 @@ export class PlanView {
       ctx.save();
       ctx.fillStyle = t.color;
       ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = selected ? '#b96a2c' : (bad ? '#b03a2e' : t.edge);
+      ctx.strokeStyle = selected ? '#1F3A5F' : (bad ? '#b03a2e' : t.edge);
       ctx.lineWidth = selected ? 2.6 : 1.2;
       ctx.strokeRect(x, y, w, h);
       // الأدراج: فواصل أفقية + مقبض لكل درج — بدل خط منصف الباب
@@ -720,7 +723,7 @@ export class PlanView {
       }
       if (w > 30) {
         ctx.fillStyle = '#4a3b2b';
-        ctx.font = '600 11px system-ui,sans-serif';
+        ctx.font = '600 12px system-ui,sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(String(Math.round(toDisplay(u.width, (this.project.settings || {}).units))), x + w / 2, y + h / 2);
@@ -784,7 +787,7 @@ export class PlanView {
       ctx.fillStyle = '#fff'; ctx.fill();
       ctx.lineWidth = 1.6; ctx.strokeStyle = '#b03a2e'; ctx.stroke();
       ctx.fillStyle = '#b03a2e';
-      ctx.font = '700 11px system-ui,sans-serif';
+      ctx.font = '700 13px system-ui,sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('ك', q.x, q.y + 0.5);
       ctx.restore();
@@ -805,11 +808,11 @@ export class PlanView {
       ctx.strokeStyle = color;
       ctx.stroke();
       ctx.fillStyle = color;
-      ctx.font = '700 12px system-ui,sans-serif';
+      ctx.font = '700 13px system-ui,sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(label, q.x, q.y + 0.5);
-      ctx.font = '600 10px system-ui,sans-serif';
+      ctx.font = '600 12px system-ui,sans-serif';
       ctx.fillStyle = '#6f675c';
       ctx.fillText(String(Math.round(toDisplay(sy.height, (project.settings || {}).units))), q.x, q.y - 18);
       ctx.restore();
@@ -818,7 +821,7 @@ export class PlanView {
     // مقاسات أفقية
     ctx.save();
     ctx.fillStyle = '#5b5347';
-    ctx.font = '700 12px system-ui,sans-serif';
+    ctx.font = '700 13px system-ui,sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const yDim = a.y + 26;

@@ -556,3 +556,25 @@ textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(
 .qtable input[type=number],.qtable input[type=text]{width:88px;height:32px;padding:0 8px;font-size:var(--fs-sm);text-align:center}
 .qtable select{height:32px;padding:0 8px;font-size:var(--fs-sm)}
 .modal-actions{flex-direction:row-reverse;justify-content:flex-start}
+
+/* موبايل: الهيدر يفضل جوه الشاشة — الأزرار الثانوية تروح لقائمة «المزيد» */
+@media (max-width:600px){
+  #btnUndo,#btnInfo,#btnHelp,#btnSettings,#btnSave{display:none !important}
+  .topbar{overflow-x:visible;gap:8px}
+  .top-actions{gap:4px;flex-wrap:nowrap}
+  .top-actions .btn{min-width:36px;min-height:36px;padding:0 8px;font-size:var(--fs-md)}
+  .project-name{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-xs)}
+  .role-chip{min-width:auto !important;padding:4px 8px !important;font-size:var(--fs-xs) !important}
+  .brand-name{font-size:var(--fs-md)}
+  .tab-body{padding-inline:12px}
+  .qtable{display:block;overflow-x:auto}
+}
+
+@media (max-width:380px){
+  .project-name{display:none}
+  .top-actions .btn{min-width:32px;min-height:32px;padding:0 6px}
+  .save-badge{display:none}
+}
+#btnPrintQuote{max-width:100%}
+.q-actions{flex-wrap:wrap}
+@media (max-width:600px){.q-actions .btn{flex:1 1 auto;min-width:0}}

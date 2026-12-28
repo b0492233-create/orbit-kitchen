@@ -540,6 +540,8 @@ init();
 
 // للتشخيص والاختبار الآلي فقط
 window.__orbitState = state;
+window.__orbitCommit = (o) => commit(o || {});
+window.__orbitRender = () => { plan.render(); };
 window.__plan = plan;
 
 /* ---------------- أدوات عرض ---------------- */
@@ -906,6 +908,7 @@ function refreshQuote() {
         <tr class="total"><td>الإجمالي</td><td class="num cur">${cur}</td><td class="num">${money(q.total)}</td></tr>
       </tbody>
     </table>
+    ${q.unitCount ? '' : `<p class="hintline" style="font-weight:700">مفيش وحدات لسه — ضيف وحدة من الكتالوج أو ارسم حيطة في تاب الغرفة، والكميات هتتحسب لوحدها.</p>`}
     <div class="q-actions">
       <button class="btn ghost small" id="btnLinears">القطع الخطية</button>
       <button class="btn ghost small" id="btnAddExtra">+ بند إضافي</button>
@@ -2580,6 +2583,7 @@ function panelsPage() {
       <div style="font-size:9pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
     </div>
     <div style="font-weight:700;font-size:12pt;margin-bottom:1mm">قائمة ألواح للورشة</div>
+    ${sum.count ? '' : '<div style="margin:6mm 0;font-weight:700">مفيش ألواح — ضيف وحدات الأول من الكتالوج.</div>'}
     <div style="font-size:8.5pt;color:#333;margin-bottom:2.5mm">المشروع: ${escapeHtml(p.name || 'مشروع')}${p.info && p.info.client ? ' · العميل: ' + escapeHtml(p.info.client) : ''} · عدد الألواح: ${sum.count} · مساحة اللوح: ${sum.area} م² · المقاسات صافية بالسنتيمتر</div>
     <table style="width:100%;border-collapse:collapse;font-size:8.2pt">
       <thead><tr>${th}</tr></thead>
@@ -2640,6 +2644,7 @@ function nestingPage() {
   const totals = res.reduce((a, g) => ({ sheets: a.sheets + g.sheetCount, used: a.used + g.usedArea, area: a.area + g.sheetArea }), { sheets: 0, used: 0, area: 0 });
   const altTotals = alt.reduce((a, g) => ({ sheets: a.sheets + g.sheetCount, used: a.used + g.usedArea, area: a.area + g.sheetArea }), { sheets: 0, used: 0, area: 0 });
   const pct = (u, a) => (a ? Math.round((1 - u / a) * 1000) / 10 : 0);
+  const emptyNest = !res.length ? `<div style="margin:6mm 0;font-weight:700">مفيش ألواح للقص — ضيف وحدات الأول من الكتالوج أو المسقط.</div>` : '';
   const summaryRows = res.map((g) => `<tr><td>${escapeHtml(g.mat)}</td><td class="c">${g.thk * 10} مم</td><td class="c">${g.sheetCount}</td><td class="c">${g.usedArea}</td><td class="c">${g.usePct}%</td><td class="c">${g.wastePct}%</td></tr>`).join('');
   const altRows = alt.map((g) => `<tr><td>${escapeHtml(g.mat)}</td><td class="c">${g.thk * 10} مم</td><td class="c">${g.sheetCount}</td><td class="c">${g.wastePct}%</td></tr>`).join('');
 
@@ -2670,7 +2675,8 @@ function nestingPage() {
       <div style="font-size:9pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
     </div>
     <div style="font-weight:700;font-size:12pt;margin-bottom:1mm">تخطيط القص على الألواح</div>
-    <div style="font-size:8.5pt;color:#333;margin-bottom:2.5mm">المشروع: ${escapeHtml(p.name || 'مشروع')} · لوح ${sheet.label} · إجمالي الألواح: <b>${totals.sheets}</b> · الاستغلال: <b>${Math.round(totals.used / totals.area * 1000) / 10}%</b> · الهالك: <b>${pct(totals.used, totals.area)}%</b> · بأفضل مقاس لكل مادة: <b>${bestTotal.sheets} لوح · ${bestUsePct}%</b> · مساحة مستخدمة ${Math.round(totals.used * 100) / 100} م²</div>
+    ${emptyNest}
+    <div style="font-size:8.5pt;color:#333;margin-bottom:2.5mm">المشروع: ${escapeHtml(p.name || 'مشروع')} · لوح ${sheet.label} · إجمالي الألواح: <b>${totals.sheets}</b> · الاستغلال: <b>${totals.area ? Math.round(totals.used / totals.area * 1000) / 10 : 0}%</b> · الهالك: <b>${pct(totals.used, totals.area)}%</b> · بأفضل مقاس لكل مادة: <b>${bestTotal.sheets} لوح · ${bestUsePct}%</b> · مساحة مستخدمة ${Math.round(totals.used * 100) / 100} م²</div>
     <table style="width:100%;border-collapse:collapse;font-size:8.5pt;margin-bottom:3mm">
       <thead><tr><th>المادة</th><th>السماكة</th><th>عدد الألواح</th><th>مساحة مستخدمة (م²)</th><th>الاستغلال</th><th>الهالك</th></tr></thead>
       <tbody>${summaryRows}</tbody>
@@ -2741,6 +2747,7 @@ function hardwarePage() {
       <div style="font-size:9pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
     </div>
     <div style="font-weight:700;font-size:12pt;margin-bottom:1mm">الاكسسوار والحفر</div>
+    ${(p.units || []).length ? '' : '<div style="margin:6mm 0;font-weight:700">مفيش وحدات — مفيش اكسسوار ولا حفر يتحسب.</div>'}
     <div style="font-size:8.5pt;color:#333;margin-bottom:2.5mm">المشروع: ${escapeHtml(p.name || 'مشروع')}${p.info && p.info.client ? ' · العميل: ' + escapeHtml(p.info.client) : ''} · الوحدات: ${rows.length}</div>
     <table style="width:100%;border-collapse:collapse;font-size:8.2pt">
       <thead><tr><th>كود</th><th>الوحدة</th><th>الحيطة</th><th>ضلف</th><th>مفصلات</th><th>مسارات</th><th>مقابض</th><th>حوامل</th><th>أرجل</th><th>ملاحظات</th></tr></thead>
