@@ -4706,7 +4706,21 @@ document.addEventListener('click', (e) => {
   const hit = (sel) => e.target && e.target.closest ? e.target.closest(sel) : null;
   if (hit('#btnRole')) { e.preventDefault(); e.stopPropagation(); setTimeout(() => switchRoleModal(), 0); return; }
   if (hit('#btnMore') && !hit('.modal')) { e.preventDefault(); e.stopPropagation(); moreMenu(); return; }
-  if (hit('#btnDocs') && !hit('.modal')) { e.preventDefault(); e.stopPropagation(); documentsModal(); }
+  if (hit('#btnDocs') && !hit('.modal')) { e.preventDefault(); e.stopPropagation(); documentsModal(); return; }
+  if (hit('.modal')) return;
+  const map = {
+    btnUndo: () => undo(),
+    btnInfo: () => infoModal(),
+    btnNew: () => newProjectModal(),
+    btnOpen: () => openProjectsModal(),
+    btnSave: () => saveCurrent(true),
+    btnHelp: () => helpModal(),
+    btnSettings: () => { if (!can('settings')) { toast('الإعدادات للمدير بس'); return; } settingsModal(); },
+    btnClient: () => { if (!can('clientExport')) { toast('الدور الحالي مش مسموح له بالتصدير للعميل'); return; } closeModal(); clientExport(); },
+  };
+  for (const id of Object.keys(map)) {
+    if (hit('#' + id)) { e.preventDefault(); e.stopPropagation(); map[id](); return; }
+  }
 }, true);
 
 window.__roles = { applyRole, switchRoleModal, currentRole, can, ROLES, enterRole, moreMenu, documentsModal, printDoc };
