@@ -846,7 +846,7 @@ function refreshQuote() {
   if (!p) return;
   const q = computeQuote(p);
   const cur = isEn() ? ((p.settings && p.settings.currency) === 'ج.م' ? 'EGP' : ((p.settings && p.settings.currency) || q.currency)) : ((p.settings && p.settings.currency) || q.currency);
-  const unitRows = q.rows.map(r => `
+  const unitRows = q.rows.filter(r => r.count > 0).map(r => `
     <tr>
       <td><span class="nm">${r.label}</span><span class="sub">${r.count} ${isEn() ? 'units' : 'وحدة'} · ${fmtM(r.cm)} ${isEn() ? 'm' : 'م'}</span></td>
       <td class="num"><input type="number" inputmode="numeric" min="0" step="50" value="${Math.round(r.price)}" data-price="${r.type}"></td>
@@ -3180,14 +3180,16 @@ function printScaled(paperKey, scaleN, kind) {
   // على الموبايل بنفتح الورقة في تاب لوحدها عشان تتحفظ PDF من سفاري/كروم
   const mobilePrint = window.matchMedia && window.matchMedia('(max-width: 900px)').matches;
   if (mobilePrint) {
-    const w = window.open('', '_blank');
+    const css = `@page{size:${paper.w}mm ${paper.h}mm;margin:0} html,body{margin:0;padding:0;background:#fff} *{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}`;
+    const doc = '<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + (state.project.name || 'Orbit Kitchen') + '</title><style>' + css + '</style></head><body>' + html + '<' + 'script>window.addEventListener("load",function(){setTimeout(function(){window.print()},500)});<' + '/script></body></html>';
+    const url = URL.createObjectURL(new Blob([doc], { type: 'text/html;charset=utf-8' }));
+    const w = window.open(url, '_blank');
     if (w) {
-      const css = `@page{size:${paper.w}mm ${paper.h}mm;margin:0} html,body{margin:0;padding:0;background:#fff} *{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}`;
-      const doc = '<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + (state.project.name || 'Orbit Kitchen') + '</title><style>' + css + '</style></head><body>' + html + '<' + 'script>window.addEventListener("load",function(){setTimeout(function(){window.print()},500)});<' + '/script></body></html>';
-      w.document.open(); w.document.write(doc); w.document.close();
+      setTimeout(() => URL.revokeObjectURL(url), 120000);
       toast('الورقة اتفتحت في تاب جديد — من هناك اختار «حفظ كـ PDF» أو اطبع');
       return;
     }
+    URL.revokeObjectURL(url);
   }
   document.body.classList.add('printing');
   setTimeout(() => {
