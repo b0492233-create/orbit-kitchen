@@ -232,6 +232,7 @@ function demoProject() {
 }
 
 function setProject(p, fit) {
+  const _pnl = document.querySelector('#panel'); if (_pnl) _pnl.classList.remove('open');
   state.project = normalize(p);
   state.selection = null;
   state.history = [];
@@ -1491,6 +1492,7 @@ function bindUI() {
   })();
 
   $('#btnDocs').addEventListener('click', documentsModal);
+  const bc = $('#btnClient'); if (bc) bc.addEventListener('click', () => { closeModal(); clientExport(); });
   $('#btnSettings').addEventListener('click', settingsModal);
   $('#btnNew').addEventListener('click', newProjectModal);
   $('#btnSave').addEventListener('click', () => saveCurrent(true));
@@ -2669,6 +2671,159 @@ function printScaled(paperKey, scaleN, kind) {
     window.print();
     document.body.classList.remove('printing');
   }, 80);
+}
+
+
+/* ---------------- تصدير للعميل: ملف PDF واحد بكل الصفحات ---------------- */
+function sleepMs(ms) { return new Promise(r => setTimeout(r, ms)); }
+function waitFor(fn, tries = 80, ms = 100) {
+  return new Promise(res => {
+    let n = 0;
+    const tick = () => { if (fn() || n++ >= tries) return res(!!fn()); setTimeout(tick, ms); };
+    tick();
+  });
+}
+
+// يحط رسم SVG على ورقة A4 بأكبر مقياس يدخل
+function fittedSVG(build, availW, availH, startScale) {
+  let sc = startScale, r = build(startScale), ok = false;
+  for (const cand of [startScale, 25, 30, 35, 40, 50, 60, 75, 100, 150, 200]) {
+    if (cand < startScale) continue;
+    const t = build(cand);
+    if (t.drawWmm <= availW && t.drawHmm <= availH) { sc = cand; r = t; ok = true; }  // آخر مقياس داخل = الأكبر
+    else break;
+  }
+  return { ...r, scale: sc, fits: ok };
+}
+
+function clientSheet(inner, { w = 210, h = 297, last = false } = {}) {
+  return `<section class="pg" style="width:${w}mm;height:${h}mm;${last ? '' : 'page-break-after:always;break-after:page;'}">${inner}</section>`;
+}
+
+async function clientExport() {
+  const p = state.project;
+  if (!p) return;
+  toast('بنجهّز ملف العميل...', 4000);
+  const paper = { w: 210, h: 297 };
+  // ١) صورة المنظور
+  let shot = null;
+  try {
+    if (!isOpen()) {
+      const tab = document.querySelector('.vtab[data-view="three"]');
+      if (tab) tab.click();
+      await waitFor(() => isOpen(), 120, 100);
+      await sleepMs(1200);
+    }
+    shot = snapshot3D(2);
+  } catch (e) { shot = null; }
+
+  const dateStr = new Date().toLocaleDateString('ar-EG', { dateStyle: 'long' });
+  const info = p.info || {};
+  const q = computeQuote(p);
+  const cur = (p.settings && p.settings.currency) || q.currency || 'ج.م';
+  const projName = escapeHtml(p.name || 'مشروع مطبخ');
+  const clientName = escapeHtml(info.client || '—');
+  const phone = escapeHtml(info.phone || '');
+  const addr = escapeHtml(info.address || info.notes || '');
+
+  const head = (title, sub) => `<div class="pg-head">
+      <div class="pg-brand">أوربت كيتشن — Orbit Kitchen</div>
+      <div class="pg-title">${title}</div>
+      <div class="pg-sub">${sub}</div>
+    </div>`;
+
+  // غلاف
+  const cover = clientSheet(`
+    <div class="cover">
+      <div class="cover-top">
+        <div class="cover-brand">أوربت كيتشن — Orbit Kitchen</div>
+        <div class="cover-date">${dateStr}</div>
+      </div>
+      <h1>${projName}</h1>
+      <div class="cover-client">العميل: <strong>${clientName}</strong>${phone ? ' · ' + phone : ''}</div>
+      ${addr ? `<div class="cover-addr">${addr}</div>` : ''}
+      ${shot ? `<img class="cover-shot" src="${shot}" alt="منظور">` : '<div class="cover-shot cover-noshot">المنظور ثلاثي الأبعاد</div>'}
+      <div class="cover-stats">
+        <div><span>${p.units.length}</span>وحدة</div>
+        <div><span>${(p.decor || []).length}</span>جهاز/قطعة</div>
+        <div><span>${(p.room.walls || []).length}</span>حيطة</div>
+        <div><span>${money(q.total)} ${cur}</span>إجمالي تقديري</div>
+      </div>
+    </div>`, { last: false });
+
+  // المسقط
+  const planR = fittedSVG((sc) => planSVG(p, state.geo, { paper, scale: sc }), 210 - 20, 297 - 40, 20);
+  const planPage = clientSheet(`${head('المسقط العلوي — Plan', `مقياس 1:${planR.scale} · A4`)}
+    <div class="pg-draw">${planR.svg}</div>`);
+
+  // واجهة كل حيطة
+  const elevPages = state.geo.walls.map(w => {
+    const r = fittedSVG((sc) => elevationSVG(p, state.geo, w, { paper, scale: sc }), 210 - 20, 297 - 40, 20);
+    return clientSheet(`${head('واجهة — Elevation', `${escapeHtml(w.name || 'حيطة')} · طول ${Math.round(w.len)} سم · مقياس 1:${r.scale}`)}
+      <div class="pg-draw">${r.svg}</div>`);
+  }).join('');
+
+  // صفحة المنظور
+  const threePage = shot ? clientSheet(`${head('المنظور ثلاثي الأبعاد — 3D view', 'منظور داخلي ملوّن')}
+    <div class="pg-shot"><img src="${shot}" alt="منظور"></div>`) : '';
+
+  // المقايسة
+  const rowsHtml = [
+    ...q.rows.filter(r => r.count > 0).map(r => `<tr><td>${r.label}</td><td class="c">${r.count}</td><td class="c">${fmtM(r.cm)} م</td><td class="c">${money(r.price)}</td><td class="c">${money(r.total)}</td></tr>`),
+    ...(q.specialRows || []).map(r => `<tr><td>${escapeHtml(r.label)}</td><td class="c">1</td><td class="c">—</td><td class="c">${money(r.price)}</td><td class="c">${money(r.total)}</td></tr>`),
+    ...q.linearRows.map(r => `<tr><td>${r.label}</td><td class="c">—</td><td class="c">${fmtM(r.cm)} م</td><td class="c">${money(r.price)}</td><td class="c">${money(r.total)}</td></tr>`),
+    ...q.decorRows.map(r => `<tr><td>${r.label}</td><td class="c">${r.count}</td><td class="c">—</td><td class="c">${money(r.price)}</td><td class="c">${money(r.total)}</td></tr>`),
+    ...(q.extraRows || []).map(r => `<tr><td>${escapeHtml(r.label)}</td><td class="c">${r.count}</td><td class="c">—</td><td class="c">${money(r.price)}</td><td class="c">${money(r.total)}</td></tr>`),
+  ].join('');
+  const quotePage = clientSheet(`${head('المقايسة — Quotation', `عدد الوحدات ${q.unitCount} · إجمالي الأمتار ${fmtM(q.totalMeters * 100)} م`)}
+    <table class="pg-table">
+      <thead><tr><th>البند</th><th>العدد</th><th>الأمتار</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+      <tbody>${rowsHtml}
+        <tr class="tot"><td colspan="4">الإجمالي (${cur})</td><td class="c">${money(q.total)}</td></tr>
+      </tbody>
+    </table>
+    <div class="pg-note">الأسعار تقديرية وقابلة للتغيير حسب الخامات والموردين. الملف صادر من أوربت كيتشن في ${dateStr}.</div>`, { last: true });
+
+  const css = `
+    @page { size: A4; margin: 0 }
+    html,body{margin:0;padding:0;background:#fff;color:#1B1F24;font-family:"Segoe UI","Noto Kufi Arabic","Cairo",system-ui,sans-serif}
+    *{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;box-sizing:border-box}
+    .pg{position:relative;overflow:hidden;background:#fff;padding:12mm 10mm;display:flex;flex-direction:column}
+    .pg-head{border-bottom:0.4mm solid #1F3A5F;padding-bottom:2.5mm;margin-bottom:4mm}
+    .pg-brand{font-size:8.5pt;color:#6E7681;letter-spacing:.3px}
+    .pg-title{font-size:15pt;font-weight:700;margin-top:1mm;color:#1F3A5F}
+    .pg-sub{font-size:9pt;color:#6E7681;margin-top:.6mm}
+    .pg-draw{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+    .pg-draw svg{max-width:100%;max-height:100%;height:auto}
+    .pg-shot{flex:1;display:flex;align-items:center;justify-content:center}
+    .pg-shot img{max-width:100%;max-height:100%;object-fit:contain;border:0.3mm solid #E7E4DE}
+    .cover{display:flex;flex-direction:column;height:100%}
+    .cover-top{display:flex;justify-content:space-between;align-items:baseline;font-size:9pt;color:#6E7681}
+    .cover-brand{font-weight:700;color:#1F3A5F;font-size:11pt}
+    .cover h1{font-size:26pt;margin:8mm 0 2mm;color:#1B1F24}
+    .cover-client{font-size:12pt;color:#333A42}
+    .cover-addr{font-size:9.5pt;color:#6E7681;margin-top:1mm}
+    .cover-shot{width:100%;height:118mm;object-fit:cover;border-radius:3mm;margin:6mm 0;border:0.3mm solid #E7E4DE}
+    .cover-noshot{display:flex;align-items:center;justify-content:center;background:#F7F6F3;color:#6E7681;font-size:11pt}
+    .cover-stats{display:flex;gap:4mm;margin-top:auto}
+    .cover-stats>div{flex:1;background:#F7F6F3;border:0.3mm solid #E7E4DE;border-radius:3mm;padding:4mm;font-size:8.5pt;color:#6E7681}
+    .cover-stats span{display:block;font-size:14pt;font-weight:700;color:#1F3A5F;margin-bottom:1mm}
+    .pg-table{width:100%;border-collapse:collapse;font-size:9.5pt}
+    .pg-table th{background:#F2F5F9;color:#1F3A5F;font-size:8.5pt;text-align:right;padding:2mm;border-bottom:0.3mm solid #D9DEE6}
+    .pg-table td{padding:2mm;border-bottom:0.25mm solid #EDEAE4}
+    .pg-table .c{text-align:center;white-space:nowrap}
+    .pg-table tr.tot td{font-weight:700;background:#F7F6F3;border-bottom:0}
+    .pg-note{margin-top:5mm;font-size:8.5pt;color:#6E7681}
+  `;
+
+  const body = cover + planPage + elevPages + threePage + quotePage;
+  const html = `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${projName} — أوربت كيتشن</title><style>${css}</style></head><body>${body}</body></html>`;
+  window.__clientHTML = html;
+  const w = window.open('', '_blank');
+  if (!w) { toast('المتصفح منع فتح نافذة الطباعة — اسمح بالنوافذ المنبثقة'); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+  w.addEventListener('load', () => setTimeout(() => { try { w.focus(); w.print(); } catch (e) { /* المستخدم يطبع يدوي */ } }, 700));
+  toast('الملف اتفتح في تاب جديد — اختار «حفظ كـ PDF»');
 }
 
 function printScaledModal() {

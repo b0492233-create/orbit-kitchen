@@ -307,7 +307,7 @@ export class PlanView {
       let rot = Math.atan2(b.y - a.y, b.x - a.x);
       if (rot > Math.PI / 2) rot -= Math.PI;
       if (rot < -Math.PI / 2) rot += Math.PI;
-      const off = 66;
+      const off = WALL_T * this.view.scale / 2 + 14;
       ctx.save();
       ctx.translate(m.x - w.normal.x * off, m.y + w.normal.y * off);
       ctx.rotate(rot);
