@@ -109,22 +109,36 @@
     <div class="wall-chips hidden" id="wallChips"></div>
     <canvas id="canvas2d"></canvas>
     <div class="hud" id="hud">
-      <button id="zoomIn" title="تكبير">+</button>
-      <button id="zoomOut" title="تصغير">−</button>
-      <button id="zoomFit" title="ملاءمة الشاشة">⤢</button>
-      <button id="btnDim" title="مقاس يدوي">↔</button>
-      <button id="btnViewFront" title="زاوية أمامية" style="display:none">▤</button>
-      <button id="btnViewCorner" title="زاوية ركنية" style="display:none">◪</button>
-      <button id="btnViewCounter" title="قريب من الرخامة" style="display:none">⌖</button>
-      <button id="btnShot" title="تصدير صورة من المنظور" style="display:none">⤓</button>
-      <button id="btnNight" title="إضاءة ليل/نهار" style="display:none">☾</button>
-      <button id="btnPano" title="تصدير بانوراما ٣٦٠" style="display:none">◎</button>
-      <button id="btnVR" title="واقع افتراضي (WebXR)" style="display:none">VR</button>
-      <button id="btnQuality" title="جودة الرسم: سريع / واقعي" style="display:none">◐</button>
+      <button id="zoomIn" title="تكبير"><span class="hud-ic">+</span><span class="hud-lbl">تكبير</span></button>
+      <button id="zoomOut" title="تصغير"><span class="hud-ic">−</span><span class="hud-lbl">تصغير</span></button>
+      <button id="zoomFit" title="ملاءمة الشاشة"><span class="hud-ic">⤢</span><span class="hud-lbl">ملاءمة</span></button>
+      <button id="btnDim" title="مقاس يدوي"><span class="hud-ic">↔</span><span class="hud-lbl">مقاس</span></button>
+      <button id="btnViewFront" title="زاوية أمامية" style="display:none"><span class="hud-ic">▤</span><span class="hud-lbl">أمامية</span></button>
+      <button id="btnViewCorner" title="زاوية ركنية" style="display:none"><span class="hud-ic">◪</span><span class="hud-lbl">ركنية</span></button>
+      <button id="btnViewCounter" title="قريب من الرخامة" style="display:none"><span class="hud-ic">⌖</span><span class="hud-lbl">رخامة</span></button>
+      <button id="btnShot" title="تصدير صورة من المنظور" style="display:none"><span class="hud-ic">⤓</span><span class="hud-lbl">صورة</span></button>
+      <button id="btnNight" title="إضاءة ليل/نهار" style="display:none"><span class="hud-ic">☾</span><span class="hud-lbl">إضاءة</span></button>
+      <button id="btnPano" title="تصدير بانوراما ٣٦٠" style="display:none"><span class="hud-ic">◎</span><span class="hud-lbl">بانوراما</span></button>
+      <button id="btnVR" title="واقع افتراضي (WebXR)" style="display:none"><span class="hud-ic">VR</span><span class="hud-lbl">VR</span></button>
+      <button id="btnQuality" title="جودة الرسم: سريع / واقعي" style="display:none"><span class="hud-ic">◐</span><span class="hud-lbl">جودة</span></button>
     </div>
     <div class="status" id="status">اختر حيطة أو وحدة</div>
     <div class="three-wrap hidden" id="threeWrap"></div>
   </section>
+</div>
+
+<div class="welcome hidden" id="welcome">
+  <div class="welcome-card">
+    <h1>أوربت كيتشن</h1>
+    <p class="sub">صمّم مطبخك: الغرفة، الوحدات، الأجهزة، الواجهات، ومنظور ثلاثي الأبعاد — وكل الكميات والأسعار.</p>
+    <div class="welcome-actions">
+      <button class="btn primary" id="wcNew">مشروع جديد</button>
+      <button class="btn ghost" id="wcDemo">افتح المثال</button>
+      <button class="btn ghost" id="wcOpen">كل المشاريع</button>
+    </div>
+    <h2>آخر المشاريع</h2>
+    <div class="welcome-recent" id="wcRecent"></div>
+  </div>
 </div>
 
 <div class="modal hidden" id="modal">

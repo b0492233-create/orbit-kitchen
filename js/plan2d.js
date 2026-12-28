@@ -92,7 +92,13 @@ export class PlanView {
     const after = this.s2w(cx, cy);
     this.view.tx += (after.x - before.x) * this.view.scale;
     this.view.ty -= (after.y - before.y) * this.view.scale;
-    this.render();
+    this.scheduleRender();
+  }
+
+  // رسم واحد في كل إطار — مش رسم لكل حدث ماوس
+  scheduleRender() {
+    if (this._raf) return;
+    this._raf = requestAnimationFrame(() => { this._raf = 0; this.render(); });
   }
 
   currentWall() {
@@ -833,21 +839,21 @@ export class PlanView {
       this.view.scale = target;
       this.view.tx = mid.x - before.x * target;
       this.view.ty = mid.y + before.y * target;
-      this.render();
+      this.scheduleRender();
       return;
     }
 
     if (!this.drag) return;
     if (this.drag.kind === 'lasso') {
       this.lasso.b = this.s2w(p.x, p.y);
-      this.render();
+      this.scheduleRender();
       return;
     }
     if (this.drag.kind === 'pan') {
       this.view.tx = this.drag.tx + (p.x - this.drag.sx);
       this.view.ty = this.drag.ty + (p.y - this.drag.sy);
       this.drag.moved = true;
-      this.render();
+      this.scheduleRender();
       return;
     }
     if (this.drag.kind === 'decor') {
@@ -936,6 +942,8 @@ export class PlanView {
     this.pointers.delete(e.pointerId);
     if (this.pointers.size < 2) this.pinch = null;
     if (this.drag && this.drag.kind === 'pan' && !this.drag.moved && this.drag.onTap) this.drag.onTap();
+    const wasDrag = this.drag && (this.drag.kind === 'unit' || this.drag.kind === 'decor');
     this.drag = null;
+    if (wasDrag && this.hooks.onDragEnd) this.hooks.onDragEnd();
   }
 }

@@ -343,3 +343,93 @@ input:focus,select:focus{outline:2px solid var(--accent-soft); border-color:var(
 .chip-head{grid-column:1/-1;font-size:11.5px;font-weight:700;color:#7a6a55;margin:6px 0 2px;letter-spacing:.2px}
 .chip-x{color:#b96a2c;font-size:10px}
 .pw{color:#b96a2c;font-size:10px}
+
+/* ===================== تصميم هادي — لون تمييز واحد ===================== */
+:root{
+  --bg:#F7F6F3; --surface:#FFFFFF; --surface-2:#FBFAF7; --ink:#1B1F24; --muted:#6E7681;
+  --line:#E7E4DE; --line-2:#DAD6CE; --accent:#1F3A5F; --accent-ink:#1F3A5F; --accent-soft:#EDF1F7;
+  --ok:#2F7D5A; --warn:#B03A2E;
+  --shadow:0 6px 18px rgba(27,31,36,.07);
+  --font:"Segoe UI","Noto Kufi Arabic","Cairo",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+}
+body{font-size:15px;line-height:1.6;background:var(--bg)}
+.brand-mark{background:var(--accent);color:#fff;font-size:16px}
+.brand-name{font-size:15.5px;font-weight:700;color:var(--ink)}
+.project-name{background:transparent;border:1px solid transparent;color:var(--muted);font-size:14px}
+.project-name:hover{background:var(--surface-2);border-color:var(--line);color:var(--ink)}
+.topbar{background:var(--surface);border-bottom:1px solid var(--line);padding:0 14px}
+.btn{border-radius:10px;font-size:14px;font-weight:600}
+.btn.ghost{background:transparent;border-color:transparent;color:#4A5158}
+.btn.ghost:hover{background:var(--surface-2);border-color:var(--line)}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.primary:hover{background:#182F4E}
+.btn.danger{background:#FBF1F0;border-color:#EFD7D3;color:var(--warn)}
+.mini{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.chip{background:var(--surface);border:1px solid var(--line);font-weight:500;color:#333A42}
+.chip:hover{border-color:#C9C4BA}
+.chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.panel{border-inline-start:1px solid var(--line);background:var(--surface)}
+.tabs{gap:2px;padding:6px 8px;border-bottom:1px solid var(--line)}
+.tab{color:var(--muted);font-weight:600;font-size:14px;border-radius:8px}
+.tab.active{background:var(--accent-soft);color:var(--accent)}
+.tab-body{padding:14px}
+.section-head{font-weight:600;font-size:12.5px;color:#8A9099;letter-spacing:.2px;margin:18px 0 8px}
+.count{background:var(--surface-2);border:1px solid var(--line);color:#4A5158;font-size:11.5px}
+.field>span{color:var(--muted);font-size:13.5px}
+input[type=number],input[type=text],select{border:1px solid var(--line-2);border-radius:9px;background:#fff;padding:9px 10px}
+input:focus,select:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+.wall-row{border:1px solid var(--line);background:var(--surface-2);border-radius:10px}
+.wall-row.sel{border-color:var(--accent);background:var(--accent-soft)}
+.wall-tag{color:var(--accent);font-weight:600}
+.unit-row{border:1px solid var(--line);background:var(--surface)}
+.unit-row.sel{border-color:var(--accent);background:var(--accent-soft)}
+.empty{border:1px dashed var(--line-2);color:var(--muted)}
+.editor{border:1px solid var(--line);background:var(--surface-2);border-radius:12px}
+.qtable th{color:#8A9099;font-weight:600}
+.qtable td{border-bottom:1px solid var(--line)}
+.stage{background:#F4F2EE}
+.view-tabs{background:rgba(255,255,255,.96);border:1px solid var(--line);box-shadow:var(--shadow)}
+.vtab{color:var(--muted);font-weight:600;font-size:13px}
+.vtab.active{background:var(--accent);color:#fff}
+.hud button{background:rgba(255,255,255,.97);border:1px solid var(--line);box-shadow:var(--shadow);color:#333A42}
+.status{background:rgba(255,255,255,.94);border:1px solid var(--line);color:var(--muted)}
+.chip-head{color:#8A9099;font-weight:600;letter-spacing:.2px}
+.chip-x,.pw{color:var(--accent)}
+.modal-card{border-radius:14px;box-shadow:0 20px 50px rgba(27,31,36,.18)}
+.menu-list button{background:var(--surface-2);border:1px solid var(--line);font-weight:500}
+.toast{background:#1F3A5F}
+.qtable tr.total td{color:var(--ink)}
+.q-actions .btn.primary{background:var(--accent)}
+
+/* شريط الأدوات: أيقونة + اسم صغير تحتها */
+.hud{gap:8px}
+.hud button{
+  width:52px;height:52px;border-radius:12px;display:flex;flex-direction:column;gap:1px;
+  align-items:center;justify-content:center;font-size:16px;font-weight:600;line-height:1;
+}
+.hud button .hud-lbl{font-size:9.5px;font-weight:500;color:#6E7681;letter-spacing:0;white-space:nowrap}
+.hud button:hover{border-color:#C9C4BA;background:#fff}
+@media (max-width:900px){
+  .hud button{width:46px;height:46px;font-size:15px}
+  .hud button .hud-lbl{font-size:8.5px}
+}
+
+/* شاشة البداية */
+.welcome{
+  position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:20px;
+  background:radial-gradient(120% 100% at 50% 0%,#FFFFFF 0%,#F2F0EB 100%);
+}
+.welcome-card{width:min(760px,100%);background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 50px rgba(27,31,36,.10);padding:26px 24px}
+.welcome h1{margin:0 0 4px;font-size:24px;font-weight:700;color:var(--ink)}
+.welcome p.sub{margin:0 0 20px;color:var(--muted);font-size:14px}
+.welcome-actions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+.welcome-actions .btn{padding:12px 18px;font-size:14.5px}
+.welcome h2{font-size:12.5px;font-weight:600;color:#8A9099;margin:0 0 8px}
+.welcome-recent{display:flex;flex-direction:column;gap:8px;max-height:34vh;overflow:auto}
+.welcome-recent button{
+  display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;
+  padding:12px 14px;border:1px solid var(--line);border-radius:11px;background:var(--surface-2);
+  font-size:14px;font-weight:600;color:var(--ink);text-align:start;
+}
+.welcome-recent button:hover{border-color:#C9C4BA;background:#fff}
+.welcome-recent .dt{font-size:11.5px;color:var(--muted);font-weight:400}

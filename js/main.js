@@ -30,8 +30,9 @@ const state = {
 
 const plan = new PlanView($('#canvas2d'), {
   onSelect: (sel) => select(sel),
-  onUnitMove: (id, patch) => moveUnit(id, patch),
-  onDecorMove: (id, patch) => moveDecor(id, patch),
+  onUnitMove: (id, patch) => moveUnit(id, patch, true),
+  onDecorMove: (id, patch) => moveDecor(id, patch, true),
+  onDragEnd: () => endDrag(),
   onToggleUnit: (id) => toggleMulti(id),
   onLasso: (ids) => { state.multi = new Set(ids); plan.setMulti(state.multi); refreshEditor(); refreshStatus(); },
   onDimension: (a, b) => {
@@ -204,25 +205,25 @@ function demoProject() {
     depth: TYPES[type].depth, height: TYPES[type].height,
   });
   // صف أرضي: ثلاجة في الأول، ثم وحدات، ثم غسالة أطباق وفريزر وغسالة
-  add('base', w1, 70, 60);
-  add('base', w1, 130, 60);
-  add('base', w1, 190, 80);
+  add('base', w1, 0, 60);
+  add('base', w1, 60, 60);
+  add('base', w1, 120, 80);
   // وحدات علوية فوق الصف (ما عدا فوق الشفاط)
-  add('wall', w1, 70, 60);
-  add('wall', w1, 130, 60);
-  add('wall', w1, 330, 60);
+  add('wall', w1, 0, 60);
+  add('wall', w1, 60, 60);
+  add('wall', w1, 260, 60);
   // الوحدة الطويلة على الحيطة الجانبية عند الركن
   add('tall', w2, 210, 70);
   // ديكور وأجهزة
   p.decor = p.decor || [];
   const dec = (type, wallId, offset) => p.decor.push({ id: uid(), type, wallId, offset, qty: 1, price: 0 });
-  dec('fridge', w1, 0);          // ٠–٧٠
-  dec('sink', w1, 80);           // فوق الوحدة ٧٠–١٣٠
-  dec('hob', w1, 200);           // فوق الوحدة ١٩٠–٢٧٠
-  dec('hood', w1, 200);
-  dec('dishwasher', w1, 270);    // ٢٧٠–٣٣٠ تحت الرخامة
-  dec('freezer', w1, 330);       // ٣٣٠–٣٩٠
-  dec('washer', w1, 390);        // ٣٩٠–٤٥٠
+  dec('sink', w1, 10);           // فوق الوحدة ٠–١٢٠
+  dec('hob', w1, 130);           // فوق الوحدة ١٢٠–٢٠٠
+  dec('hood', w1, 130);
+  dec('dishwasher', w1, 200);    // ٢٠٠–٢٦٠ تحت الرخامة
+  dec('freezer', w1, 260);       // ٢٦٠–٣٢٠
+  dec('washer', w1, 320);        // ٣٢٠–٣٨٠
+  dec('fridge', w1, 380);        // ٣٨٠–٤٥٠ — في الآخر بعيد عن الكاميرا
   // شباك على الحيطة المقابلة + باب على الحيطة الجانبية
   p.openings = p.openings || [];
   p.openings.push({ id: uid(), type: 'window', wallId: w3, offset: 330, width: 130, height: 125, sill: 100 });
@@ -321,7 +322,7 @@ function addUnit(type, width, depth, height) {
   if (off + u.width > wall.len) toast('الحيطة ضيقة على الوحدة — كبّر الحيطة أو صغّر العرض');
 }
 
-function moveUnit(id, patch) {
+function moveUnit(id, patch, live) {
   const u = state.project.units.find(x => x.id === id);
   if (!u) return;
   if (Date.now() - state.lastPush > 700) pushHistory();
@@ -329,9 +330,21 @@ function moveUnit(id, patch) {
   state.selection = { kind: 'unit', id: id };
   state.wallId = u.wallId;
   state.dirty = true;
-  state.geo = buildRoom(state.project.room);
   plan.setProject(state.project, state.geo);
   plan.setFlags({ overlap: overlapSet() });
+  plan.scheduleRender();
+  if (live) { state.liveDrag = true; return; }
+  refreshCatalog();
+  refreshEditor();
+  refreshQuote();
+  refreshWallChips();
+  refreshStatus();
+}
+
+// نهاية السحب: تحديث واحد كامل للوحة والكميات
+function endDrag() {
+  if (!state.liveDrag) return;
+  state.liveDrag = false;
   plan.render();
   refreshCatalog();
   refreshEditor();
@@ -363,9 +376,9 @@ function moveDecor(id, patch) {
   state.selection = { kind: 'decor', id: id };
   state.wallId = d.wallId;
   state.dirty = true;
-  state.geo = buildRoom(state.project.room);
   plan.setProject(state.project, state.geo);
-  plan.render();
+  plan.scheduleRender();
+  if (live) { state.liveDrag = true; return; }
   refreshCatalog();
   refreshQuote();
   refreshStatus();
@@ -422,6 +435,33 @@ async function init() {
   const last = await store.lastProject();
   setProject(last ? normalize(last) : demoProject(), true);
   setTimeout(() => { plan.resize(); plan.fit(); plan.render(); }, 60);
+  if (!last) showWelcome(); else openOn3D();
+}
+
+/* ---------------- شاشة البداية ---------------- */
+async function showWelcome() {
+  const box = $('#welcome');
+  if (!box) return;
+  box.classList.remove('hidden');
+  const list = (await store.listProjects()).slice(0, 5);
+  const recent = $('#wcRecent');
+  recent.innerHTML = list.length
+    ? list.map(p => `<button data-open="${p.id}"><span>${escapeHtml(p.name)}</span><span class="dt">${new Date(p.updatedAt).toLocaleDateString('ar-EG', { dateStyle: 'medium' })} · ${p.unitCount || 0} وحدة</span></button>`).join('')
+    : '<div class="empty">مفيش مشاريع محفوظة لسه — ابدأ بمشروع جديد أو افتح المثال</div>';
+  recent.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', async () => {
+    const pr = await store.getProject(b.dataset.open);
+    if (pr) { setProject(normalize(pr), true); box.classList.add('hidden'); openOn3D(); }
+  }));
+  $('#wcNew').onclick = () => { setProject(blankProject('مشروع جديد'), true); box.classList.add('hidden'); openOn3D(); };
+  $('#wcDemo').onclick = () => { setProject(demoProject(), true); saveCurrent(false); box.classList.add('hidden'); openOn3D(); };
+  $('#wcOpen').onclick = () => openProjectsModal();
+}
+
+// افتح على المنظور ثلاثي الأبعاد على الشاشات الكبيرة (المسقط أوضح على الموبايل)
+function openOn3D() {
+  if (window.matchMedia && window.matchMedia('(max-width: 900px)').matches) return;
+  const tab = document.querySelector('.vtab[data-view="three"]');
+  if (tab) setTimeout(() => tab.click(), 120);
 }
 
 init();
@@ -1652,7 +1692,7 @@ function moreMenu() {
   openModal(`
     <h3>المزيد</h3>
     <div class="menu-list">
-      <button id="mExport">تصدير المشروع كملف</button>
+      <button id="mExport">نسخة احتياطية (JSON)</button>
       <button id="mImport">استيراد مشروع من ملف</button>
       <button id="mDemo">${isEn() ? 'Open the sample project' : 'فتح المثال الجاهز'}</button>
       <button id="mInfo">بيانات المشروع والعميل</button>
