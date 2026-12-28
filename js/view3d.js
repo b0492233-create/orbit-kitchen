@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { doorLeaves, shelfPlan } from './panels.js';
+import { doorLeaves, shelfPlan, hingeSideOf } from './panels.js';
 import { hingePositions } from './hardware.js';
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR, decorDef } from './catalog.js';
 import { drawerRows } from './drawers.js';
@@ -486,8 +486,8 @@ export function open3D(container, project, geo, opts = {}) {
       const doorG = rbox(lw, faceH, 2, 0.55);
       const door = new THREE.Mesh(doorG, isWallUnit(u) && u.glass ? M.glass : doorMat);
       door.castShadow = true;
-      // مفصلة على حرف الضلفة: الضلفة الشمال مفصلة يمينها، واليمين مفصلة شمالها
-      const hingeLeft = (lf.x + lf.w / 2) <= w / 2;
+      // جهة المفصلة من نفس مصدر قائمة القطع (hingeSideOf) — مش تقدير من موضع الضلفة
+      const hingeLeft = hingeSideOf(u, lf, leaves3d.length || 1) === 'left';
       const pivot = new THREE.Group();
       pivot.position.copy(mesh.position);
       pivot.rotation.copy(mesh.rotation);

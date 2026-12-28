@@ -2,7 +2,7 @@ import { buildRoom, bbox, unitCorners, pointInCorners, distToSegment, projectOnW
 import { fmtLen, toDisplay } from './units.js';
 import { currentLanguage } from './i18n.js';
 const LANG = () => currentLanguage();
-import { doorLeaves } from './panels.js';
+import { doorLeaves, hingeSideOf } from './panels.js';
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR, decorDef, powerSockets } from './catalog.js';
 import { drawerRows } from './drawers.js';
 const isWallUnit = (u) => u && (u.type === 'wall' || u.type === 'cornerWall' || u.type === 'cornerWall45');
@@ -417,7 +417,7 @@ export class PlanView {
       ctx.strokeStyle = '#8a6a4a';
       ctx.lineWidth = 1;
       for (const lf of lvs) {
-        const hingeLeft = lf.i === 0;
+        const hingeLeft = hingeSideOf(u, lf, lvs.length) === 'left';
         const t = hingeLeft ? lf.x : lf.x + lf.w;
         const H = { x: A.x + ux * (t * s), y: A.y + uy * (t * s) };
         const r = lf.w * s;

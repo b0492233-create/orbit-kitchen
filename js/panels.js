@@ -55,6 +55,14 @@ export function doorCountFor(u) {
   return 1;
 }
 
+/** جهة المفصلة على الضلفة: 'left' أو 'right' = الحرف اللي المفصلة عليه (بالنسبة للضلفة في الواجهة) */
+export function hingeSideOf(u, leaf, nLeaves) {
+  const n = Number(nLeaves) || 1;
+  if (n > 1) return (leaf && leaf.i === 0) ? 'left' : 'right';   // ضلفتين+: المفصلة على الحرفين الخارجيين
+  const h = u && u.hinge;
+  return h === 'right' ? 'right' : 'left';                        // ضلفة واحدة: افتراضي شمال
+}
+
 /** ضلف الباب بمقاساتها وموقعها من يسار الوحدة (سم) */
 export function doorLeaves(u) {
   const W = num(u && u.width, 60);
@@ -211,6 +219,8 @@ export function unitPanels(u, project) {
     const leaves = doorLeaves(u);
     const doorH = round1(H - 0.3);
     leaves.forEach((lf) => {
+      const side = hingeSideOf(u, lf, leaves.length);
+      const hingeNote = `المفصلة على الحرف ${side === 'left' ? 'الشمال' : 'اليمين'}`;
       push({
         key: 'door' + lf.i,
         name: leaves.length > 1 ? `ضلفة باب ${lf.i + 1}` : 'ضلفة باب',
@@ -221,6 +231,7 @@ export function unitPanels(u, project) {
         grain: 'v',
         mat: mat,
         finish: u && u.color ? u.color : finish,
+        note: cornerNote ? `${hingeNote} · ${cornerNote}` : hingeNote,
       });
     });
   }

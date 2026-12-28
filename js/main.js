@@ -7,7 +7,7 @@ import { TYPES, TYPE_ORDER, CORNER_ORDER, DEFAULT_PRICES, LINEARS, DECOR, EDGE_P
 import { computeQuote } from './quote.js';
 import { toDisplay, toCm, fmtLen, fmtArea as fmtAreaU } from './units.js';
 import { drawerCount, drawerRows, drawerBand, equalHeights, DRAWER_MAX } from './drawers.js';
-import { unitPanels, projectPanels, panelsSummary, edgeText, edgeBandTotals, panelList, MATERIALS, FINISHES, TH, shelfPlan } from './panels.js';
+import { unitPanels, projectPanels, panelsSummary, edgeText, edgeBandTotals, panelList, MATERIALS, FINISHES, TH, shelfPlan, doorCountFor } from './panels.js';
 import { nestGroups, packBest, SHEETS } from './nesting.js';
 import { listOffcuts, addOffcut, removeOffcut, clearOffcuts, leftoversFromSheets, consumeOffcuts } from './offcuts.js';
 import { getWorkshop, resetWorkshop, SHEET_SIZES, ASSEMBLY, sheetOf } from './workshop.js';
@@ -158,6 +158,7 @@ function normalize(p) {
     shelves: u.shelves == null ? undefined : Math.max(0, Math.min(6, Math.round(Number(u.shelves) || 0))),
     shelfHeights: Array.isArray(u.shelfHeights) ? u.shelfHeights.map(Number) : undefined,
     color: u.color || undefined,
+    hinge: u.hinge === 'right' ? 'right' : (u.hinge === 'left' ? 'left' : undefined),
     legs: !!u.legs,
     glass: !!u.glass,
     price: Number(u.price) || 0,
@@ -852,6 +853,7 @@ function refreshEditor() {
       <label>الحيطة<select data-u="wallId">${p.room.walls.map(w => `<option value="${w.id}"${w.id === sel.wallId ? ' selected' : ''}>${escapeHtml(w.name)}</option>`).join('')}</select></label>
       <label>سعر خاص للوحدة (اختياري)<input type="number" inputmode="numeric" min="0" step="50" value="${Number(sel.price) > 0 ? Math.round(sel.price) : ''}" data-u="price" placeholder="سعر المتر"></label>
       <label>لون الوحدة<input type="color" value="${sel.color || TYPES[sel.type].color}" data-u="color" style="padding:2px;height:38px"></label>
+      ${doorCountFor(sel) ? `<label>جهة المفصلة<select data-u="hinge"><option value="left"${sel.hinge !== 'right' ? ' selected' : ''}>شمال (المفصلة على الحرف الشمال)</option><option value="right"${sel.hinge === 'right' ? ' selected' : ''}>يمين (المفصلة على الحرف اليمين)</option></select></label>` : ''}
       <label class="chk"><input type="checkbox" data-u="legs"${sel.legs ? ' checked' : ''}> أرجل قابلة للتعديل (4 قطع)</label>
     </div>
     <div class="drwrap">
@@ -1423,6 +1425,12 @@ function bindUI() {
         const wall = state.geo.walls.find(w => w.id === u.wallId);
         if (wall) u.offset = Math.min(u.offset, Math.max(0, wall.len - u.width));
         state.wallId = u.wallId;
+      } else if (f === 'hinge') {
+        pushHistory();
+        u.hinge = e.target.value === 'right' ? 'right' : 'left';
+        state.dirty = true;
+        commit();
+        return;
       } else if (f === 'legs') {
         pushHistory();
         u.legs = !!e.target.checked;
@@ -2811,7 +2819,7 @@ function hardwarePage() {
     const d = unitDrilling(r.unit, p);
     const code = 'U' + String(i + 1).padStart(2, '0');
     d.doorRows.forEach((dr) => {
-      drillRows.push(`<tr><td class="c">${code}</td><td>ضلفة ${dr.leaf}</td><td class="c">${dr.height}</td><td class="c">${dr.hinges.join(' · ')}</td><td class="c">كبس ${dr.cupDia} مم على ${dr.cupFromEdge} مم من الحرف · عمق ${dr.cupDepth} · ${dr.cupFromFace} مم من الوش</td></tr>`);
+      drillRows.push(`<tr><td class="c">${code}</td><td>ضلفة ${dr.leaf}</td><td class="c">${dr.height}</td><td class="c">${dr.hinges.join(' · ')}</td><td class="c">المفصلة ${dr.hingeSideLabel} · كبس ${dr.cupDia} مم على ${dr.cupFromEdge} مم من الحرف · عمق ${dr.cupDepth} · ${dr.cupFromFace} مم من الوش</td></tr>`);
     });
     d.drawerRows.forEach((dr) => {
       drillRows.push(`<tr><td class="c">${code}</td><td>درج ${dr.index}</td><td class="c">${dr.frontH}</td><td class="c">${dr.slideLen} سم</td><td class="c">${dr.holes} ثقب/جانب على ${dr.up} مم من القاع و${dr.fromEnds} مم من المقدمة والخلف</td></tr>`);

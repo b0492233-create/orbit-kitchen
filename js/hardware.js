@@ -1,6 +1,6 @@
 // الاكسسوار والحفر — حساب أعداد المفصلات والمسارات والمقابض وحوامل الرفوف لكل وحدة
 import { TYPES } from './catalog.js';
-import { doorLeaves } from './panels.js';
+import { doorLeaves, hingeSideOf } from './panels.js';
 import { drawerRows } from './drawers.js';
 import { getWorkshop, hingeCount, slideLen } from './workshop.js';
 
@@ -91,8 +91,11 @@ export function unitDrilling(u, project) {
   const drs = drawerRows(u, t, project || {});
   const doorRows = leaves.map((lf, i) => {
     const doorH = Math.max(10, H - 0.3);
+    const side = hingeSideOf(u, lf, leaves.length);
     return {
       leaf: i + 1,
+      hingeSide: side,
+      hingeSideLabel: side === 'left' ? 'شمال' : 'يمين',
       width: lf.w,
       height: Math.round(doorH * 10) / 10,
       hinges: hingePositions(doorH, project).map((y) => Math.round(y * 10) / 10),

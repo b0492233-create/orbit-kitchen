@@ -1,5 +1,10 @@
 // ترجمات نصوص الواجهة العربية إلى الإنجليزية
 export const EN_MAP = {
+  "جهة المفصلة": "Hinge side",
+  "شمال (المفصلة على الحرف الشمال)": "Left (hinges on the left edge)",
+  "يمين (المفصلة على الحرف اليمين)": "Right (hinges on the right edge)",
+  "المفصلة على الحرف الشمال": "Hinges on the left edge",
+  "المفصلة على الحرف اليمين": "Hinges on the right edge",
   "أمر شراء": "Purchase order",
   "قائمة وحدات": "Parts list",
   "قائمة قطع": "Cutting list",
