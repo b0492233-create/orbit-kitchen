@@ -7,7 +7,7 @@ import { TYPES, TYPE_ORDER, CORNER_ORDER, DEFAULT_PRICES, LINEARS, DECOR, EDGE_P
 import { computeQuote } from './quote.js';
 import { toDisplay, toCm, fmtLen, fmtArea as fmtAreaU } from './units.js';
 import { drawerCount, drawerRows, drawerBand, equalHeights, DRAWER_MAX } from './drawers.js';
-import { unitPanels, projectPanels, panelsSummary, edgeText, edgeBandTotals, panelList, MATERIALS, FINISHES, TH, shelfPlan, doorCountFor } from './panels.js';
+import { unitPanels, projectPanels, panelsSummary, edgeText, edgeBandTotals, panelList, MATERIALS, FINISHES, TH, shelfPlan, doorCountFor, doorLeaves, hingeSideOf } from './panels.js';
 import { nestGroups, packBest, SHEETS } from './nesting.js';
 import { listOffcuts, addOffcut, removeOffcut, clearOffcuts, leftoversFromSheets, consumeOffcuts } from './offcuts.js';
 import { getWorkshop, resetWorkshop, SHEET_SIZES, ASSEMBLY, sheetOf } from './workshop.js';
@@ -2603,9 +2603,9 @@ function cutListData() {
   const p = state.project;
   const board = (p.settings && p.settings.board) || 'MDF 18 مم';
   const rows = new Map();
-  const put = (kind, name, w, d, h, wallName, finish) => {
-    const key = [kind, name, Math.round(w), Math.round(d), Math.round(h), wallName, finish].join('|');
-    const r = rows.get(key) || { kind, name, w: Math.round(w), d: Math.round(d), h: Math.round(h), wallName, finish, count: 0 };
+  const put = (kind, name, w, d, h, wallName, finish, note) => {
+    const key = [kind, name, Math.round(w), Math.round(d), Math.round(h), wallName, finish, note || ''].join('|');
+    const r = rows.get(key) || { kind, name, w: Math.round(w), d: Math.round(d), h: Math.round(h), wallName, finish, note: note || '', count: 0 };
     r.count += 1;
     rows.set(key, r);
   };
@@ -2613,7 +2613,11 @@ function cutListData() {
     const wall = p.room.walls.find(w => w.id === u.wallId) || {};
     const t = TYPES[u.type] || TYPES.base;
     const finish = u.color || '';
-    put('وحدة', t.label, u.width, u.depth, u.height, wall.name || '', finish);
+    // جهة المفصلة على سطر الوحدة — النجار بيعرف يحفر الكبس على أي حرف
+    const lvs = doorLeaves(u);
+    const sides = [...new Set(lvs.map(lf => hingeSideOf(u, lf, lvs.length)))];
+    const hingeNote = sides.length ? 'المفصلة على الحرف ' + sides.map(x => (x === 'left' ? 'الشمال' : 'اليمين')).join(' + ') : '';
+    put('وحدة', t.label, u.width, u.depth, u.height, wall.name || '', finish, hingeNote);
     for (const r of drawerRows(u, t, p)) put('درج', `درج — ${t.label}`, Math.max(10, u.width - 4), Math.max(10, u.depth - 2), r.h, wall.name || '', finish);
   }
   // الرخامة والبلاك: قطعة لكل حيطة بطول الوحدات الأرضية عليها
@@ -3344,14 +3348,14 @@ function workshopModal() {
 function cutListPage() {
   const p = state.project;
   const { groups, board } = cutListData();
-  const th = '<th>الكود</th><th>القطعة</th><th>العرض</th><th>العمق</th><th>الارتفاع</th><th>العدد</th><th>اللوح</th><th>اللون/التشطيب</th>';
+  const th = '<th>الكود</th><th>القطعة</th><th>العرض</th><th>العمق</th><th>الارتفاع</th><th>العدد</th><th>اللوح</th><th>اللون/التشطيب</th><th>ملاحظات</th>';
   let n = 0;
   const body = groups.map(g => {
-    const head = `<tr class="gh"><td colspan="8">${escapeHtml(g.title)}</td></tr>`;
+    const head = `<tr class="gh"><td colspan="9">${escapeHtml(g.title)}</td></tr>`;
     const rows = g.items.map(r => {
       n += 1;
       const code = `${r.kind === 'وحدة' ? 'U' : r.kind === 'درج' ? 'D' : r.kind === 'رخامة' ? 'T' : 'P'}-${String(n).padStart(2, '0')}`;
-      return `<tr><td class="c">${code}</td><td>${escapeHtml(r.name)}</td><td class="c">${r.w}</td><td class="c">${r.d}</td><td class="c">${r.h}</td><td class="c">${r.count}</td><td>${escapeHtml(r.kind === 'رخامة' || r.kind === 'بلاك' ? (r.kind === 'رخامة' ? 'رخام/كوارتز' : 'بلاك') : board)}</td><td>${r.finish ? `<span class="sw" style="background:${escapeHtml(r.finish)}"></span>` : 'افتراضي'}</td></tr>`;
+      return `<tr><td class="c">${code}</td><td>${escapeHtml(r.name)}</td><td class="c">${r.w}</td><td class="c">${r.d}</td><td class="c">${r.h}</td><td class="c">${r.count}</td><td>${escapeHtml(r.kind === 'رخامة' || r.kind === 'بلاك' ? (r.kind === 'رخامة' ? 'رخام/كوارتز' : 'بلاك') : board)}</td><td>${r.finish ? `<span class="sw" style="background:${escapeHtml(r.finish)}"></span>` : 'افتراضي'}</td><td style="font-size:8.5pt">${escapeHtml(r.note || '—')}</td></tr>`;
     }).join('');
     return head + rows;
   }).join('');

@@ -7,6 +7,7 @@ import { doorLeaves, shelfPlan, hingeSideOf } from './panels.js';
 import { hingePositions } from './hardware.js';
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR, decorDef } from './catalog.js';
 import { drawerRows } from './drawers.js';
+import { getWorkshop } from './workshop.js';
 import { materials, pbrMaterials, envEquirect, subwayTileTexture } from './materials.js';
 
 let S = null;
@@ -505,25 +506,28 @@ export function open3D(container, project, geo, opts = {}) {
       unitPivots.push(pivot);
       // مفصلة ظاهرة على حرف الباب — ثابتة على الجسم والباب بيلف حوالينها
       if (!M.__hinge) M.__hinge = new THREE.MeshStandardMaterial({ color: '#b9bec4', metalness: 0.95, roughness: 0.32, envMapIntensity: 1.1 });
+      // ——— المفصلة: كبسة غاطسة في الوش الداخلي للباب + دراع على جنب الوحدة ———
+      // الباب مقفول: مفيش أي جزء من المفصلة بيبان من برّه. الوش الداخلي = +z محلي (الوش الخارجي = -z).
       const hPos = hingePositions(faceH, project);
+      const wsH = getWorkshop(project || {});
+      const cupR = Math.max(1.2, (Number(wsH.hinge.dia) || 35) / 20);        // نصف القطر (سم) من نفس مصدر ورقة الحفر
+      const cupD = Math.max(0.6, (Number(wsH.hinge.depth) || 13) / 10);      // عمق الكبسة (سم)
+      const cupFromEdge = Math.max(1.5, (Number(wsH.hinge.edge) || 22.5) / 10); // من حرف الضلفة (سم)
+      const doorT = 2;                                                       // سماكة الضلفة (سم)
       for (const hy of hPos) {
-        const cup = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, 1.1, 12), M.__hinge);
-        cup.rotation.z = Math.PI / 2;
-        const cLocal = new THREE.Vector3(hingeX + (hingeLeft ? 2.4 : -2.4), (hy - faceH / 2), dOff - F * 2.6);
-        cLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
-        cup.position.copy(mesh.position).add(cLocal);
-        cup.position.y = yBase + PLINTH + hy;
-        cup.rotation.y = mesh.rotation.y;
-        cup.castShadow = true;
-        group.add(cup);
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.6, 1.4), M.__hinge);
-        const aLocal = new THREE.Vector3(hingeX + (hingeLeft ? 0.6 : -0.6), (hy - faceH / 2), dOff - F * 3.4);
+        // الكبسة: جوه الضلفة، غاطسة من الوش الداخلي — بتتحرك مع الباب
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(cupR, cupR, cupD, 16), M.__hinge);
+        cup.rotation.x = Math.PI / 2;                                        // المحور في اتجاه عمق الضلفة
+        cup.position.set(hingeLeft ? cupFromEdge : -cupFromEdge, hy - faceH / 2, doorT / 2 - cupD / 2);
+        pivot.add(cup);
+        // دراع المفصلة: راكب على جنب الوحدة من جوه، عند نفس ارتفاع الكبسة
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.5, 4.2), M.__hinge);
+        const aLocal = new THREE.Vector3(hingeX + (hingeLeft ? 1.6 : -1.6), (hy - faceH / 2), dOff + 2.6);
         aLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
-        arm.position.copy(mesh.position).add(aLocal);
-        arm.position.y = yBase + PLINTH + hy;
-        arm.rotation.copy(mesh.rotation);
-        arm.castShadow = true;
-        group.add(arm);
+        plate.position.copy(mesh.position).add(aLocal);
+        plate.position.y = yBase + PLINTH + hy;
+        plate.rotation.copy(mesh.rotation);
+        group.add(plate);
       }
     }
     // فاصل غامق عند طرف كل ضلفة عشان الفصل يبان
