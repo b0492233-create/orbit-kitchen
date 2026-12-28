@@ -939,6 +939,23 @@ function renderStage() {
   threeWrap.classList.toggle('hidden', !isThree);
   c2.style.display = isThree ? 'none' : 'block';
   $('#hud').classList.remove('hidden');
+  // الشريط الجانبي على الموبايل: نثبّته جوه الشاشة بهامش ١٠px (الـCSS كان بيسيبه ملزوق في الطرف)
+  const pinHud = () => {
+    const hud = $('#hud');
+    if (!hud) return;
+    const small = window.matchMedia && window.matchMedia('(max-width: 900px)').matches;
+    if (small) {
+      hud.style.setProperty('right', '10px', 'important');
+      hud.style.setProperty('left', 'auto', 'important');
+      hud.style.setProperty('bottom', '118px', 'important'); // فوق شريط الحالة عشان مفيش تراكب
+    } else {
+      hud.style.removeProperty('right');
+      hud.style.removeProperty('left');
+      hud.style.removeProperty('bottom');
+    }
+  };
+  pinHud();
+  window.addEventListener('resize', pinHud);
   ['#zoomIn', '#zoomOut', '#zoomFit', '#btnDim'].forEach(sel => {
     const b = $(sel);
     if (b) b.style.display = isThree ? 'none' : 'grid';
