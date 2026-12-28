@@ -462,3 +462,14 @@ input:focus,select:focus{outline:2px solid var(--accent-soft);border-color:var(-
 .busy-card{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid #E7E4DE;border-radius:14px;padding:18px 22px;box-shadow:0 12px 30px rgba(20,26,33,.12);font-size:14px;color:#1B1F24}
 .busy-spin{width:22px;height:22px;border-radius:50%;border:2.5px solid #E1DDD5;border-top-color:#1F3A5F;animation:busySpin .8s linear infinite}
 @keyframes busySpin{to{transform:rotate(360deg)}}
+
+/* الجولة السريعة */
+#tour{position:fixed;inset:0;z-index:10000}
+#tour .tour-hole{position:absolute;border-radius:12px;box-shadow:0 0 0 9999px rgba(20,26,33,.55);border:2px solid #1F3A5F;transition:all .18s ease;pointer-events:none}
+#tour .tour-card{position:absolute;width:300px;background:#fff;border:1px solid #E7E4DE;border-radius:14px;padding:14px 16px;box-shadow:0 14px 34px rgba(20,26,33,.18)}
+#tour .tour-step{font-size:11px;color:#8A9099;letter-spacing:.4px}
+#tour h4{margin:4px 0 6px;font-size:15px;color:#1B1F24}
+#tour p{margin:0 0 10px;font-size:13px;color:#4A5158;line-height:1.6}
+#tour .tour-actions{display:flex;gap:8px;justify-content:flex-start}
+.help-list{margin:6px 0 4px;padding-inline-start:18px;font-size:13.5px;line-height:1.9;color:#333A42}
+.help-list b{color:#1F3A5F}

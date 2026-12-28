@@ -453,7 +453,7 @@ async function showWelcome() {
     const pr = await store.getProject(b.dataset.open);
     if (pr) { setProject(normalize(pr), true); box.classList.add('hidden'); openOn3D(); }
   }));
-  $('#wcNew').onclick = () => { setProject(blankProject('مشروع جديد'), true); box.classList.add('hidden'); openOn3D(); };
+  $('#wcNew').onclick = () => { setProject(blankProject('مشروع جديد'), true); box.classList.add('hidden'); openOn3D(); if (!tourDone()) setTimeout(() => startTour(), 1200); };
   $('#wcDemo').onclick = () => { setProject(demoProject(), true); saveCurrent(false); box.classList.add('hidden'); openOn3D(); };
   $('#wcOpen').onclick = () => openProjectsModal();
 }
@@ -1510,6 +1510,7 @@ function bindUI() {
   const bqi = $('#btnHQ'); if (bqi) bqi.addEventListener('click', () => clientImage());
   const bsi = $('#btnSaveImg'); if (bsi) bsi.addEventListener('click', () => { const v = state.mode; saveImage(v === 'three' ? 'three' : v === 'elevation' ? 'elevation' : 'plan'); });
   const bc = $('#btnClient'); if (bc) bc.addEventListener('click', () => { closeModal(); clientExport(); });
+  { const bh = $('#btnHelp'); if (bh) bh.addEventListener('click', () => helpModal()); }
   $('#btnSettings').addEventListener('click', settingsModal);
   $('#btnNew').addEventListener('click', newProjectModal);
   $('#btnSave').addEventListener('click', () => saveCurrent(true));
@@ -1662,6 +1663,7 @@ function newProjectModal() {
     saveCurrent(false);
     closeModal();
     toast('مشروع جديد جاهز');
+    if (!tourDone()) setTimeout(() => startTour(), 900);
   });
   $('#newCancel').addEventListener('click', closeModal);
 }
@@ -1882,6 +1884,79 @@ function pieceModal() {
   });
 }
 
+
+
+/* ---------------- جولة سريعة + مساعدة ---------------- */
+const TOUR_STEPS = [
+  { sel: '[data-tab="catalog"]', title: '١) منين تجيب القطع', text: 'تبويب «الكتالوج» فيه كل حاجة: أرضي، علوي، طويل، وأجهزة.' },
+  { sel: '#catWidths, .widths', title: '٢) نزّل قطعة على الحيطة', text: 'دوس على المقاس الجاهز (٤٠…١٢٠) فينزل على الحيطة فورًا، أو اكتب مقاسك في «مقاس مخصص».' },
+  { sel: '.vtab[data-view="plan"]', title: '٣) حرّك وغيّر المقاس', text: 'اسحب القطعة بالماوس على المسقط، ولوحة «تعديل» بتغيّر العرض والعمق والارتفاع.' },
+  { sel: '[data-tab="room"]', title: '٤) غيّر شكل المطبخ', text: 'من «الغرفة» → «قالب سريع»: خط مستقيم / شكل L / شكل U / حر، وكذلك سُمك الحيطة.' },
+  { sel: '.vtab[data-view="three"]', title: '٥) شوفه ٣D واطلع صورة', text: '«منظور 3D» للعرض، وزرار «صورة للعميل» في الشريط الجانبي بيطلع رندر بجودة عالية بالبراندنج.' },
+];
+function tourDone() { return localStorage.getItem('orbitKitchen.tour.v1') === '1'; }
+function endTour() { localStorage.setItem('orbitKitchen.tour.v1', '1'); const o = document.getElementById('tour'); if (o) o.remove(); }
+function startTour() {
+  if (document.getElementById('tour')) return;
+  try {
+    const planTab = document.querySelector('.vtab[data-view="plan"]');
+    if (planTab && !planTab.classList.contains('on')) planTab.click();
+    const catTab = document.querySelector('[data-tab="catalog"]');
+    if (catTab) catTab.click();
+  } catch (e) { /* ignore */ }
+  let i = 0;
+  const root = document.createElement('div');
+  root.id = 'tour';
+  root.innerHTML = '<div class="tour-hole"></div><div class="tour-card"><div class="tour-step"></div><h4></h4><p></p><div class="tour-actions"><button class="btn primary small" id="tourNext">التالي</button><button class="btn ghost small" id="tourSkip">تخطي</button></div></div>';
+  document.body.appendChild(root);
+  const hole = root.querySelector('.tour-hole'), card = root.querySelector('.tour-card');
+  const place = () => {
+    const st = TOUR_STEPS[i];
+    const el = document.querySelector(st.sel);
+    if (!el) { i++; if (i >= TOUR_STEPS.length) { endTour(); return; } place(); return; }
+    const r = el.getBoundingClientRect();
+    const pad = 8;
+    hole.style.left = (r.left - pad) + 'px'; hole.style.top = (r.top - pad) + 'px';
+    hole.style.width = (r.width + pad * 2) + 'px'; hole.style.height = (r.height + pad * 2) + 'px';
+    const cw = 300;
+    let left = Math.min(window.innerWidth - cw - 16, Math.max(16, r.left + r.width / 2 - cw / 2));
+    let top = r.bottom + 14;
+    if (top + 190 > window.innerHeight) top = Math.max(16, r.top - 200);
+    card.style.left = left + 'px'; card.style.top = top + 'px';
+    card.querySelector('.tour-step').textContent = `${i + 1} / ${TOUR_STEPS.length}`;
+    card.querySelector('h4').textContent = st.title;
+    card.querySelector('p').textContent = st.text;
+    card.querySelector('#tourNext').textContent = i === TOUR_STEPS.length - 1 ? 'تمام' : 'التالي';
+  };
+  place();
+  root.querySelector('#tourSkip').addEventListener('click', endTour);
+  root.querySelector('#tourNext').addEventListener('click', () => {
+    i++;
+    if (i >= TOUR_STEPS.length) { endTour(); return; }
+    place();
+  });
+  window.addEventListener('resize', () => { const o = document.getElementById('tour'); if (o) place(); }, { once: true });
+}
+
+function helpModal() {
+  openModal(`
+    <h3>مساعدة سريعة</h3>
+    <p class="sub">ست خطوات بتغطي كل اللي محتاجه في البرنامج.</p>
+    <ol class="help-list">
+      <li><b>حيطة:</b> تبويب «الغرفة» → «حيطان الغرفة» → «+ حيطة»، والطول والارتفاع من نفس التبويب.</li>
+      <li><b>إضافة وحدة:</b> «الكتالوج» → أرضي/علوي/طويل → دوس المقاس، أو «مقاس مخصص» واكتب العرض/العمق/الارتفاع.</li>
+      <li><b>تحريك ومقاس:</b> اسحب القطعة على «مسقط علوي»، ولوحة «تعديل» فيها العرض/العمق/الارتفاع.</li>
+      <li><b>جهاز:</b> «الكتالوج» → «أجهزة وتجهيزات» → «+ قطعة» (حوض، بوتاجاز، تلاجة…) وبعدين دوس مكانه على الحيطة.</li>
+      <li><b>مسح:</b> علامة «✕» جانب العنصر، أو «حذف» في لوحة التعديل، أو زرار Delete من الكيبورد.</li>
+      <li><b>شكل المطبخ:</b> «الغرفة» → «قالب سريع» → خط مستقيم / شكل L / شكل U / حر.</li>
+    </ol>
+    <div class="modal-actions">
+      <button class="btn primary" id="helpTour">ابدأ الجولة السريعة</button>
+      <button class="btn ghost" id="helpClose">إغلاق</button>
+    </div>`);
+  $('#helpClose').addEventListener('click', closeModal);
+  $('#helpTour').addEventListener('click', () => { closeModal(); startTour(); });
+}
 
 /* ---------------- صفحة الأصناف والأسعار ---------------- */
 function pricesPage() {
