@@ -2,6 +2,7 @@ import { buildRoom, bbox, unitCorners, pointInCorners, distToSegment, projectOnW
 import { fmtLen, toDisplay } from './units.js';
 import { currentLanguage } from './i18n.js';
 const LANG = () => currentLanguage();
+import { doorLeaves } from './panels.js';
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR, decorDef, powerSockets } from './catalog.js';
 import { drawerRows } from './drawers.js';
 const isWallUnit = (u) => u && (u.type === 'wall' || u.type === 'cornerWall' || u.type === 'cornerWall45');
@@ -394,6 +395,40 @@ export class PlanView {
       }
       const cc = { x: (cs[0].x + cs[2].x) / 2, y: (cs[0].y + cs[2].y) / 2 };
       ctx.beginPath(); ctx.arc(cc.x, cc.y, 3, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    // اتجاه فتح ضلف الباب (قوس في المسقط)
+    const lvs = doorLeaves(u);
+    if (lvs.length) {
+      const c = corners.map(q => this.w2s(q));
+      const A = c[3], B = c[2];              // الحافة الأمامية
+      const dx = B.x - A.x, dy = B.y - A.y;
+      const L = Math.hypot(dx, dy) || 1;
+      const ux = dx / L, uy = dy / L;
+      let nx = -uy, ny = ux;
+      const midX = (c[0].x + c[2].x) / 2, midY = (c[0].y + c[2].y) / 2;
+      const fx = (A.x + B.x) / 2 - midX, fy = (A.y + B.y) / 2 - midY;
+      if (nx * fx + ny * fy < 0) { nx = -nx; ny = -ny; }
+      ctx.save();
+      ctx.strokeStyle = '#8a6a4a';
+      ctx.lineWidth = 1;
+      for (const lf of lvs) {
+        const hingeLeft = lf.i === 0;
+        const t = hingeLeft ? lf.x : lf.x + lf.w;
+        const H = { x: A.x + ux * (t * s), y: A.y + uy * (t * s) };
+        const r = lf.w * s;
+        const sgn = hingeLeft ? 1 : -1;
+        const p1 = { x: H.x + ux * r * sgn, y: H.y + uy * r * sgn };   // مقفول
+        const p2 = { x: H.x + nx * r, y: H.y + ny * r };                // مفتوح ٩٠°
+        ctx.beginPath(); ctx.moveTo(H.x, H.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+        const a1 = Math.atan2(p1.y - H.y, p1.x - H.x);
+        const a2 = Math.atan2(p2.y - H.y, p2.x - H.x);
+        let d = a2 - a1;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        ctx.beginPath(); ctx.arc(H.x, H.y, r, a1, a2, d < 0); ctx.stroke();
+      }
       ctx.restore();
     }
 

@@ -1,0 +1,206 @@
+// تفكيك الوحدة لألواح — أساس الإنتاج (مقاسات بالسنتيمتر)
+// القاعدة: الجوانب بارتفاع الوحدة كامل، والأرضية/السقف بينهم = العرض − ٢×السماكة.
+// كل المقاسات صافية (من غير خصم شريط الحواف).
+import { TYPES } from './catalog.js';
+import { drawerRows } from './drawers.js';
+
+export const TH = {
+  body: 1.8,   // جسم الوحدة ١٨ مم
+  door: 1.8,   // الواجهات ١٨ مم
+  back: 0.6,   // الظهر ٦ مم
+  shelf: 1.8,  // الرفوف ١٨ مم
+  rail: 1.8,   // العوارض
+  drawerBox: 1.2, // جوانب الدرج ١٢ مم
+};
+
+export const MATERIALS = ['MDF', 'كونتر', 'HPL', 'بولي لاك'];
+export const FINISHES = ['ميلامين', 'لاكي', 'أكريليك', 'قشرة خشب', 'بدون'];
+
+// حروف شريط الحواف: فوق / تحت / يمين / شمال (بالنسبة للوح في الرسم)
+export const EDGE_LETTERS = ['ف', 'ت', 'ي', 'ش'];
+export const EDGE_NAMES = ['فوق', 'تحت', 'يمين', 'شمال'];
+export const edgeText = (e) => {
+  const s = EDGE_LETTERS.filter((_, i) => e && e[i]).join(' ');
+  return s || '—';
+};
+
+const num = (v, d) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
+const round1 = (v) => Math.round(v * 10) / 10;
+
+function mk(o) {
+  return {
+    key: o.key,
+    name: o.name,
+    len: round1(o.len),
+    wid: round1(o.wid),
+    thk: o.thk,
+    mat: o.mat || 'MDF',
+    finish: o.finish || '',
+    edges: o.edges || [false, false, false, false],
+    qty: o.qty || 1,
+    note: o.note || '',
+  };
+}
+
+
+/** عدد ضلف الباب حسب عرض الوحدة: أقل من ٦٠ = ضلفة، ٦٠–١١٩ = ضلفتين، ١٢٠+ = ٣ */
+export function doorCountFor(u) {
+  const W = num(u && u.width, 60);
+  const n = Number(u && u.drawers) || 0;
+  if (n > 0) return 0;
+  if (W >= 120) return 3;
+  if (W >= 60) return 2;
+  return 1;
+}
+
+/** ضلف الباب بمقاساتها وموقعها من يسار الوحدة (سم) */
+export function doorLeaves(u) {
+  const W = num(u && u.width, 60);
+  const n = doorCountFor(u);
+  if (!n) return [];
+  const gap = 0.2;      // فاصل بين الضلف
+  const edge = 0.1;     // هامش عند طرف الوحدة
+  const w = round1((W - edge * 2 - gap * (n - 1)) / n);
+  return Array.from({ length: n }, (_, i) => ({ i, x: round1(edge + i * (w + gap)), w }));
+}
+
+// يقرأ التجاوزات اللي المستخدم عملها على ألواح الوحدة (u.panels[key])
+function applyOverride(p, u) {
+  const ov = u && u.panels && u.panels[p.key];
+  if (!ov) return p;
+  return {
+    ...p,
+    thk: Number.isFinite(Number(ov.thk)) ? Number(ov.thk) : p.thk,
+    mat: ov.mat || p.mat,
+    finish: ov.finish !== undefined ? ov.finish : p.finish,
+    edges: Array.isArray(ov.edges) ? ov.edges.map(Boolean) : p.edges,
+    qty: Number.isFinite(Number(ov.qty)) && Number(ov.qty) > 0 ? Number(ov.qty) : p.qty,
+    overridden: true,
+  };
+}
+
+/**
+ * تفكيك وحدة لقائمة ألواح.
+ * @returns {Array} ألواح بمقاسات صافية بالسنتيمتر
+ */
+export function unitPanels(u, project) {
+  const p = project || {};
+  const t = TYPES[u && u.type] || TYPES.base;
+  const st = (p.settings || {});
+  const mat = u && u.material ? u.material : (st.material || 'MDF');
+  const finish = (u && u.finish) || st.finish || '';
+  const W = num(u && u.width, t.width || 60);
+  const D = num(u && u.depth, t.depth || 60);
+  const H = num(u && u.height, t.height || 85);
+  const T = TH.body;
+  const inner = round1(W - 2 * T);      // بين الجوانب
+  const isWall = u && (u.type === 'wall' || u.type === 'cornerWall' || u.type === 'cornerWall45');
+  const type = (u && u.type) || 'base';
+  const corner = !!(t.corner);
+  const out = [];
+  const cornerNote = corner ? 'ركنة — راجع القص على الطبيعة' : '';
+
+  const push = (o) => out.push(mk({ ...o, mat: o.mat || mat, finish: o.finish !== undefined ? o.finish : finish, note: o.note || cornerNote }));
+
+  // ——— الجسم: جوانب + أرضية + سقف/عارضة + ظهر ———
+  push({ key: 'side_l', name: 'جانب', len: D, wid: H, thk: T, edges: [false, false, false, true], qty: 2 });
+  push({ key: 'bottom', name: 'أرضية', len: inner, wid: D - TH.back, thk: T, edges: [true, false, false, false] });
+
+  const drawers = Number(u && u.drawers) || 0;
+  if (type === 'drawers' || drawers > 0) {
+    push({ key: 'top', name: 'سقف', len: inner, wid: D - TH.back, thk: T, edges: [true, false, false, false] });
+  } else if (isWall) {
+    push({ key: 'top', name: 'سقف', len: inner, wid: D - TH.back, thk: T, edges: [true, false, false, false] });
+  } else {
+    push({ key: 'rail', name: 'عارضة علوية', len: inner, wid: 8, thk: TH.rail, edges: [true, false, false, false] });
+  }
+
+  // الرفوف
+  if (type === 'tall') {
+    push({ key: 'shelf', name: 'رف', len: round1(inner - 0.2), wid: round1(D - TH.back - 2), thk: TH.shelf, edges: [true, false, false, false], qty: 3 });
+  } else if (isWall) {
+    push({ key: 'shelf', name: 'رف', len: round1(inner - 0.2), wid: round1(D - TH.back - 2), thk: TH.shelf, edges: [true, false, false, false], qty: 1 });
+  } else if (type === 'base' || corner) {
+    push({ key: 'shelf', name: 'رف', len: round1(inner - 0.2), wid: round1(D - TH.back - 2), thk: TH.shelf, edges: [true, false, false, false], qty: 1 });
+  }
+
+  // الظهر (٦ مم) — بين الجوانب وفوق الأرضية
+  push({ key: 'back', name: 'ظهر', len: inner, wid: round1(H - T), thk: TH.back, edges: [false, false, false, false], mat: mat });
+
+  // ——— الواجهات ———
+  if (type === 'drawers' || drawers > 0) {
+    const rows = drawerRows(u, t, p);
+    const n = Math.max(1, rows.length || drawers || 3);
+    const frontW = round1(W - 0.3);
+    rows.forEach((r, i) => {
+      push({
+        key: 'front' + i,
+        name: `واجهة درج ${i + 1}`,
+        len: frontW,
+        wid: round1(Math.max(6, r.h - 0.3)),
+        thk: TH.door,
+        edges: [true, true, true, true],
+        mat: mat,
+        finish: u && u.color ? u.color : finish,
+      });
+    });
+    // جسم الدرج الداخلي لكل درج
+    const boxW = round1(inner - 2.4);
+    const boxD = round1(D - 2 - 4);
+    const boxH = 12;
+    push({ key: 'dbox_side', name: 'جانب درج داخلي', len: boxD, wid: boxH, thk: TH.drawerBox, edges: [true, false, false, false], qty: 2 * n });
+    push({ key: 'dbox_front', name: 'وش درج داخلي', len: round1(boxW - 2 * TH.drawerBox), wid: boxH, thk: TH.drawerBox, edges: [true, false, false, false], qty: n });
+    push({ key: 'dbox_back', name: 'ظهر درج داخلي', len: round1(boxW - 2 * TH.drawerBox), wid: boxH, thk: TH.drawerBox, edges: [false, false, false, false], qty: n });
+    push({ key: 'dbox_base', name: 'قاع درج داخلي', len: round1(boxW - 2 * TH.drawerBox), wid: round1(boxD - TH.drawerBox), thk: TH.back, edges: [false, false, false, false], qty: n });
+  } else {
+    const leaves = doorLeaves(u);
+    const doorH = round1(H - 0.3);
+    leaves.forEach((lf) => {
+      push({
+        key: 'door' + lf.i,
+        name: leaves.length > 1 ? `ضلفة باب ${lf.i + 1}` : 'ضلفة باب',
+        len: lf.w,
+        wid: doorH,
+        thk: TH.door,
+        edges: [true, true, true, true],
+        mat: mat,
+        finish: u && u.color ? u.color : finish,
+      });
+    });
+  }
+
+  return out.map((x) => applyOverride(x, u));
+}
+
+/** كل ألواح المشروع، مجمّعة بالوحدة */
+export function projectPanels(project) {
+  const p = project || { units: [] };
+  return (p.units || []).map((u) => {
+    const t = TYPES[u.type] || TYPES.base;
+    return {
+      unit: u,
+      label: t.label,
+      wallId: u.wallId,
+      panels: unitPanels(u, p),
+    };
+  });
+}
+
+/** ملخّص: عدد الألواح لكل مادة/سماكة + إجمالي مساحة اللوح */
+export function panelsSummary(groups) {
+  const map = new Map();
+  let count = 0;
+  let area = 0;
+  for (const g of groups) {
+    for (const x of g.panels) {
+      count += x.qty;
+      area += (x.len * x.wid * x.qty) / 10000; // م²
+      const k = `${x.mat}|${x.thk}`;
+      const r = map.get(k) || { mat: x.mat, thk: x.thk, qty: 0, area: 0 };
+      r.qty += x.qty;
+      r.area += (x.len * x.wid * x.qty) / 10000;
+      map.set(k, r);
+    }
+  }
+  return { rows: [...map.values()].map((r) => ({ ...r, area: Math.round(r.area * 100) / 100 })), count, area: Math.round(area * 100) / 100 };
+}

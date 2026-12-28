@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { doorLeaves } from './panels.js';
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR, decorDef } from './catalog.js';
 import { drawerRows } from './drawers.js';
 import { materials, pbrMaterials, envEquirect, subwayTileTexture } from './materials.js';
@@ -392,26 +393,33 @@ export function open3D(container, project, geo, opts = {}) {
     // أدراج: الوش بيتقسم على عدد الأدراج بدل باب واحد
     const drRows = drawerRows(u, t, project);
     if (!drRows.length) {
-    const doorG = rbox(Math.max(4, w - 4), Math.max(4, h - PLINTH - 6), 2, 0.6);
-    const door = new THREE.Mesh(doorG, isWallUnit(u) && u.glass ? M.glass : doorMat);
-    door.castShadow = true;
+    // ضلف الباب: كل ضلفة قطعة منفصلة بفاصل واضح (مش سطح واحد ملزوق)
     const dOff = d / 2 + 1.1;
-    const dLocal = new THREE.Vector3(0, 0, dOff);
-    dLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
-    door.position.copy(mesh.position).add(dLocal);
-    door.position.y = yBase + PLINTH + (h - PLINTH) / 2;
-    door.rotation.copy(mesh.rotation);
-    group.add(door);
-
-    // فاصل باب غامق
+    const faceH = Math.max(4, h - PLINTH - 6);
+    const leaves3d = doorLeaves(u);
+    for (const lf of (leaves3d.length ? leaves3d : [{ i: 0, x: 0.2, w: Math.max(4, w - 0.4) }])) {
+      const lw = Math.max(3, lf.w - 0.25);
+      const doorG = rbox(lw, faceH, 2, 0.55);
+      const door = new THREE.Mesh(doorG, isWallUnit(u) && u.glass ? M.glass : doorMat);
+      door.castShadow = true;
+      const dLocal = new THREE.Vector3((lf.x + lf.w / 2) - w / 2, 0, dOff);
+      dLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
+      door.position.copy(mesh.position).add(dLocal);
+      door.position.y = yBase + PLINTH + faceH / 2;
+      door.rotation.copy(mesh.rotation);
+      group.add(door);
+    }
+    // فاصل غامق عند طرف كل ضلفة عشان الفصل يبان
     if (!M.__seam) M.__seam = new THREE.MeshStandardMaterial({ color: '#2a231c', roughness: 0.85 });
-    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.9, Math.max(4, h - PLINTH - 6), 0.5), M.__seam);
-    const seamLocal = new THREE.Vector3(-(Math.max(4, w - 4) / 2) + 0.6, 0, dOff + 1.1);
-    seamLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
-    seam.position.copy(mesh.position).add(seamLocal);
-    seam.position.y = yBase + PLINTH + (h - PLINTH) / 2;
-    seam.rotation.copy(mesh.rotation);
-    group.add(seam);
+    for (const lf of leaves3d.slice(1)) {
+      const seam = new THREE.Mesh(new THREE.BoxGeometry(0.35, faceH, 0.5), M.__seam);
+      const seamLocal = new THREE.Vector3((lf.x - 0.1) - w / 2, 0, dOff + 1.05);
+      seamLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
+      seam.position.copy(mesh.position).add(seamLocal);
+      seam.position.y = yBase + PLINTH + faceH / 2;
+      seam.rotation.copy(mesh.rotation);
+      group.add(seam);
+    }
 
     if (isWallUnit(u)) {
       // كورنيش أعلى الدولاب بنفس لون الباب + مقبض معدني أفقي تحت

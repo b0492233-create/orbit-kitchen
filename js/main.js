@@ -7,6 +7,7 @@ import { TYPES, TYPE_ORDER, CORNER_ORDER, DEFAULT_PRICES, LINEARS, DECOR, EDGE_P
 import { computeQuote } from './quote.js';
 import { toDisplay, toCm, fmtLen, fmtArea as fmtAreaU } from './units.js';
 import { drawerCount, drawerRows, drawerBand, equalHeights, DRAWER_MAX } from './drawers.js';
+import { unitPanels, projectPanels, panelsSummary, edgeText, MATERIALS, FINISHES, TH } from './panels.js';
 import { setLang, observeDom, currentLanguage } from './i18n.js';
 import * as store from './storage.js';
 import { planSVG, elevationSVG , legendHTML } from './vectorsvg.js';
@@ -2423,6 +2424,7 @@ const DOCS = {
   cutting: { title: 'قائمة قطع', build: docCuttingList },
   worktop: { title: 'رسم رخامة', build: docWorktop },
   cutlist: { title: 'قائمة قص للنجار (A4)', build: cutListPage },
+  panels: { title: 'قائمة ألواح للورشة (A4)', build: panelsPage },
 };
 
 function printDoc(kind) {
@@ -2476,6 +2478,63 @@ function cutListData() {
   const orphan = list.filter(r => !groups.some(g => g.title === r.wallName));
   if (orphan.length) groups.push({ title: 'بدون حيطة', items: orphan });
   return { groups, board };
+}
+
+
+// ورقة ألواح الورشة: كل سطر لوح واحد بمقاسه وسماكته ومادته وشريط حوافه
+function panelsPage() {
+  const p = state.project;
+  const groups = projectPanels(p);
+  const sum = panelsSummary(groups);
+  const wallName = (id) => {
+    const w = (p.room.walls || []).find((x) => x.id === id);
+    return (w && w.name) || '';
+  };
+  let n = 0;
+  let u = 0;
+  const body = groups.map((g) => {
+    u += 1;
+    const uCode = 'U' + String(u).padStart(2, '0');
+    const t = TYPES[g.unit.type] || TYPES.base;
+    const head = `<tr class="uh"><td colspan="10">${uCode} · ${escapeHtml(t.label)} ${Math.round(g.unit.width)}×${Math.round(g.unit.depth)}×${Math.round(g.unit.height)} · ${escapeHtml(wallName(g.unit.wallId))}</td></tr>`;
+    const rows = g.panels.map((x) => {
+      n += 1;
+      return `<tr><td class="c">${'P' + String(n).padStart(3, '0')}</td><td>${escapeHtml(x.name)}</td><td class="c">${x.len}</td><td class="c">${x.wid}</td><td class="c">${x.thk * 10}</td><td class="c">${escapeHtml(x.mat)}</td><td>${x.finish ? `<span class="sw" style="background:${escapeHtml(x.finish)}"></span>` : '—'}</td><td class="c ed">${edgeText(x.edges)}</td><td class="c">${x.qty}</td></tr>`;
+    }).join('');
+    return head + rows;
+  }).join('');
+  const th = '<th>الكود</th><th>اسم اللوح</th><th>الطول</th><th>العرض</th><th>السماكة</th><th>المادة</th><th>التشطيب</th><th>الحواف</th><th>العدد</th>';
+  const summary = sum.rows.map((r) => `<tr><td>${escapeHtml(r.mat)}</td><td class="c">${r.thk * 10} مم</td><td class="c">${r.qty}</td><td class="c">${r.area}</td></tr>`).join('');
+  return `<div style="position:relative;width:210mm;min-height:297mm;background:#fff;padding:9mm 9mm 40mm;box-sizing:border-box;font:9pt system-ui,sans-serif;color:#1b1b1b">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.5mm solid #333;padding-bottom:2mm;margin-bottom:2.5mm">
+      <div style="font-weight:700;font-size:14pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
+      <div style="font-size:9pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
+    </div>
+    <div style="font-weight:700;font-size:12pt;margin-bottom:1mm">قائمة ألواح للورشة</div>
+    <div style="font-size:8.5pt;color:#333;margin-bottom:2.5mm">المشروع: ${escapeHtml(p.name || 'مشروع')}${p.info && p.info.client ? ' · العميل: ' + escapeHtml(p.info.client) : ''} · عدد الألواح: ${sum.count} · مساحة اللوح: ${sum.area} م² · المقاسات صافية بالسنتيمتر</div>
+    <table style="width:100%;border-collapse:collapse;font-size:8.2pt">
+      <thead><tr>${th}</tr></thead>
+      <tbody>${body}</tbody>
+    </table>
+    <div style="margin-top:3mm;font-weight:700;font-size:10pt">ملخّص الخامات</div>
+    <table style="width:70%;border-collapse:collapse;font-size:8.5pt;margin-top:1mm">
+      <thead><tr><th>المادة</th><th>السماكة</th><th>العدد</th><th>المساحة (م²)</th></tr></thead>
+      <tbody>${summary}</tbody>
+    </table>
+    <div style="position:absolute;left:0;right:0;bottom:0;height:34mm;border-top:0.5mm solid #333;font:9pt system-ui,sans-serif;padding:2mm 9mm;box-sizing:border-box">
+      <div style="font-weight:700;font-size:11pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
+      <div style="font-size:9pt;margin-top:0.8mm">المشروع: ${escapeHtml(p.name || 'مشروع')} · ألواح: ${sum.count} · ${sum.area} م²</div>
+      <div style="font-size:8.5pt;color:#555;margin-top:0.8mm">حواف: ف = فوق · ت = تحت · ي = يمين · ش = شمال · «—» = بدون شريط</div>
+    </div>
+    <style>
+      table thead th{border-bottom:0.4mm solid #333;padding:1.2mm 1mm;text-align:right;font-size:8pt;background:#faf8f4}
+      table td{border-bottom:0.2mm solid #ddd;padding:0.9mm 1mm;font-size:8.2pt}
+      table td.c{text-align:center}
+      table td.ed{letter-spacing:0.4px;font-weight:600}
+      tr.uh td{background:#eef1f5;font-weight:700;font-size:8.6pt}
+      .sw{display:inline-block;width:3.4mm;height:2.8mm;border:0.2mm solid #888;vertical-align:middle;border-radius:0.5mm}
+    </style>
+  </div>`;
 }
 
 function cutListPage() {

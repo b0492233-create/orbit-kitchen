@@ -1,4 +1,5 @@
 // طباعة هندسية متجهات (SVG) — مقياس مضمون على أي طابعة لأن الوحدات مليمتر حقيقية.
+import { doorLeaves } from './panels.js';
 import { TYPES, DECOR, decorDef, powerSockets } from './catalog.js';
 import { drawerRows } from './drawers.js';
 import { unitCorners } from './geometry.js';
@@ -266,6 +267,20 @@ export function elevationSVG(project, geo, wall, { paper, scale, label }) {
     const yB = (isWallUnit(u) ? 145 : 0) + (Number(u.dy) || 0);
     const h = isWallUnit(u) ? t.height : (Number(u.height) || t.height);
     behind.push(`<rect x="${X(u.offset)}" y="${Y(yB + h)}" width="${u.width}" height="${h}" fill="${u.color || t.color}" fill-opacity="0.9" stroke="#5b4a38" stroke-width="0.6"/>`);
+    // ضلف الباب: كل ضلفة إطارها وفاصلها ومقاسها ومقبضها
+    const leavesE = doorLeaves(u);
+    leavesE.forEach((lf) => {
+      behind.push(`<rect x="${X(u.offset + lf.x)}" y="${Y(yB + h - 0.15)}" width="${lf.w.toFixed(2)}" height="${Math.max(1, h - 0.3).toFixed(2)}" fill="none" stroke="#33291d" stroke-width="0.7"/>`);
+      if (lf.w >= 18) {
+        behind.push(`<text x="${(u.offset + lf.x + lf.w / 2 + margin).toFixed(2)}" y="${(Number(Y(yB + h - 6))).toFixed(2)}" font-size="${(2.3 / k).toFixed(2)}" text-anchor="middle" fill="#4a3a28" stroke="#fff" stroke-width="${(0.4 / k).toFixed(2)}" paint-order="stroke">${Math.round(lf.w)}</text>`);
+      }
+      // مقبض رأسي عند جهة الفتح
+      if (lf.w >= 18 && h > 30) {
+        const gapSide = leavesE.length === 1 ? (u.offset + lf.x + lf.w - 4) : (lf.i === 0 ? u.offset + lf.x + lf.w - 4 : u.offset + lf.x + 4);
+        const hy0 = yB + Math.min(h - 8, h * 0.62), hy1 = hy0 + Math.min(14, h * 0.2);
+        behind.push(`<line x1="${X(gapSide)}" y1="${Y(hy1)}" x2="${X(gapSide)}" y2="${Y(hy0)}" stroke="#2f2a22" stroke-width="1.4" stroke-linecap="round"/>`);
+      }
+    });
     if (u.type === 'base' || u.type === 'drawers') {
       behind.push(`<rect x="${X(u.offset)}" y="${Y(yB + h + 4)}" width="${u.width}" height="5" fill="${(project.settings && project.settings.topColor) || '#3d3831'}" stroke="#5b4a38" stroke-width="0.45"/>`);
     }
