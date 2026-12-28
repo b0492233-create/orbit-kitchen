@@ -20,6 +20,9 @@
     "puppeteer-core": "23.11.1"
   },
   "dependencies": {
-    "three": "0.169.0"
+    "three": "0.169.0",
+    "three-gpu-pathtracer": "^0.0.21",
+    "three-mesh-bvh": "^0.10.1",
+    "xatlas-web": "^0.1.0"
   }
 }
