@@ -233,6 +233,16 @@ export function pbrMaterials(quality = 'realistic') {
     handle: new THREE.MeshStandardMaterial({ color: '#c9ced5', roughness: 0.28, metalness: 0.92 }),
     lightStrip: new THREE.MeshStandardMaterial({ color: '#fff6e2', emissive: '#ffe9c4', emissiveIntensity: hi ? 2.2 : 1.2, roughness: 1 }),
   };
+  // خامات إضافية لسطح العمل
+  M.quartz = new THREE.MeshPhysicalMaterial({
+    map: M.marble.map ? M.marble.map.clone() : null, color: '#e8e4dc', roughness: 0.22, metalness: 0,
+    clearcoat: hi ? 0.6 : 0, clearcoatRoughness: 0.12, envMapIntensity: 0.5,
+  });
+  if (M.quartz.map) { M.quartz.map.repeat.set(2, 2); M.quartz.map.needsUpdate = true; }
+  M.granite = new THREE.MeshStandardMaterial({
+    map: M.tiles.map ? M.tiles.map.clone() : null, color: '#4a4a4c', roughness: 0.52, metalness: 0.05, envMapIntensity: 0.25,
+  });
+  if (M.granite.map) { M.granite.map.repeat.set(3, 3); M.granite.map.needsUpdate = true; }
   if (hi) {
     M.marble.clearcoat = 0;
     M.marble.clearcoatRoughness = 0.2;

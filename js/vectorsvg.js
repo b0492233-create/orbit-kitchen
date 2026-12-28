@@ -59,6 +59,12 @@ export function planSVG(project, geo, { paper, scale, lang }) {
     const t = TYPES[u.type] || TYPES.base;
     const pts = unitCorners(wall, u).map(p => `${(p.x - bb.minX + margin).toFixed(2)},${(p.y - bb.minY + margin).toFixed(2)}`).join(' ');
     parts.push(`<polygon points="${pts}" fill="${u.color || t.color}" fill-opacity="${u.type === 'wall' ? 0.55 : 0.9}" stroke="#5b4a38" stroke-width="0.6"${u.type === 'wall' ? ' stroke-dasharray="4 3"' : ''}/>`);
+    if (u.type === 'base') {
+      const wc = unitCorners(wall, u), ins = 6;
+      const quad = [wc[2], wc[3], { x: wc[3].x - wall.normal.x * ins, y: wc[3].y - wall.normal.y * ins }, { x: wc[2].x - wall.normal.x * ins, y: wc[2].y - wall.normal.y * ins }]
+        .map(q => `${(q.x - bb.minX + margin).toFixed(2)},${(q.y - bb.minY + margin).toFixed(2)}`).join(' ');
+      parts.push(`<polygon points="${quad}" fill="${(project.settings && project.settings.topColor) || '#3d3831'}" fill-opacity="0.92"/>`);
+    }
   }
   // الديكور
   for (const d of (project.decor || [])) {
@@ -137,6 +143,9 @@ export function elevationSVG(project, geo, wall, { paper, scale }) {
     const yB = (u.type === 'wall' ? 145 : 0) + (Number(u.dy) || 0);
     const h = u.type === 'wall' ? t.height : (Number(u.height) || t.height);
     parts.push(`<rect x="${X(u.offset)}" y="${Y(yB + h)}" width="${u.width}" height="${h}" fill="${u.color || t.color}" fill-opacity="0.9" stroke="#5b4a38" stroke-width="0.6"/>`);
+    if (u.type === 'base') {
+      parts.push(`<rect x="${X(u.offset)}" y="${Y(yB + h + 4)}" width="${u.width}" height="5" fill="${(project.settings && project.settings.topColor) || '#3d3831'}" stroke="#5b4a38" stroke-width="0.45"/>`);
+    }
   }
   for (const o of project.openings.filter(o => o.wallId === wall.id)) {
     const yb = Number(o.sill) || 0, oh = Number(o.height) || 120;

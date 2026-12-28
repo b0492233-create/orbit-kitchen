@@ -119,7 +119,8 @@ export function open3D(container, project, geo, opts = {}) {
   scene.add(ground);
 
   // الحيطان (شفافة شوية عشان تشوف اللي جوّه)
-  const wallMat = M.paint;
+  const wallMat = M.paint.clone();
+  if (project.settings && project.settings.wallPaint) wallMat.color.set(project.settings.wallPaint);
   wallMat.side = THREE.DoubleSide;
   const wallEdgeMat = new THREE.LineBasicMaterial({ color: '#b9b0a2', transparent: true, opacity: 0.25 });
   const wallMeshes = [];
@@ -346,11 +347,19 @@ export function open3D(container, project, geo, opts = {}) {
     // سطح العمل فوق الوحدات الأرضية
     if (u.type === 'base') {
       const tg = new THREE.BoxGeometry(w + 1, TOP_HEIGHT, d + 3);
-      const topMat = ((project.settings && project.settings.topMaterial) === 'quartz') ? M.quartz : M.marble;
+      const TOP_MATS = { marble: M.marble, quartz: M.quartz, granite: M.granite, wood: M.wood, steel: M.steel };
+      const topKey = (project.settings && project.settings.topMaterial) || 'marble';
+      const topMat = TOP_MATS[topKey] || M.marble;
       const tm = topMat.clone();
       tm.map = topMat.map ? topMat.map.clone() : null;
       if (tm.map) { tm.map.repeat.set(Math.max(1, w / 120), 1); tm.map.needsUpdate = true; }
-      tm.roughnessMap = null; tm.metalnessMap = null; tm.roughness = 0.88; tm.metalness = 0; tm.envMapIntensity = 0.12; tm.clearcoat = 0; if ('specularIntensity' in tm) tm.specularIntensity = 0.12;
+      if (project.settings && project.settings.topColor) tm.color = new THREE.Color(project.settings.topColor);
+      tm.roughnessMap = null; tm.metalnessMap = null;
+      tm.roughness = Math.min(0.6, Math.max(0.28, Number(topMat.roughness) || 0.5));
+      tm.metalness = Number(topMat.metalness) || 0;
+      tm.envMapIntensity = topKey === 'steel' ? 1 : 0.35;
+      tm.clearcoat = topKey === 'quartz' ? 0.5 : 0;
+      if ('specularIntensity' in tm) tm.specularIntensity = 0.3;
       const top = new THREE.Mesh(tg, tm);
       top.name = 'worktop';
       const prof = (project.settings && project.settings.edgeProfile) || 'straight';

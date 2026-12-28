@@ -367,6 +367,22 @@ export class PlanView {
     ctx.stroke();
     ctx.setLineDash([]);
 
+    // شريط سطح العمل بلونه/خامته المختارة
+    if (u.type === 'base') {
+      const wc = unitCorners(wall, u);
+      const inset = 6;
+      const quad = [wc[2], wc[3], { x: wc[3].x - wall.normal.x * inset, y: wc[3].y - wall.normal.y * inset }, { x: wc[2].x - wall.normal.x * inset, y: wc[2].y - wall.normal.y * inset }].map(q => this.w2s(q));
+      ctx.save();
+      ctx.beginPath();
+      quad.forEach((q, i) => (i === 0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y)));
+      ctx.closePath();
+      ctx.fillStyle = ((this.project.settings || {}).topColor) || '#3d3831';
+      ctx.globalAlpha = 0.9;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
     // تشكيل حافة سطح العمل (يظهر على الوحدات الأرضية)
     if (u.type === 'base') {
       const prof = ((this.project.settings || {}).edgeProfile) || 'straight';

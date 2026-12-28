@@ -175,6 +175,10 @@ function normalize(p) {
     id: d.id || uid(), a: { x: Number(d.a.x) || 0, y: Number(d.a.y) || 0 }, b: { x: Number(d.b.x) || 0, y: Number(d.b.y) || 0 },
   }));
   q.wallColor = q.wallColor || '#3b4653';
+  q.settings = q.settings || {};
+  q.settings.topMaterial = q.settings.topMaterial || 'marble';
+  q.settings.topColor = q.settings.topColor || '#3d3831';
+  q.settings.wallPaint = q.settings.wallPaint || '#f3f2ef';
   q.decor = (q.decor || []).map(d => ({ id: d.id || uid(), type: d.type, wallId: d.wallId || null, offset: Number(d.offset) || 0, rot: Number(d.rot) || 0, dy: Number(d.dy) || 0, qty: Number(d.qty) || 1, price: Number(d.price) || 0 }));
   q.extras = (q.extras || []).map(e => ({ id: e.id || uid(), name: e.name || 'بند', qty: Number(e.qty) || 1, price: Number(e.price) || 0 }));
   q.info = Object.assign({ client: '', company: '', phone: '', address: '', notes: '' }, q.info || {});
@@ -1240,6 +1244,19 @@ function bindUI() {
     });
   });
 
+  const refresh3D = () => {
+    const wrap = $('#threeWrap');
+    if (!wrap || state.mode !== 'three') return;
+    if (isOpen()) close3D(wrap);
+    wrap.innerHTML = '';
+    open3D(wrap, state.project, state.geo, {
+      lighting: (state.project.settings && state.project.settings.lighting) || 'day',
+      quality: (state.project.settings && state.project.settings.quality) || 'realistic',
+      view: (state.project.settings && state.project.settings.view3d) || 'corner',
+    });
+  };
+  if (typeof window !== 'undefined') window.__okRefresh3D = refresh3D;
+
   const setView = (v) => {
     state.project.settings = state.project.settings || {};
     state.project.settings.view3d = v;
@@ -1950,7 +1967,20 @@ function settingsModal() {
         ${['ج.م', 'ر.س', 'د.ك', 'د.إ', '$', '€'].map(c => `<option value="${c}"${c === st.currency ? ' selected' : ''}>${curLabel(c)}</option>`).join('')}
       </select>
     </label>
-    <label class="field"><span>لون الحيطان</span><input type="color" id="setWall" value="${state.project.wallColor || '#3b4653'}" style="padding:2px;height:38px"></label>
+    <label class="field"><span>لون خط الحيطان في المسقط</span><input type="color" id="setWall" value="${state.project.wallColor || '#3b4653'}" style="padding:2px;height:38px"></label>
+    <label class="field"><span>خامة سطح العمل</span>
+      <select id="setTopMat">
+        ${[['marble', 'رخام طبيعي'], ['quartz', 'كوارتز'], ['granite', 'جرانيت'], ['wood', 'خشب'], ['steel', 'ستانلس']].map(([k, n]) => `<option value="${k}"${(st.topMaterial || 'marble') === k ? ' selected' : ''}>${n}</option>`).join('')}
+      </select>
+    </label>
+    <label class="field"><span>لون سطح العمل</span><input type="color" id="setTopColor" value="${st.topColor || '#3d3831'}" style="padding:2px;height:38px"></label>
+    <div class="field"><span>دهان الحيطان (في المنظور 3D)</span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+        ${[['#f3f2ef', 'أوف-وايت'], ['#dfdcd5', 'رمادي فاتح'], ['#e6dcc8', 'بيج'], ['#ffffff', 'أبيض'], ['#7c8567', 'أخضر زيتي'], ['#c2d4e0', 'أزرق فاتح']].map(([c, n]) => `
+          <button type="button" class="swatch" data-paint="${c}" title="${n}" style="width:34px;height:30px;border-radius:8px;border:2px solid ${(st.wallPaint || '#f3f2ef').toLowerCase() === c ? '#b96a2c' : '#d8d2c8'};background:${c};cursor:pointer"></button>`).join('')}
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px"><span>لون مخصص</span><input type="color" id="setPaint" value="${st.wallPaint || '#f3f2ef'}" style="padding:2px;height:34px;flex:1"></label>
+    </div>
     <p class="hintline">العملة بتظهر في جدول الكميات وكل المستندات.</p>
     <label class="field"><span>اللغة</span>
       <select id="setLang">
@@ -1970,8 +2000,18 @@ function settingsModal() {
       <button class="btn ghost" id="setCancel">إلغاء</button>
     </div>`);
   $('#setCancel').addEventListener('click', closeModal);
+  document.querySelectorAll('#modal .swatch').forEach(b => b.addEventListener('click', () => {
+    const inp = $('#setPaint'); if (inp) inp.value = b.dataset.paint;
+    document.querySelectorAll('#modal .swatch').forEach(x => x.style.borderColor = '#d8d2c8');
+    b.style.borderColor = '#b96a2c';
+  }));
   $('#setOk').addEventListener('click', () => {
-    state.project.settings = Object.assign({}, state.project.settings, { currency: $('#setCur').value });
+    state.project.settings = Object.assign({}, state.project.settings, {
+      currency: $('#setCur').value,
+      topMaterial: $('#setTopMat').value,
+      topColor: $('#setTopColor').value,
+      wallPaint: ($('#setPaint') && $('#setPaint').value) || state.project.settings.wallPaint || '#f3f2ef',
+    });
     state.project.wallColor = $('#setWall').value;
     state.project.settings.units = $('#setUnits').value;
     const newLang = $('#setLang').value;
@@ -2004,6 +2044,7 @@ function settingsModal() {
     state.dirty = true;
     commit();
     saveCurrent(false);
+    if (typeof window !== 'undefined' && window.__okRefresh3D) setTimeout(() => window.__okRefresh3D(), 60);
     closeModal();
   });
 }
