@@ -500,7 +500,8 @@ export function open3D(container, project, geo, opts = {}) {
       group.add(pivot);
       door.position.set(hingeLeft ? lw / 2 : -lw / 2, 0, 0);
       pivot.add(door);
-      const item = { pivot, angle: 0, target: 0, dir: hingeLeft ? -1 : 1 };
+      // اتجاه الفتح: الباب بيفتح لبرّه (ناحية الغرفة) حوالين حرف المفصلة — مش لجوه الجسم
+      const item = { pivot, angle: 0, target: 0, dir: hingeLeft ? 1 : -1 };
       door.userData.openable = item;
       openables.push(item);
       unitPivots.push(pivot);
@@ -1167,7 +1168,7 @@ export function open3D(container, project, geo, opts = {}) {
     const obj = hits[0].object;
     if (obj.userData.openable) {
       const it = obj.userData.openable;
-      it.target = it.target ? 0 : (Math.PI * 125) / 180;
+      it.target = it.target ? 0 : (Math.PI * DOOR_MAX_DEG) / 180;
       return true;
     }
     if (obj.userData.slide) {
@@ -1179,8 +1180,9 @@ export function open3D(container, project, geo, opts = {}) {
   };
   renderer.domElement.addEventListener('click', (ev) => { if (!pick(ev)) return; });
   renderer.domElement.style.cursor = 'pointer';
+  const DOOR_MAX_DEG = 105;                       // حد فتح الباب (درجات) — أقل من 110
   const setDoors = (open, snap) => {
-    const ang = open ? (Math.PI * 125) / 180 : 0;
+    const ang = open ? (Math.PI * DOOR_MAX_DEG) / 180 : 0;
     for (const o of openables) {
       o.target = ang;
       if (snap) { o.angle = ang; if (o.pivot.userData.baseY == null) o.pivot.userData.baseY = o.pivot.rotation.y; o.pivot.rotation.y = o.pivot.userData.baseY + o.angle * o.dir; }
@@ -1191,6 +1193,15 @@ export function open3D(container, project, geo, opts = {}) {
     }
   };
   window.__okDoors = {
+    setAngle: (deg) => {                        // للاختبار: زاوية فتح محددة لكل الأبواب
+      const a = Math.max(0, Math.min(DOOR_MAX_DEG, Number(deg) || 0)) * Math.PI / 180;
+      for (const o of openables) {
+        if (o.pivot.userData.baseY == null) o.pivot.userData.baseY = o.pivot.rotation.y;
+        o.target = a; o.angle = a;
+        o.pivot.rotation.y = o.pivot.userData.baseY + a * o.dir;
+      }
+    },
+    maxDeg: DOOR_MAX_DEG,
     openAll: (snap) => setDoors(true, snap),
     closeAll: (snap) => setDoors(false, snap),
     count: () => ({ doors: openables.length, drawers: drawerSlides.length }),
