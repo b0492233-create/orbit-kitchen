@@ -255,8 +255,17 @@ export class PlanView {
       ctx.restore();
     }
 
-    // مقاسات الحيطان
-    geo.walls.forEach(w => this.drawWallDimension(w));
+    // مقاسات الحيطان — كل طول مرة واحدة، والمقاسات اللي في نفس الاتجاه بتتدرّج
+    const seenLen = new Set(), bucket = new Map();
+    geo.walls.forEach(w => {
+      const len = Math.round(w.len);
+      if (seenLen.has(len)) return;
+      seenLen.add(len);
+      const ang = Math.round(Math.atan2(-w.normal.y, -w.normal.x) / (Math.PI / 4));
+      const n = bucket.get(ang) || 0;
+      bucket.set(ang, n + 1);
+      this.drawWallDimension(w, n * 26);
+    });
 
     if (this.lasso) {
       const a = this.w2s(this.lasso.a), b = this.w2s(this.lasso.b);
@@ -289,7 +298,7 @@ export class PlanView {
       let rot = Math.atan2(b.y - a.y, b.x - a.x);
       if (rot > Math.PI / 2) rot -= Math.PI;
       if (rot < -Math.PI / 2) rot += Math.PI;
-      const off = 15;
+      const off = 66;
       ctx.save();
       ctx.translate(m.x - w.normal.x * off, m.y + w.normal.y * off);
       ctx.rotate(rot);
@@ -434,9 +443,9 @@ export class PlanView {
     ctx.restore();
   }
 
-  drawWallDimension(w) {
+  drawWallDimension(w, extra = 0) {
     const ctx = this.ctx, s = this.view.scale;
-    const off = 46; // px خارج الغرفة
+    const off = 46 + extra; // px خارج الغرفة (بيتدرّج لو فيه أكتر من مقاس في نفس الاتجاه)
     const a = this.w2s(w.a), b = this.w2s(w.b);
     const nx = w.normal.x, ny = w.normal.y;
     // الاتجاه الخارجي = عكس الطبيعي الداخلي

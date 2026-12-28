@@ -2335,23 +2335,23 @@ function printScaled(paperKey, scaleN, kind) {
     st.id = 'printPageStyle';
     document.head.appendChild(st);
   }
-  st.textContent = `@page { size: ${paper.w}mm ${paper.h}mm; margin: 0 } * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }`;
+  st.textContent = `@page { size: ${paper.w}mm ${paper.h}mm; margin: 0 } #printArea { padding: 0 !important; margin: 0 !important } * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }`;
   // متجهات أولًا (مقياس مضمون)، وصورة نقطية كاحتياطي
   let html = '';
-  const tb = (label) => `<div style="position:absolute;left:12mm;right:12mm;bottom:12mm;min-height:30mm;border:0.35mm solid #333;font:9pt system-ui,sans-serif;padding:2mm 3mm;box-sizing:border-box;background:#fff">
+  const tb = (label) => `<div style="position:absolute;left:0;right:0;bottom:0;height:40mm;border-top:0.5mm solid #333;font:9pt system-ui,sans-serif;line-height:1.3;padding:2mm 9mm;box-sizing:border-box;background:#fff">
       <div style="display:flex;justify-content:space-between;align-items:baseline">
-        <div style="font-weight:700;font-size:10pt">أوربت كيتشن — Orbit Kitchen</div>
+        <div style="font-weight:700;font-size:11pt">أوربت كيتشن — Orbit Kitchen</div>
         <div style="font-size:8pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
       </div>
-      <div style="font-size:8.5pt;color:#111;margin-top:0.6mm">المشروع: ${escapeHtml(state.project.name || 'مشروع')}${state.project.info && state.project.info.client ? ' · العميل: ' + escapeHtml(state.project.info.client) : ''}</div>
+      <div style="font-size:9.5pt;color:#111;margin-top:0.6mm">المشروع: ${escapeHtml(state.project.name || 'مشروع')}${state.project.info && state.project.info.client ? ' · العميل: ' + escapeHtml(state.project.info.client) : ''}</div>
       <div style="font-size:7.5pt;color:#333;margin-top:0.4mm">${label} · ${paperKey}</div>
-      <div style="font-size:7.5pt;color:#222;margin-top:0.8mm"><strong>المفتاح:</strong>${legendHTML(state.project)}</div>
+      <div style="font-size:8.5pt;color:#222;margin-top:0.6mm"><strong>المفتاح:</strong>${legendHTML(state.project)}</div>
     </div>`;
   if (kind === 'three') {
     const shot = snapshot3D(2);
     if (!shot) { toast('افتح المنظور ثلاثي الأبعاد الأول بعدين اطبع الصفحة'); return; }
     html = `<div style="position:relative;width:${paper.w}mm;height:${paper.h}mm;background:#fff;overflow:hidden">
-      <img src="${shot}" style="position:absolute;left:12mm;top:12mm;width:${paper.w - 24}mm;height:auto">
+      <img src="${shot}" style="position:absolute;left:8mm;top:8mm;width:${paper.w - 16}mm;height:${paper.h - 16 - 40}mm;object-fit:cover;object-position:center">
       ${tb('منظور داخلي ملوّن — 3D view')}
     </div>`;
     area.innerHTML = html;
@@ -2361,28 +2361,28 @@ function printScaled(paperKey, scaleN, kind) {
   }
   try {
     const wall = state.geo.walls.find(w => w.id === state.wallId) || state.geo.walls[0];
-    const availW = paper.w - 26, availH = paper.h - 12 - 12 - 36;   // مكان إطار العنوان
+    const availW = paper.w - 18, availH = paper.h - 8 - 44 - 4;   // مكان إطار العنوان
     const build = (sc) => kind === 'elevation'
       ? elevationSVG(state.project, state.geo, wall, { paper, scale: sc })
       : planSVG(state.project, state.geo, { paper, scale: sc });
     let sc = scaleN, r = build(sc), fits = false;
-    for (const cand of [scaleN, 25, 50, 75, 100, 150, 200]) {
+    for (const cand of [scaleN, 25, 30, 35, 40, 50, 60, 75, 100, 150, 200]) {
       if (cand < scaleN) continue;
       const t = build(cand);
       if (t.drawWmm <= availW && t.drawHmm <= availH) { sc = cand; r = t; fits = true; break; }
     }
     if (!fits) { toast(`الرسم أكبر من مقاس ${paperKey} حتى بمقياس 1:200 — اطبعه على A3`); }
     else if (sc !== scaleN) { toast(`الرسم مش داخل على ${paperKey} بمقياس 1:${scaleN} — اتبعت بمقياس 1:${sc}`); }
-    const titleBlock = `<div style="position:absolute;left:12mm;right:12mm;bottom:12mm;min-height:30mm;border:0.35mm solid #333;font:9pt system-ui,sans-serif;padding:2mm 3mm;box-sizing:border-box;background:#fff">
+    const titleBlock = `<div style="position:absolute;left:0;right:0;bottom:0;height:40mm;border-top:0.5mm solid #333;font:9pt system-ui,sans-serif;line-height:1.3;padding:2mm 9mm;box-sizing:border-box;background:#fff">
       <div style="display:flex;justify-content:space-between;align-items:baseline">
-        <div style="font-weight:700;font-size:10pt">أوربت كيتشن — Orbit Kitchen</div>
+        <div style="font-weight:700;font-size:11pt">أوربت كيتشن — Orbit Kitchen</div>
         <div style="font-size:8pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
       </div>
-      <div style="font-size:8.5pt;color:#111;margin-top:0.6mm">المشروع: ${escapeHtml(state.project.name || 'مشروع')}${state.project.info && state.project.info.client ? ' · العميل: ' + escapeHtml(state.project.info.client) : ''}${state.project.info && state.project.info.phone ? ' · ' + escapeHtml(state.project.info.phone) : ''}</div>
-      <div style="font-size:7.5pt;color:#333;margin-top:0.4mm">${kind === 'elevation' ? 'واجهة — Elevation' : 'مسقط علوي — Plan'} · مقياس ${'1:' + sc} · ${paperKey} · ${Math.round(wall.len || 0)} سم</div>
-      <div style="font-size:7.5pt;color:#222;margin-top:0.8mm"><strong>المفتاح:</strong>${legendHTML(state.project)}</div>
+      <div style="font-size:9.5pt;color:#111;margin-top:0.6mm">المشروع: ${escapeHtml(state.project.name || 'مشروع')}${state.project.info && state.project.info.client ? ' · العميل: ' + escapeHtml(state.project.info.client) : ''}${state.project.info && state.project.info.phone ? ' · ' + escapeHtml(state.project.info.phone) : ''}</div>
+      <div style="font-size:8.5pt;color:#333;margin-top:0.3mm">${kind === 'elevation' ? 'واجهة — Elevation' : 'مسقط علوي — Plan'} · مقياس ${'1:' + sc} · ${paperKey} · ${Math.round(wall.len || 0)} سم</div>
+      <div style="font-size:8.5pt;color:#222;margin-top:0.6mm"><strong>المفتاح:</strong>${legendHTML(state.project)}</div>
     </div>`;
-    html = `<div style="position:relative;width:${paper.w}mm;height:${paper.h}mm;background:#fff;overflow:hidden"><div style="position:absolute;left:0;right:0;top:12mm;bottom:46mm;display:flex;align-items:center;justify-content:center">${r.svg}</div>${titleBlock}</div>`;
+    html = `<div style="position:relative;width:${paper.w}mm;height:${paper.h}mm;background:#fff;overflow:hidden"><div style="position:absolute;left:0;right:0;top:8mm;bottom:44mm;display:flex;align-items:center;justify-content:center">${r.svg}</div>${titleBlock}</div>`;
   } catch (e) {
     const img = renderPlanPrint(paperKey, scaleN, kind);
     html = `<img src="${img}" style="width:${paper.w}mm;height:${paper.h}mm;display:block">`;

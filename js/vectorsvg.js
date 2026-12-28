@@ -8,7 +8,7 @@ const SYM_LABEL = { socket: 'كهرباء', water: 'مياه', gas: 'غاز', sw
 // مفتاح الألوان (legend) — بيتحط أسفل الورقة في إطار العنوان
 export function legendHTML(project, lang) {
   const items = Object.keys(SYM_COLOR).map(t =>
-    `<span style="display:inline-flex;align-items:center;gap:3px;margin-inline-end:8px"><span style="width:4mm;height:4mm;border:0.35mm solid ${SYM_COLOR[t]};background:#fff;border-radius:50%;display:inline-block;position:relative"><span style="position:absolute;inset:1.1mm;background:${SYM_COLOR[t]};border-radius:50%;display:block"></span></span><span style="font-size:7.5pt;color:#222">${SYM_LABEL[t]}</span></span>`).join('');
+    `<span style="display:inline-flex;align-items:center;gap:3px;margin-inline-end:8px"><span style="width:4mm;height:4mm;border:0.35mm solid ${SYM_COLOR[t]};background:#fff;border-radius:50%;display:inline-block;position:relative"><span style="position:absolute;inset:1.1mm;background:${SYM_COLOR[t]};border-radius:50%;display:block"></span></span><span style="font-size:8pt;color:#222">${SYM_LABEL[t]}</span></span>`).join('');
   return `<div style="margin-top:1.2mm;display:flex;flex-wrap:wrap;align-items:center">${items}</div>`;
 }
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -42,7 +42,7 @@ function sheet(paper, inner) {
 export function planSVG(project, geo, { paper, scale, lang }) {
   const k = 10 / scale; // مم لكل سم
   const bb = bboxOf(geo);
-  const margin = 22; // سم حول الرسم
+  const margin = 14; // سم حول الرسم
   const pad = (7 + (3.6 / k) * 2.2);  // مساحة إضافية للمقاسات اللي بره الحدود
   const viewW = bb.w + margin * 2, viewH = bb.h + margin * 2;
   const drawWmm = (viewW + pad * 2) * k, drawHmm = (viewH + pad * 2) * k;
@@ -120,7 +120,7 @@ export function planSVG(project, geo, { paper, scale, lang }) {
 export function elevationSVG(project, geo, wall, { paper, scale }) {
   const k = 10 / scale;
   const H = project.room.height || 270;
-  const margin = 18;
+  const margin = 14;
   const fsD0 = 3.6 / k;
   const padL = fsD0 * 2.2, padB = fsD0 * 2.4;
   const viewW = wall.len + margin * 2 + padL, viewH = H + margin * 2 + padB;
