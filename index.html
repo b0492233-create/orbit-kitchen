@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#f6f2ec">
 <meta name="description" content="أوربت كيتشن — برنامج تصميم مطابخ على الويب: رسم الغرفة، تركيب الوحدات، واجهات، منظور ثلاثي الأبعاد، وجدول كميات وأسعار.">
 <title>أوربت كيتشن — تصميم المطابخ</title>
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.png">
 <link rel="apple-touch-icon" href="assets/icon.png">
 <link rel="stylesheet" href="css/style.css">
@@ -153,5 +154,16 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
 <script type="module" src="js/main.js"></script>
+<script>
+  // تسجيل الـservice worker: البرنامج يشتغل أوفلاين بعد أول فتح
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => null);
+    });
+  }
+  // تثبيت البرنامج على الجهاز
+  window.__okInstall = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__okInstall = e; });
+</script>
 </body>
 </html>

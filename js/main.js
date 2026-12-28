@@ -1936,6 +1936,7 @@ function moreMenu() {
       ${can('stock') ? '<button id="mStock">المخزون والتكلفة الفعلية</button>' : ''}
       ${can('rules') ? '<button id="mWorkshop">قواعد الورشة</button>' : ''}
       <button id="mRole">المستخدم والدور (${roleLabel(currentRole())})</button>
+      <button id="mInstall">تثبيت البرنامج على الجهاز</button>
       <button id="mAbout">${isEn() ? 'About' : 'عن البرنامج'}</button>
     </div>
     <div class="modal-actions"><button class="btn ghost" id="mClose">إغلاق</button></div>`);
@@ -1943,6 +1944,12 @@ function moreMenu() {
   on('#mClose', closeModal);
   const mWs = $('#mWorkshop');
   if (mWs) mWs.addEventListener('click', () => { closeModal(); workshopModal(); });
+  const mInst = $('#mInstall');
+  if (mInst) mInst.addEventListener('click', async () => {
+    const ev = window.__okInstall;
+    if (ev && ev.prompt) { ev.prompt(); const r = await ev.userChoice; window.__okInstall = null; toast(r && r.outcome === 'accepted' ? 'البرنامج بيتثبت' : 'تقدر تثبته من قائمة المتصفح'); return; }
+    toast('من قائمة المتصفح: تثبيت / إضافة للشاشة الرئيسية');
+  });
   const mRoleBtn = $('#mRole');
   if (mRoleBtn) mRoleBtn.addEventListener('click', () => { closeModal(); switchRoleModal(); });
   const mStk = $('#mStock');
