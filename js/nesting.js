@@ -116,6 +116,57 @@ function packShelf(list, W, H, kerf, grainAxis) {
   return { placements: out, used, skipped };
 }
 
+
+// ——— MaxRects: توزيع أدق من skyline (أفضل تلافي للفراغات) ———
+function packMaxRects(list, W, H, kerf, grainAxis) {
+  const out = [];
+  const skipped = [];
+  let used = 0;
+  let free = [{ x: 0, y: 0, w: W, h: H }];
+  const prune = () => {
+    for (let i = 0; i < free.length; i += 1) {
+      for (let j = i + 1; j < free.length; j += 1) {
+        const a = free[i], b = free[j];
+        if (a.x <= b.x + EPS && a.y <= b.y + EPS && a.x + a.w >= b.x + b.w - EPS && a.y + a.h >= b.y + b.h - EPS) { free.splice(j, 1); j -= 1; }
+        else if (b.x <= a.x + EPS && b.y <= a.y + EPS && b.x + b.w >= a.x + a.w - EPS && b.y + b.h >= a.y + a.h - EPS) { free.splice(i, 1); i -= 1; break; }
+      }
+    }
+  };
+  const split = (fr, x, y, w, h) => {
+    const next = [];
+    for (const f of free) {
+      if (x >= f.x + f.w - EPS || x + w <= f.x + EPS || y >= f.y + f.h - EPS || y + h <= f.y + EPS) { next.push(f); continue; }
+      if (y > f.y + EPS) next.push({ x: f.x, y: f.y, w: f.w, h: y - f.y });
+      if (y + h < f.y + f.h - EPS) next.push({ x: f.x, y: y + h, w: f.w, h: f.y + f.h - (y + h) });
+      if (x > f.x + EPS) next.push({ x: f.x, y, w: x - f.x, h });
+      if (x + w < f.x + f.w - EPS) next.push({ x: x + w, y, w: f.x + f.w - (x + w), h });
+    }
+    free = next;
+    prune();
+  };
+  for (const p of list) {
+    let best = null;
+    for (const [w0, h0] of orientsFor(p, grainAxis)) {
+      const w = w0 + kerf;
+      const h = h0 + kerf;
+      if (w > W + EPS || h > H + EPS) continue;
+      for (const f of free) {
+        if (w <= f.w + EPS && h <= f.h + EPS) {
+          const shortSide = Math.min(f.w - w, f.h - h);
+          const longSide = Math.max(f.w - w, f.h - h);
+          const score = shortSide * 10000 + longSide;
+          if (!best || score < best.score) best = { x: f.x, y: f.y, w, h, w0, h0, score };
+        }
+      }
+    }
+    if (!best) { skipped.push(p); continue; }
+    out.push({ part: p, x: best.x, y: best.y, w: best.w0, h: best.h0, rotated: best.w0 !== p.len });
+    used += best.w0 * best.h0;
+    split(null, best.x, best.y, best.w, best.h);
+  }
+  return { placements: out, used, skipped };
+}
+
 /**
  * توزيع قائمة قطع على ألواح باستراتيجية واحدة.
  * @param {Array} parts [{len,wid,qty,grain}]
@@ -142,7 +193,7 @@ export function packSheets(parts, sheet, opt = {}) {
   }
   list.sort(SORTS[sort] || SORTS.area);
 
-  const packer = strategy === 'shelf' ? packShelf : packSkyline;
+  const packer = strategy === 'shelf' ? packShelf : (strategy === 'maxrects' ? packMaxRects : packSkyline);
   const sheets = [];
   let rest = list;
   let guard = 0;
@@ -187,7 +238,7 @@ export function packBest(parts, sheet, opt = {}) {
   const kerf = opt.kerf == null ? DEFAULTS.kerf : Number(opt.kerf);
   const trim = opt.trim == null ? DEFAULTS.trim : Number(opt.trim);
   const combos = [];
-  for (const strategy of ['skyline', 'shelf']) {
+  for (const strategy of ['skyline', 'shelf', 'maxrects']) {
     for (const grainAxis of ['x', 'y']) {
       for (const sort of Object.keys(SORTS)) {
         const r = packSheets(parts, sheet, { kerf, trim, grainAxis, sort, strategy });

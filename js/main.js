@@ -190,6 +190,8 @@ function normalize(p) {
   q.decor = (q.decor || []).map(d => ({ id: d.id || uid(), type: d.type, wallId: d.wallId || null, offset: Number(d.offset) || 0, rot: Number(d.rot) || 0, dy: Number(d.dy) || 0, qty: Number(d.qty) || 1, price: Number(d.price) || 0 }));
   q.extras = (q.extras || []).map(e => ({ id: e.id || uid(), name: e.name || 'بند', qty: Number(e.qty) || 1, price: Number(e.price) || 0 }));
   q.info = Object.assign({ client: '', company: '', phone: '', address: '', notes: '' }, q.info || {});
+  q.crm = Object.assign({ status: 'new', note: '', followUp: '', versions: [] }, q.crm || {});
+  q.crm.versions = (q.crm.versions || []).map(v => ({ no: Number(v.no) || 1, date: v.date || '', status: v.status || 'draft', total: Number(v.total) || 0, note: v.note || '' }));
   q.settings = Object.assign({ currency: 'ج.م', units: 'cm', lang: 'ar' }, q.settings || {});
   return q;
 }
@@ -1921,10 +1923,13 @@ function moreMenu() {
       <button id="mDocs">المستندات (فاتورة، أمر شراء، قوائم قطع، رسم رخامة)</button>
       <button id="mUndo">تراجع عن آخر تعديل</button>
       <button id="mHome">الشاشة الرئيسية</button>
+      <button id="mCrm">حالة العميل وعروض السعر</button>
       <button id="mAbout">${isEn() ? 'About' : 'عن البرنامج'}</button>
     </div>
     <div class="modal-actions"><button class="btn ghost" id="mClose">إغلاق</button></div>`);
   $('#mClose').addEventListener('click', closeModal);
+  const mCrm = $('#mCrm');
+  if (mCrm) mCrm.addEventListener('click', () => { closeModal(); crmModal(); });
   const mHome = $('#mHome');
   if (mHome) mHome.addEventListener('click', () => { closeModal(); showWelcome(); });
   $('#mExport').addEventListener('click', async () => {
@@ -2463,6 +2468,7 @@ const DOCS = {
   nesting: { title: 'تخطيط القص على الألواح (A4)', build: nestingPage },
   hardware: { title: 'الاكسسوار والحفر (A4)', build: hardwarePage },
   labels: { title: 'ليبلات الألواح (A4)', build: labelsPage },
+  crm: { title: 'سجل عروض السعر وحالة العميل', build: crmPage },
 };
 
 function printDoc(kind) {
@@ -2640,7 +2646,7 @@ function nestingPage() {
       <div style="font-size:9pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
     </div>
     <div style="font-weight:700;font-size:12pt;margin-bottom:1mm">تخطيط القص على الألواح</div>
-    <div style="font-size:8.5pt;color:#333;margin-bottom:2.5mm">المشروع: ${escapeHtml(p.name || 'مشروع')} · لوح ${sheet.label} · إجمالي الألواح: <b>${totals.sheets}</b> · الاستغلال: <b>${Math.round(totals.used / totals.area * 1000) / 10}%</b> · الهالك: <b>${pct(totals.used, totals.area)}%</b> · مساحة مستخدمة ${Math.round(totals.used * 100) / 100} م²</div>
+    <div style="font-size:8.5pt;color:#333;margin-bottom:2.5mm">المشروع: ${escapeHtml(p.name || 'مشروع')} · لوح ${sheet.label} · إجمالي الألواح (2440): <b>${totals.sheets}</b> · الاستغلال: <b>${Math.round(totals.used / totals.area * 1000) / 10}%</b> · الهالك: <b>${pct(totals.used, totals.area)}%</b> · بأفضل مقاس لكل مادة: <b>${bestTotal.sheets} لوح · ${bestUsePct}%</b> · مساحة مستخدمة ${Math.round(totals.used * 100) / 100} م²</div>
     <table style="width:100%;border-collapse:collapse;font-size:8.5pt;margin-bottom:3mm">
       <thead><tr><th>المادة</th><th>السماكة</th><th>عدد الألواح</th><th>مساحة مستخدمة (م²)</th><th>الاستغلال</th><th>الهالك</th></tr></thead>
       <tbody>${summaryRows}</tbody>
@@ -2890,6 +2896,115 @@ function downloadText(text, name, mime) {
 }
 
 if (typeof window !== 'undefined') window.__okProd = { dxfExport, csvExportPanels, labelsPage, panelList, sheetIndexOf };
+
+
+// ——— حالة العميل ونسخ عرض السعر (CRM بسيط) ———
+const CRM_STATUS = [
+  ['new', 'عميل جديد'], ['quote', 'عرض مرسل'], ['nego', 'تفاوض'], ['won', 'تم البيع'], ['done', 'منفذ'],
+];
+const VER_STATUS = [
+  ['draft', 'مسودة'], ['sent', 'مرسل'], ['accepted', 'مقبول'], ['rejected', 'مرفوض'],
+];
+const crmLabel = (list, k) => (list.find((x) => x[0] === k) || [k, k])[1];
+
+function crmModal() {
+  const p = state.project;
+  p.crm = p.crm || { status: 'new', note: '', followUp: '', versions: [] };
+  const q = computeQuote(p);
+  const render = () => {
+    const c = p.crm;
+    const rows = (c.versions || []).slice().sort((a, b) => b.no - a.no).map((v) => `
+      <tr>
+        <td class="c">${v.no}</td>
+        <td class="c">${escapeHtml(v.date || '')}</td>
+        <td class="num">${money(v.total)}</td>
+        <td class="c"><select data-vst="${v.no}">${VER_STATUS.map(([k, l]) => `<option value="${k}"${v.status === k ? ' selected' : ''}>${l}</option>`).join('')}</select></td>
+        <td><input type="text" data-vnote="${v.no}" value="${escapeHtml(v.note || '')}" placeholder="ملاحظة"></td>
+        <td class="c"><button class="mini" data-vdel="${v.no}">حذف</button></td>
+      </tr>`).join('');
+    const last = (c.versions || []).slice().sort((a, b) => b.no - a.no)[0];
+    const diff = last ? q.total - last.total : 0;
+    openModal(`
+      <h3>حالة العميل وعروض السعر</h3>
+      <div class="grid2">
+        <label class="field"><span>حالة العميل</span>
+          <select id="crmStatus">${CRM_STATUS.map(([k, l]) => `<option value="${k}"${c.status === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        </label>
+        <label class="field"><span>موعد المتابعة</span><input type="date" id="crmFollow" value="${escapeHtml(c.followUp || '')}"></label>
+      </div>
+      <label class="field"><span>ملاحظة</span><input type="text" id="crmNote" value="${escapeHtml(c.note || '')}" placeholder="مثال: مستني رد العميل على الرخامة"></label>
+      <div class="row" style="justify-content:space-between;align-items:center;margin:10px 0 6px">
+        <strong>نسخ عرض السعر</strong>
+        <span class="hintline">الإجمالي الحالي: <b>${money(q.total)}</b>${last ? ` · الفرق عن آخر نسخة: <b>${diff >= 0 ? '+' : ''}${money(diff)}</b>` : ''}</span>
+      </div>
+      <table class="qtable">
+        <thead><tr><th>نسخة</th><th>التاريخ</th><th>الإجمالي</th><th>الحالة</th><th>ملاحظة</th><th></th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="6">مفيش نسخ لسه</td></tr>'}</tbody>
+      </table>
+      <div class="modal-actions">
+        <button class="btn primary" id="crmSaveVer">حفظ نسخة من العرض الحالي</button>
+        <button class="btn ghost" id="crmClose">إغلاق</button>
+      </div>`);
+    $('#crmClose').addEventListener('click', () => { closeModal(); state.dirty = true; });
+    $('#crmSaveVer').addEventListener('click', () => {
+      const no = (p.crm.versions.reduce((a, v) => Math.max(a, v.no), 0) || 0) + 1;
+      p.crm.versions.push({ no, date: new Date().toISOString().slice(0, 10), status: 'draft', total: Math.round(q.total), note: '' });
+      state.dirty = true;
+      toast(`نسخة عرض سعر رقم ${no} اتحفظت`);
+      render();
+    });
+    $('#crmStatus').addEventListener('change', (e) => { p.crm.status = e.target.value; state.dirty = true; });
+    $('#crmNote').addEventListener('input', (e) => { p.crm.note = e.target.value; state.dirty = true; });
+    $('#crmFollow').addEventListener('change', (e) => { p.crm.followUp = e.target.value; state.dirty = true; });
+    document.querySelectorAll('[data-vst]').forEach((el) => el.addEventListener('change', (e) => {
+      const v = p.crm.versions.find((x) => x.no === Number(el.dataset.vst));
+      if (v) { v.status = e.target.value; state.dirty = true; }
+    }));
+    document.querySelectorAll('[data-vnote]').forEach((el) => el.addEventListener('input', (e) => {
+      const v = p.crm.versions.find((x) => x.no === Number(el.dataset.vnote));
+      if (v) { v.note = e.target.value; state.dirty = true; }
+    }));
+    document.querySelectorAll('[data-vdel]').forEach((el) => el.addEventListener('click', () => {
+      p.crm.versions = p.crm.versions.filter((x) => x.no !== Number(el.dataset.vdel));
+      state.dirty = true;
+      render();
+    }));
+  };
+  render();
+}
+
+// مستند سجل عروض السعر وحالة العميل
+function crmPage() {
+  const p = state.project;
+  const c = p.crm || { status: 'new', note: '', followUp: '', versions: [] };
+  const q = computeQuote(p);
+  const rows = (c.versions || []).slice().sort((a, b) => a.no - b.no).map((v, i, arr) => {
+    const prev = arr[i - 1];
+    const d = prev ? v.total - prev.total : 0;
+    return `<tr><td class="c">${v.no}</td><td class="c">${escapeHtml(v.date || '')}</td><td class="num">${money(v.total)}</td><td class="c">${prev ? (d >= 0 ? '+' : '') + money(d) : '—'}</td><td class="c">${crmLabel(VER_STATUS, v.status)}</td><td>${escapeHtml(v.note || '')}</td></tr>`;
+  }).join('');
+  return `<div style="width:210mm;min-height:297mm;background:#fff;padding:9mm;box-sizing:border-box;font:9pt system-ui,sans-serif;color:#1b1b1b">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.5mm solid #333;padding-bottom:2mm;margin-bottom:2.5mm">
+      <div style="font-weight:700;font-size:14pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
+      <div style="font-size:9pt">${new Date().toLocaleDateString('ar-EG')}</div>
+    </div>
+    <div style="font-weight:700;font-size:12pt;margin-bottom:2mm">سجل عروض السعر وحالة العميل</div>
+    <table style="width:100%;border-collapse:collapse;font-size:9pt;margin-bottom:4mm">
+      <tr><td style="width:35mm;font-weight:700">المشروع</td><td>${escapeHtml(p.name || 'مشروع')}</td></tr>
+      <tr><td style="font-weight:700">العميل</td><td>${escapeHtml((p.info && p.info.client) || '—')}</td></tr>
+      <tr><td style="font-weight:700">حالة العميل</td><td>${crmLabel(CRM_STATUS, c.status)}</td></tr>
+      <tr><td style="font-weight:700">موعد المتابعة</td><td>${escapeHtml(c.followUp || '—')}</td></tr>
+      <tr><td style="font-weight:700">ملاحظة</td><td>${escapeHtml(c.note || '—')}</td></tr>
+      <tr><td style="font-weight:700">الإجمالي الحالي</td><td><b>${money(q.total)}</b></td></tr>
+    </table>
+    <div style="font-weight:700;font-size:10pt;margin-bottom:1mm">نسخ العرض</div>
+    <table style="width:100%;border-collapse:collapse;font-size:8.5pt">
+      <thead><tr><th>نسخة</th><th>التاريخ</th><th>الإجمالي</th><th>الفرق</th><th>الحالة</th><th>ملاحظة</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="6">مفيش نسخ محفوظة</td></tr>'}</tbody>
+    </table>
+    <div style="font-size:7.5pt;color:#555;margin-top:4mm">النسخة بتتحفظ بالإجمالي وقت الحفظ · الفرق محسوب عن النسخة اللي قبلها</div>
+  </div>`;
+}
 
 function cutListPage() {
   const p = state.project;
