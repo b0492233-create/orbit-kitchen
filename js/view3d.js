@@ -87,8 +87,9 @@ export function open3D(container, project, geo, opts = {}) {
   };
 
   const mobile = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 760px)').matches;
-  const quality = opts.quality || (project.settings && project.settings.quality) || (mobile ? 'fast' : 'realistic');
-  const hi = quality !== 'fast' && !mobile;
+  const quality = opts.quality || (project.settings && project.settings.quality) || 'realistic';
+  // الموبايل بقى بياخد نفس جودة الوضع الواقعي (DPR لحد ٢×) — «جودة سريعة» هي اللي بتنزّل
+  const hi = quality !== 'fast';
   const M = pbrMaterials(quality);
   // معدن المقابض: معدن حقيقي بلمعة عالية وانعكاس بيئة قوي (كان بيقرا بار أبيض)
   if (M.handle) { M.handle.metalness = 1; M.handle.roughness = 0.2; M.handle.color = new THREE.Color('#c9ccd1'); M.handle.envMapIntensity = 2.2; M.handle.needsUpdate = true; }
@@ -156,8 +157,9 @@ export function open3D(container, project, geo, opts = {}) {
   const dir = new THREE.DirectionalLight(night ? '#9fb6d6' : '#fff4e2', night ? 0.22 : 0.16);
   dir.position.set(420, 620, 260);
   dir.castShadow = true;
-  dir.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024);
-  dir.shadow.radius = hi ? 4 : 1;
+  const shadowSize = mobile ? 1024 : (hi ? 2048 : 1024);
+  dir.shadow.mapSize.set(shadowSize, shadowSize);
+  dir.shadow.radius = hi ? (mobile ? 2 : 4) : 1;
   dir.shadow.camera.left = -600;
   dir.shadow.camera.right = 600;
   dir.shadow.camera.top = 600;
