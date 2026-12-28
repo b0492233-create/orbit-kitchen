@@ -2657,7 +2657,7 @@ function nestingPage() {
       <div style="font-size:9pt;color:#333">${new Date().toLocaleDateString('ar-EG')}</div>
     </div>
     <div style="font-weight:700;font-size:12pt;margin-bottom:1mm">تخطيط القص على الألواح</div>
-    <div style="font-size:8.5pt;color:#333;margin-bottom:2.5mm">المشروع: ${escapeHtml(p.name || 'مشروع')} · لوح ${sheet.label} · إجمالي الألواح (2440): <b>${totals.sheets}</b> · الاستغلال: <b>${Math.round(totals.used / totals.area * 1000) / 10}%</b> · الهالك: <b>${pct(totals.used, totals.area)}%</b> · بأفضل مقاس لكل مادة: <b>${bestTotal.sheets} لوح · ${bestUsePct}%</b> · مساحة مستخدمة ${Math.round(totals.used * 100) / 100} م²</div>
+    <div style="font-size:8.5pt;color:#333;margin-bottom:2.5mm">المشروع: ${escapeHtml(p.name || 'مشروع')} · لوح ${sheet.label} · إجمالي الألواح: <b>${totals.sheets}</b> · الاستغلال: <b>${Math.round(totals.used / totals.area * 1000) / 10}%</b> · الهالك: <b>${pct(totals.used, totals.area)}%</b> · بأفضل مقاس لكل مادة: <b>${bestTotal.sheets} لوح · ${bestUsePct}%</b> · مساحة مستخدمة ${Math.round(totals.used * 100) / 100} م²</div>
     <table style="width:100%;border-collapse:collapse;font-size:8.5pt;margin-bottom:3mm">
       <thead><tr><th>المادة</th><th>السماكة</th><th>عدد الألواح</th><th>مساحة مستخدمة (م²)</th><th>الاستغلال</th><th>الهالك</th></tr></thead>
       <tbody>${summaryRows}</tbody>
