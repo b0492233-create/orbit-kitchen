@@ -670,7 +670,7 @@ export function open3D(container, project, geo, opts = {}) {
     if (!wall) continue;
     const cx = wall.a.x + wall.dir.x * (d.offset + def.w / 2) + wall.normal.x * (def.d / 2);
     const cy = wall.a.y + wall.dir.y * (d.offset + def.w / 2) + wall.normal.y * (def.d / 2);
-    const g = new THREE.BoxGeometry(def.w, def.h, def.d);
+    const g = APPL_TYPES.indexOf(d.type) >= 0 ? rbox(def.w, def.h, def.d, 1.2) : new THREE.BoxGeometry(def.w, def.h, def.d);
     let dmat;
     if (d.type === 'sink') dmat = M.steel;
     else if (d.type === 'hob') dmat = new THREE.MeshStandardMaterial({ color: '#141416', roughness: 0.94, metalness: 0.04 });
@@ -730,6 +730,14 @@ export function open3D(container, project, geo, opts = {}) {
         seamH(sy);
         barV(-(def.w / 2 - 8), sy + half * 0.30, Math.min(34, half * 0.55));
         barV(def.w / 2 - 8, sy - half * 0.30, Math.min(34, half * 0.55));
+        // بابين منفصلين بفاصل 3 مم — شكل التلاجة الحقيقية
+        const doorMat = new THREE.MeshPhysicalMaterial({ color: '#f2f4f6', metalness: 0.05, roughness: 0.3, clearcoat: 0.5, clearcoatRoughness: 0.1, envMapIntensity: 1.1 });
+        const dTop = new THREE.Mesh(rbox(def.w - 1.6, half - sy - 1.5, 3.2, 0.8), doorMat);
+        dTop.position.set(0, sy + (half - sy) / 2, fz);
+        dTop.castShadow = true; gp.add(dTop);
+        const dBot = new THREE.Mesh(rbox(def.w - 1.6, half + sy - 1.5, 3.2, 0.8), doorMat);
+        dBot.position.set(0, (sy - half) / 2, fz);
+        dBot.castShadow = true; gp.add(dBot);
       } else if (d.type === 'freezer') {
         seamH(half - 7);
         barH(0, half - 14, def.w * 0.42);
@@ -755,6 +763,18 @@ export function open3D(container, project, geo, opts = {}) {
     }
 
     if (d.type === 'hood') {
+      // فلتر شبكة تحت جسم الشفاط
+      const fMat = new THREE.MeshStandardMaterial({ color: '#9aa1a8', metalness: 0.9, roughness: 0.42 });
+      const filt = new THREE.Mesh(new THREE.BoxGeometry(def.w * 0.82, 0.8, def.d * 0.66), fMat);
+      filt.position.set(m.position.x, m.position.y - def.h / 2 - 0.6, m.position.z);
+      filt.rotation.y = m.rotation.y;
+      scene.add(filt);
+      for (let i = 0; i < 7; i += 1) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(def.w * 0.82, 0.35, 0.7), fMat);
+        bar.position.set(m.position.x, filt.position.y - 0.5, m.position.z + (i - 3) * (def.d * 0.66 / 8));
+        bar.rotation.y = m.rotation.y;
+        scene.add(bar);
+      }
       const chH = Math.max(10, H - (150 + def.h));
       const ch = new THREE.Mesh(new THREE.BoxGeometry(def.w * 0.5, chH, def.d * 0.5), new THREE.MeshStandardMaterial({ color: '#b8bcc0', metalness: 0.95, roughness: 0.28 }));
       ch.position.set(cx, 150 + def.h + chH / 2, -cy);
@@ -792,6 +812,21 @@ export function open3D(container, project, geo, opts = {}) {
       spout.rotation.z = Math.PI / 2.4;
       spout.position.set(faucet.position.x, faucet.position.y + 9, faucet.position.z);
       scene.add(spout);
+      // فتحة الصنبور + مقبض الحنفية
+      const tip = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.2, 3.5, 12), M.handle);
+      tip.position.set(spout.position.x - 5.6, spout.position.y + 6.2, spout.position.z);
+      scene.add(tip);
+      const lever = new THREE.Mesh(new THREE.BoxGeometry(9, 1.6, 1.6), M.handle);
+      lever.position.set(faucet.position.x + 3.6, faucet.position.y - 6, faucet.position.z);
+      lever.castShadow = true;
+      scene.add(lever);
+      // بلاعة الحوض
+      const drain = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 0.6, 18), new THREE.MeshStandardMaterial({ color: '#7d848b', metalness: 0.95, roughness: 0.25 }));
+      drain.position.set(m.position.x, counterY + 0.5, m.position.z);
+      scene.add(drain);
+      const drainHole = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.7, 14), new THREE.MeshStandardMaterial({ color: '#14161a', metalness: 0.2, roughness: 0.7 }));
+      drainHole.position.set(drain.position.x, counterY + 0.55, drain.position.z);
+      scene.add(drainHole);
     }
     if (d.type === 'radiator') {
       m.visible = false; e.visible = false;
@@ -949,7 +984,9 @@ export function open3D(container, project, geo, opts = {}) {
     );
     // 78° زاوية أفقية (زاوية عدسة معمارية) — مش رأسية
     const aspect = Math.max(0.6, (camera.aspect || 1.6));
-    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan((80 * Math.PI / 180) / 2) / aspect));
+    // عدسة معمارية 58° رأسية (كانت 75° → تشوه في الأطراف)
+    const oldFov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan((80 * Math.PI / 180) / 2) / aspect));
+    camera.fov = 58;
     camera.near = 5;
     camera.far = 6000;
   } else {
