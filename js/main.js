@@ -2334,9 +2334,26 @@ function printScaled(paperKey, scaleN, kind) {
     st.id = 'printPageStyle';
     document.head.appendChild(st);
   }
-  st.textContent = `@page { size: ${paper.w}mm ${paper.h}mm; margin: 0 }`;
+  st.textContent = `@page { size: ${paper.w}mm ${paper.h}mm; margin: 0 } * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }`;
   // متجهات أولًا (مقياس مضمون)، وصورة نقطية كاحتياطي
   let html = '';
+  const tb = (label) => `<div style="position:absolute;left:12mm;right:12mm;bottom:12mm;height:22mm;border:0.3mm solid #333;font:9pt system-ui,sans-serif;padding:2mm 3mm;box-sizing:border-box;background:#fff">
+      <div style="font-weight:600">أوربت كيتشن — Orbit Kitchen</div>
+      <div style="font-size:8pt;color:#222">${escapeHtml(state.project.name || 'مشروع')}${state.project.info && state.project.info.client ? ' · العميل: ' + escapeHtml(state.project.info.client) : ''}</div>
+      <div style="font-size:7.5pt;color:#444">${label} · ${paperKey} · ${new Date().toLocaleDateString('ar-EG')}</div>
+    </div>`;
+  if (kind === 'three') {
+    const shot = snapshot3D(2);
+    if (!shot) { toast('افتح المنظور ثلاثي الأبعاد الأول بعدين اطبع الصفحة'); return; }
+    html = `<div style="position:relative;width:${paper.w}mm;height:${paper.h}mm;background:#fff;overflow:hidden">
+      <img src="${shot}" style="position:absolute;left:12mm;top:12mm;width:${paper.w - 24}mm;height:auto">
+      ${tb('منظور داخلي ملوّن — 3D view')}
+    </div>`;
+    area.innerHTML = html;
+    document.body.classList.add('printing');
+    setTimeout(() => { window.print(); document.body.classList.remove('printing'); }, 120);
+    return;
+  }
   try {
     const wall = state.geo.walls.find(w => w.id === state.wallId) || state.geo.walls[0];
     const r = kind === 'elevation'
@@ -2344,8 +2361,8 @@ function printScaled(paperKey, scaleN, kind) {
       : planSVG(state.project, state.geo, { paper, scale: scaleN });
     const titleBlock = `<div style="position:absolute;left:12mm;right:12mm;bottom:12mm;height:22mm;border:0.3mm solid #333;font:9pt system-ui,sans-serif;padding:2mm 3mm;box-sizing:border-box">
       <div style="font-weight:600">أوربت كيتشن — Orbit Kitchen</div>
-      <div style="font-size:8pt;color:#444">${kind === 'elevation' ? 'واجهة — Elevation' : 'مسقط علوي — Plan'} · مقياس ${scaleN === 50 ? '1:50' : '1:' + scaleN} · ${paperKey}</div>
-      <div style="font-size:7.5pt;color:#666">${new Date().toLocaleDateString('ar-EG')} · المقاسات بالسنتيمتر</div>
+      <div style="font-size:8pt;color:#222">${escapeHtml(state.project.name || 'مشروع')}${state.project.info && state.project.info.client ? ' · العميل: ' + escapeHtml(state.project.info.client) : ''}</div>
+      <div style="font-size:7.5pt;color:#444">${kind === 'elevation' ? 'واجهة — Elevation' : 'مسقط علوي — Plan'} · مقياس ${'1:' + scaleN} · ${paperKey} · ${new Date().toLocaleDateString('ar-EG')}</div>
     </div>`;
     html = `<div style="position:relative;width:${paper.w}mm;height:${paper.h}mm;background:#fff;overflow:hidden"><div style="position:absolute;left:12mm;top:12mm">${r.svg}</div>${titleBlock}</div>`;
   } catch (e) {
@@ -2368,6 +2385,7 @@ function printScaledModal() {
       <select id="psKind">
         <option value="plan">مسقط علوي</option>
         <option value="elevation">واجهة الحيطة الحالية</option>
+        <option value="three">منظور 3D ملوّن</option>
       </select>
     </label>
     <label class="field"><span>الورقة</span>

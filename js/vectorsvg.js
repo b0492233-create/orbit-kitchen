@@ -2,6 +2,8 @@
 import { TYPES, DECOR } from './catalog.js';
 import { unitCorners } from './geometry.js';
 
+const SYM_COLOR = { socket: '#c0392b', water: '#1f6fb2', gas: '#c9a227', switch: '#2f8f4e' };
+const SYM_LABEL = { socket: 'كهرباء', water: 'مياه', gas: 'غاز', switch: 'مفتاح' };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function bboxOf(geo) {
@@ -57,7 +59,24 @@ export function planSVG(project, geo, { paper, scale, lang }) {
     const c = { x: wall.a.x + wall.dir.x * (d.offset + def.w / 2) + wall.normal.x * (def.d / 2), y: wall.a.y + wall.dir.y * (d.offset + def.w / 2) + wall.normal.y * (def.d / 2) };
     parts.push(`<g transform="translate(${(c.x - bb.minX + margin).toFixed(2)} ${(c.y - bb.minY + margin).toFixed(2)}) rotate(${Number(d.rot) || 0})"><rect x="${-def.w / 2}" y="${-def.d / 2}" width="${def.w}" height="${def.d}" fill="#cfd4da" fill-opacity="0.9" stroke="#6a7178" stroke-width="0.5"/></g>`);
   }
+  // رموز كهرباء/سباكة/غاز — ألوان متمايزة
+  for (const sy of (project.symbols || [])) {
+    const wall = geo.walls.find(x => x.id === sy.wallId);
+    if (!wall) continue;
+    const px = wall.a.x + wall.dir.x * (Number(sy.offset) || 0) + wall.normal.x * 4;
+    const py = wall.a.y + wall.dir.y * (Number(sy.offset) || 0) + wall.normal.y * 4;
+    const col = SYM_COLOR[sy.type] || '#c0392b';
+    const X = (px - bb.minX + margin).toFixed(2), Y = (py - bb.minY + margin).toFixed(2);
+    parts.push(`<g transform="translate(${X} ${Y})"><circle r="6" fill="#fff" stroke="${col}" stroke-width="1.2"/><circle r="2.6" fill="${col}"/><text x="8" y="2.2" font-size="5" fill="${col}">${esc(SYM_LABEL[sy.type] || '')}</text></g>`);
+  }
+
   // المقاسات
+  // مقاسات الحيطان
+  for (const w of geo.walls) {
+    const mx = ((w.a.x + w.b.x) / 2 - bb.minX + margin), my = ((w.a.y + w.b.y) / 2 - bb.minY + margin);
+    const nx = w.normal ? w.normal.x : 0, ny = w.normal ? w.normal.y : 0;
+    parts.push(`<text x="${(mx + nx * 9).toFixed(2)}" y="${(my + ny * 9).toFixed(2)}" font-size="5.4" text-anchor="middle" fill="#334">${Math.round(w.len)}</text>`);
+  }
   const dimY = bb.h + margin + 8;
   parts.push(`<line x1="${margin}" y1="${dimY}" x2="${margin + bb.w}" y2="${dimY}" stroke="#b96a2c" stroke-width="0.5"/>`);
   parts.push(`<text x="${margin + bb.w / 2}" y="${dimY - 2}" font-size="6" text-anchor="middle" fill="#b96a2c">${Math.round(bb.w)} cm</text>`);
