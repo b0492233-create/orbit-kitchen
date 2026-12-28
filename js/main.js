@@ -3143,7 +3143,7 @@ function workshopModal() {
     <p class="hintline">الأرقام دي بتحكم قائمة الألواح والحفر والرصّ — محفوظة مع المشروع</p>
     <div class="br-section">
       <h4>١) السماكات ومقاسات الخام</h4>
-      <div class="grid2">
+      <div class="grid2 ws-grid">
         <label class="field"><span>سماكة الجسم (مم)</span>${num('wsBody', w.thk.body)}</label>
         <label class="field"><span>سماكة الواجهات (مم)</span>${num('wsFront', w.thk.front)}</label>
         <label class="field"><span>سماكة الظهر (مم)</span>${num('wsBack', w.thk.back)}</label>
@@ -3156,13 +3156,13 @@ function workshopModal() {
     </div>
     <div class="br-section">
       <h4>٢) المفصلات</h4>
-      <div class="grid2">
+      <div class="grid2 ws-grid">
         <label class="field"><span>قطر الكبس (مم)</span>${num('wsHingeDia', w.hinge.dia)}</label>
         <label class="field"><span>من حرف الضلفة (مم)</span>${num('wsHingeEdge', w.hinge.edge, 0.5)}</label>
         <label class="field"><span>عمق الكبس (مم)</span>${num('wsHingeDepth', w.hinge.depth)}</label>
         <label class="field"><span>من وش الضلفة (مم)</span>${num('wsHingeFace', w.hinge.fromFace, 0.5)}</label>
       </div>
-      <div class="grid2" style="margin-top:6px">
+      <div class="grid2 ws-grid" style="margin-top:6px">
         <label class="field"><span>عدد المفصلات حتى ٩٠ سم</span>${num('wsH90', bandH(0))}</label>
         <label class="field"><span>حتى ١٦٠ سم</span>${num('wsH160', bandH(1))}</label>
         <label class="field"><span>حتى ٢٠٠ سم</span>${num('wsH200', bandH(2))}</label>
@@ -3171,17 +3171,17 @@ function workshopModal() {
     </div>
     <div class="br-section">
       <h4>٣) المسارات</h4>
-      <div class="grid2">
+      <div class="grid2 ws-grid">
         <label class="field"><span>من قاع الدرج (مم)</span>${num('wsSlideUp', w.slide.fromBottom)}</label>
         <label class="field"><span>من المقدمة والخلف (مم)</span>${num('wsSlideEnds', w.slide.fromFront)}</label>
-        <label class="field"><span>مسار عمق ≤ ٤٥ سم</span>${num('wsS45', bandD(0))}</label>
-        <label class="field"><span>عمق ≤ ٥٥ سم</span>${num('wsS55', bandD(1))}</label>
-        <label class="field"><span>عمق أكبر</span>${num('wsS99', bandD(2))}</label>
+        <label class="field"><span>مسار لدرج حتى ٤٥ سم عمق</span>${num('wsS45', bandD(0))}</label>
+        <label class="field"><span>مسار لدرج حتى ٥٥ سم عمق</span>${num('wsS55', bandD(1))}</label>
+        <label class="field"><span>مسار لدرج أعمق من ٥٥ سم</span>${num('wsS99', bandD(2))}</label>
       </div>
     </div>
     <div class="br-section">
       <h4>٤) طريقة التجميع والكونفرماتيك</h4>
-      <div class="grid2">
+      <div class="grid2 ws-grid">
         <label class="field"><span>طريقة التجميع</span><select id="wsAsm">${ASSEMBLY.map((a) => `<option value="${a.key}"${w.assembly === a.key ? ' selected' : ''}>${a.label}</option>`).join('')}</select></label>
         <label class="field"><span>قطر الكونفرماتيك (مم)</span>${num('wsConfDia', w.confirmat.dia)}</label>
         <label class="field"><span>طوله (مم)</span>${num('wsConfLen', w.confirmat.len)}</label>
@@ -3191,7 +3191,7 @@ function workshopModal() {
     </div>
     <div class="br-section">
       <h4>٥) شريط الحواف</h4>
-      <div class="grid2">
+      <div class="grid2 ws-grid">
         <label class="field"><span>سماكة الشريط (مم)</span>${num('wsTape', w.edge.tape, 0.1)}</label>
         <label class="field"><span>زيادة الشريط (مم)</span>${num('wsOver', w.edge.overhang, 0.1)}</label>
       </div>
