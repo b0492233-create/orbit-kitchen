@@ -68,10 +68,18 @@ export function computeQuote(project) {
     });
   }
   // ديكور وأجهزة (اختياري)
-  const decorRows = (project.decor || []).map(d => {
+  // بند واحد لكل نوع جهاز/قطعة، بالعدد
+  const decorMap = new Map();
+  for (const d of (project.decor || [])) {
     const def = DECOR[d.type] || {};
-    const price = Number(d.price) || 0;
-    return { key: d.id, label: def.label || d.type, count: Number(d.qty) || 1, price, total: (Number(d.qty) || 1) * price };
+    const e = decorMap.get(d.type) || { key: 't:' + d.type, label: def.label || d.type, count: 0, price: 0 };
+    e.count += Number(d.qty) || 1;
+    if (Number(d.price) > 0) e.price = Number(d.price);
+    decorMap.set(d.type, e);
+  }
+  const decorRows = [...decorMap.values()].map(r => {
+    const price = r.price > 0 ? r.price : 0;
+    return { ...r, price, total: r.count * price };
   });
   // أصناف تسعير فقط
   const extraRows = (project.extras || []).map(e => ({

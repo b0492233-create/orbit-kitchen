@@ -28,14 +28,50 @@ export const LINEARS = {
 };
 
 export const DECOR = {
-  sink:    { key: 'sink',    label: 'حوض',        w: 80, d: 50, h: 8,  color: '#c9ced6', price: 1400 },
-  hob:     { key: 'hob',     label: 'بوتاجاز',    w: 60, d: 50, h: 6,  color: '#3b3f46', price: 2600 },
-  hood:    { key: 'hood',    label: 'شفاط',       w: 60, d: 45, h: 15, color: '#b9c0c9', price: 1900 },
-  fridge:  { key: 'fridge',  label: 'تلاجة',      w: 70, d: 65, h: 180,color: '#dfe3e8', price: 14000 },
-  table:   { key: 'table',   label: 'طربيزة',     w: 120,d: 80, h: 75, color: '#a9784f', price: 2200 },
-  chair:   { key: 'chair',   label: 'كرسي',       w: 45, d: 45, h: 45, color: '#8f6b47', price: 450 },
-  radiator:{ key: 'radiator',label: 'مشعاع',      w: 80, d: 12, h: 60, color: '#e9e7e2', price: 1800 },
+  // ——— أجهزة (بتتحسب في المقايسة كبند لوحده، وبتحتاج مأخذ كهرباء) ———
+  fridge:    { key:'fridge',    label:'تلاجة',        grp:'app', w:70, d:65, h:180, y:0,   power:true,  color:'#dfe3e8', price:14000 },
+  freezer:   { key:'freezer',   label:'فريزر',        grp:'app', w:60, d:60, h:85,  y:0,   power:true,  color:'#e6eaef', price:11000 },
+  ovenBuilt: { key:'ovenBuilt', label:'فرن بلت إن',   grp:'app', w:60, d:55, h:60,  y:0,   power:true,  color:'#33363c', price:9500 },
+  ovenFree:  { key:'ovenFree',  label:'فرن قائم',     grp:'app', w:60, d:60, h:85,  y:0,   power:true,  color:'#c9ced6', price:8000 },
+  microwave: { key:'microwave', label:'ميكروويف',     grp:'app', w:50, d:35, h:30,  y:145, power:true,  color:'#3b3f46', price:3500 },
+  dishwasher:{ key:'dishwasher',label:'غسالة أطباق',  grp:'app', w:60, d:60, h:82,  y:0,   power:true,  color:'#d8dde3', price:12000 },
+  washer:    { key:'washer',    label:'غسالة',        grp:'app', w:60, d:60, h:85,  y:0,   power:true,  color:'#e2e6ea', price:10000 },
+  heater:    { key:'heater',    label:'سخان',         grp:'app', w:30, d:25, h:45,  y:150, power:true,  color:'#eef0f2', price:4000 },
+  hood:      { key:'hood',      label:'شفاط',         grp:'app', w:60, d:45, h:15,  y:150, power:true,  color:'#b9c0c9', price:1900 },
+  // ——— تجهيزات وديكور ———
+  sink:      { key:'sink',      label:'حوض',          grp:'decor', w:80, d:50, h:8,  y:null, color:'#c9ced6', price:1400 },
+  hob:       { key:'hob',       label:'بوتاجاز',      grp:'decor', w:60, d:50, h:6,  y:null, color:'#3b3f46', price:2600 },
+  table:     { key:'table',     label:'طربيزة',       grp:'decor', w:120,d:80, h:75, y:0,   color:'#a9784f', price:2200 },
+  chair:     { key:'chair',     label:'كرسي',         grp:'decor', w:45, d:45, h:45, y:0,   color:'#8f6b47', price:450 },
+  radiator:  { key:'radiator',  label:'مشعاع',        grp:'decor', w:80, d:12, h:60, y:0,   color:'#e9e7e2', price:1800 },
 };
+
+// القطع المخصصة اللي المستخدم بيضيفها — بتتسجّل في نفس كتالوج الديكور عشان ترسم وتتحسب زي الأجهزة
+export const CUSTOM_PREFIX = 'cd_';
+export function registerCustomDecor(list) {
+  for (const c of (list || [])) {
+    if (!c || !c.id) continue;
+    DECOR[c.id] = { key: c.id, label: c.label || 'قطعة', grp: c.grp || 'decor', w: Number(c.w) || 60, d: Number(c.d) || 60, h: Number(c.h) || 85, y: c.grp === 'app' ? 0 : 0, power: !!c.power, color: c.color || '#cfd4da', price: Number(c.price) || 0, custom: true };
+  }
+}
+
+// أبعاد القطعة بعد أي تعديل يدوي على نسخة معيّنة
+export function decorDef(d) {
+  const def = DECOR[d && d.type];
+  if (!def) return def;
+  return { ...def, w: Number(d.w) || def.w, d: Number(d.d) || def.d, h: Number(d.h) || def.h };
+}
+
+// مآخذ الكهرباء المطلوبة للأجهزة — محسوبة من الأجهزة نفسها، مش رموز مخزّنة
+export function powerSockets(project) {
+  const out = [];
+  for (const d of (project.decor || [])) {
+    const def = DECOR[d.type];
+    if (!def || !def.power || !d.wallId) continue;
+    out.push({ wallId: d.wallId, offset: (Number(d.offset) || 0) + def.w / 2, label: def.label });
+  }
+  return out;
+}
 
 export const DEFAULT_PRICES = {
   base: 3200,   // سعر المتر الطولي للوحدة الأرضية

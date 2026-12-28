@@ -3,7 +3,7 @@ window.addEventListener('error', (e) => window.__errs.push(String(e.message || e
 window.addEventListener('unhandledrejection', (e) => window.__errs.push('rejection ' + String(e.reason)));
 
 import { buildRoom, money, fmtM, fmtArea, wallPoint } from './geometry.js';
-import { TYPES, TYPE_ORDER, DEFAULT_PRICES, DECOR, EDGE_PROFILES, typeLabel, setCatalogLang } from './catalog.js';
+import { TYPES, TYPE_ORDER, DEFAULT_PRICES, DECOR, EDGE_PROFILES, typeLabel, setCatalogLang, registerCustomDecor, powerSockets, decorDef } from './catalog.js';
 import { computeQuote } from './quote.js';
 import { toDisplay, toCm, fmtLen, fmtArea as fmtAreaU } from './units.js';
 import { setLang, observeDom, currentLanguage } from './i18n.js';
@@ -31,6 +31,7 @@ const state = {
 const plan = new PlanView($('#canvas2d'), {
   onSelect: (sel) => select(sel),
   onUnitMove: (id, patch) => moveUnit(id, patch),
+  onDecorMove: (id, patch) => moveDecor(id, patch),
   onToggleUnit: (id) => toggleMulti(id),
   onLasso: (ids) => { state.multi = new Set(ids); plan.setMulti(state.multi); refreshEditor(); refreshStatus(); },
   onDimension: (a, b) => {
@@ -179,6 +180,8 @@ function normalize(p) {
   q.settings.topMaterial = q.settings.topMaterial || 'marble';
   q.settings.topColor = q.settings.topColor || '#3d3831';
   q.settings.wallPaint = q.settings.wallPaint || '#f3f2ef';
+  q.customDecor = (q.customDecor || []).map(c => ({ id: c.id || uid(), label: c.label || 'قطعة', grp: c.grp === 'app' ? 'app' : 'decor', w: Number(c.w) || 60, d: Number(c.d) || 60, h: Number(c.h) || 85, power: !!c.power, price: Number(c.price) || 0 }));
+  registerCustomDecor(q.customDecor);
   q.decor = (q.decor || []).map(d => ({ id: d.id || uid(), type: d.type, wallId: d.wallId || null, offset: Number(d.offset) || 0, rot: Number(d.rot) || 0, dy: Number(d.dy) || 0, qty: Number(d.qty) || 1, price: Number(d.price) || 0 }));
   q.extras = (q.extras || []).map(e => ({ id: e.id || uid(), name: e.name || 'بند', qty: Number(e.qty) || 1, price: Number(e.price) || 0 }));
   q.info = Object.assign({ client: '', company: '', phone: '', address: '', notes: '' }, q.info || {});
@@ -336,6 +339,22 @@ function moveUnit(id, patch) {
   refreshStatus();
 }
 
+function moveDecor(id, patch) {
+  const d = state.project.decor.find(x => x.id === id);
+  if (!d) return;
+  if (Date.now() - state.lastPush > 700) pushHistory();
+  Object.assign(d, patch);
+  state.selection = { kind: 'decor', id: id };
+  state.wallId = d.wallId;
+  state.dirty = true;
+  state.geo = buildRoom(state.project.room);
+  plan.setProject(state.project, state.geo);
+  plan.render();
+  refreshCatalog();
+  refreshQuote();
+  refreshStatus();
+}
+
 function deleteUnit(id) {
   const i = state.project.units.findIndex(u => u.id === id);
   if (i < 0) return;
@@ -490,11 +509,14 @@ function refreshRoom() {
   if (dList) {
     const items = p.decor || [];
     dList.innerHTML = items.length ? items.map(d => {
-      const def = DECOR[d.type] || { label: d.type };
+      const def = decorDef(d) || { label: d.type, w: 60, d: 60, h: 60 };
       return `<div class="wall-row" data-decoritem="${d.id}">
-        <span class="wall-tag">${escapeHtml(def.label)}</span>
+        <span class="wall-tag">${escapeHtml(def.label)}${def.power ? ' <span class="pw" title="مأخذ كهرباء">⚡</span>' : ''}</span>
         <div class="wall-inputs">
           <label>المسافة<input type="number" inputmode="numeric" step="5" value="${Math.round(d.offset)}" data-dc="offset"></label>
+          <label>العرض<input type="number" inputmode="numeric" step="5" value="${Math.round(def.w)}" data-dc="w"></label>
+          <label>العمق<input type="number" inputmode="numeric" step="5" value="${Math.round(def.d)}" data-dc="d"></label>
+          <label>الارتفاع<input type="number" inputmode="numeric" step="5" value="${Math.round(def.h)}" data-dc="h"></label>
           <label>الدوران (°)<input type="number" inputmode="numeric" step="45" value="${Math.round(d.rot || 0)}" data-dc="rot"></label>
         </div>
         <button class="wall-del" data-deldecor="${d.id}">✕</button>
@@ -560,7 +582,10 @@ function refreshCatalog() {
   }
   const dg = $('#decorGroup');
   if (dg && !dg.dataset.built) {
-    dg.innerHTML = Object.values(DECOR).map(d => `<button class="chip" data-decor="${d.key}">${d.label}</button>`).join('');
+    const all = Object.values(DECOR);
+    const chip = (d) => `<button class="chip" data-decor="${d.key}">${escapeHtml(d.label)}${d.custom ? ' <span class="chip-x">★</span>' : ''}</button>`;
+    dg.innerHTML = `<div class="chip-head">أجهزة</div>` + all.filter(d => d.grp === 'app').map(chip).join('')
+      + `<div class="chip-head">تجهيزات وديكور</div>` + all.filter(d => d.grp !== 'app').map(chip).join('');
     dg.dataset.built = '1';
   }
   const list = $('#unitList');
@@ -950,8 +975,12 @@ function bindUI() {
     if (!isFinite(v)) return;
     if (e.target.dataset.dc === 'offset') d.offset = Math.max(0, Math.round(v / 5) * 5);
     if (e.target.dataset.dc === 'rot') d.rot = Math.round(v / 45) * 45;
+    if (e.target.dataset.dc === 'w') d.w = Math.max(10, Math.round(v / 5) * 5);
+    if (e.target.dataset.dc === 'd') d.d = Math.max(10, Math.round(v / 5) * 5);
+    if (e.target.dataset.dc === 'h') d.h = Math.max(5, Math.round(v / 5) * 5);
     state.dirty = true;
     plan.render();
+    if (e.target.dataset.dc !== 'offset' && e.target.dataset.dc !== 'rot') refreshQuote();
   });
 
   $('#decorList').addEventListener('click', (e) => {
@@ -1098,11 +1127,37 @@ function bindUI() {
     const d = DECOR[b.dataset.decor];
     const wall = state.geo.walls.find(w => w.id === state.wallId) || state.geo.walls[0];
     pushHistory();
-    state.project.decor.push({ id: uid(), type: d.key, wallId: wall ? wall.id : null, offset: 20, qty: 1, price: d.price || 0 });
+    // مكان فاضي: آخر الحيطة المختارة، ولو مفيش مساحة نختار أوسع حيطة فاضية
+    const endOn = (w) => {
+      let e = 10;
+      for (const x of state.project.decor) {
+        const xd = decorDef(x);
+        if (!xd || x.wallId !== w.id) continue;
+        e = Math.max(e, (Number(x.offset) || 0) + xd.w + 5);
+      }
+      for (const u of state.project.units) {
+        if (u.wallId !== w.id) continue;
+        e = Math.max(e, (Number(u.offset) || 0) + (Number(u.width) || 0) + 5);
+      }
+      return e;
+    };
+    let target = wall, off = wall ? endOn(wall) : 10;
+    if (!target || off + d.w > target.len) {
+      let best = null;
+      for (const w of state.geo.walls) {
+        const e = endOn(w);
+        if (e + d.w <= w.len && (!best || w.len - e > best.free)) best = { w, e, free: w.len - e };
+      }
+      if (best) { target = best.w; off = best.e; }
+      else if (target) off = Math.max(0, target.len - d.w);
+    }
+    state.project.decor.push({ id: uid(), type: d.key, wallId: target ? target.id : null, offset: Math.round(off / 5) * 5, qty: 1, price: d.price || 0 });
     state.dirty = true;
     commit();
     toast('تمت إضافة ' + d.label);
   });
+
+  $('#btnAddPiece').addEventListener('click', () => pieceModal());
 
   $('#btnAddCustom').addEventListener('click', () => {
     addUnit($('#customType').value, Number($('#customW').value), Number($('#customD').value), Number($('#customH').value));
@@ -1167,8 +1222,15 @@ function bindUI() {
     }
     const dp = e.target.closest('[data-decorprice]');
     if (dp) {
-      const d = state.project.decor.find(x => x.id === dp.dataset.decorprice);
-      if (d) { d.price = Math.max(0, Number(dp.value) || 0); state.dirty = true; refreshQuote(); }
+      const key = dp.dataset.decorprice;
+      const v = Math.max(0, Number(dp.value) || 0);
+      if (key.startsWith('t:')) {
+        state.project.decor.filter(x => x.type === key.slice(2)).forEach(x => { x.price = v; });
+      } else {
+        const d = state.project.decor.find(x => x.id === key);
+        if (d) d.price = v;
+      }
+      state.dirty = true; refreshQuote();
       return;
     }
     const ep = e.target.closest('[data-extraprice]');
@@ -1706,6 +1768,54 @@ function linearsModal() {
   });
 }
 
+
+function pieceModal() {
+  openModal(`
+    <h3>قطعة مخصصة</h3>
+    <p class="sub">أي جهاز أو قطعة مش في المكتبة — اسمها وأبعادها، وتتضاف للمكتبة وتتكرر زي باقي الأجهزة.</p>
+    <label class="field"><span>الاسم</span><input type="text" id="pcName" placeholder="مثال: غسالة فوق أوتوماتيك ٨ كيلو"></label>
+    <label class="field"><span>النوع</span>
+      <select id="pcGrp">
+        <option value="app">جهاز (بيحتاج مأخذ كهرباء)</option>
+        <option value="decor">قطعة / تجهيز</option>
+      </select>
+    </label>
+    <div class="editor" style="margin-top:0">
+      <div class="grid">
+        <label>العرض (سم)<input type="number" id="pcW" value="60" step="5" min="10"></label>
+        <label>العمق (سم)<input type="number" id="pcD" value="60" step="5" min="10"></label>
+        <label>الارتفاع (سم)<input type="number" id="pcH" value="85" step="5" min="5"></label>
+        <label>السعر<input type="number" id="pcPrice" value="0" step="100" min="0"></label>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn primary" id="pcOk">أضف للمكتبة</button>
+      <button class="btn ghost" id="pcCancel">إلغاء</button>
+    </div>`);
+  $('#pcCancel').addEventListener('click', closeModal);
+  $('#pcOk').addEventListener('click', () => {
+    const label = ($('#pcName').value || '').trim();
+    if (!label) { toast('اكتب اسم القطعة'); return; }
+    const grp = $('#pcGrp').value;
+    const val = {
+      id: 'cd_' + uid(), label, grp,
+      w: Math.max(10, Number($('#pcW').value) || 60),
+      d: Math.max(10, Number($('#pcD').value) || 60),
+      h: Math.max(5, Number($('#pcH').value) || 85),
+      power: grp === 'app',
+      price: Math.max(0, Number($('#pcPrice').value) || 0),
+    };
+    pushHistory();
+    state.project.customDecor = state.project.customDecor || [];
+    state.project.customDecor.push(val);
+    registerCustomDecor([val]);
+    const dg = $('#decorGroup'); if (dg) { dg.dataset.built = ''; delete dg.dataset.built; }
+    state.dirty = true;
+    commit();
+    closeModal();
+    toast('اتضافت للمكتبة: ' + label);
+  });
+}
 
 function catalogItemModal(item) {
   const isNew = !item;

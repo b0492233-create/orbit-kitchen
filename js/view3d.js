@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR } from './catalog.js';
+import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR, decorDef } from './catalog.js';
 import { materials, pbrMaterials, envEquirect, subwayTileTexture } from './materials.js';
 
 let S = null;
@@ -415,7 +415,7 @@ export function open3D(container, project, geo, opts = {}) {
 
   // ديكور وأجهزة
   for (const d of (project.decor || [])) {
-    const def = DECOR[d.type];
+    const def = decorDef(d);
     if (!def) continue;
     const wall = geo.walls.find(w => w.id === d.wallId);
     if (!wall) continue;
@@ -426,11 +426,12 @@ export function open3D(container, project, geo, opts = {}) {
     if (d.type === 'sink') dmat = M.steel;
     else if (d.type === 'hob') dmat = new THREE.MeshStandardMaterial({ color: '#141416', roughness: 0.94, metalness: 0.04 });
     else if (d.type === 'hood') dmat = new THREE.MeshStandardMaterial({ color: '#b8bcc0', metalness: 0.95, roughness: 0.28 });
-    else if (d.type === 'fridge') dmat = M.steel;
+    else if (d.type === 'fridge' || d.type === 'washer' || d.type === 'dishwasher' || d.type === 'freezer') dmat = M.steel;
+    else if (d.type === 'ovenBuilt' || d.type === 'ovenFree' || d.type === 'microwave') dmat = new THREE.MeshStandardMaterial({ color: '#23262b', metalness: 0.72, roughness: 0.28 });
     else dmat = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.5, metalness: 0.1 });
     const m = new THREE.Mesh(g, dmat);
     const counterY = 85 + TOP_HEIGHT;
-    let dy = def.h / 2;
+    let dy = (def.y || 0) + def.h / 2;
     if (d.type === 'sink') dy = counterY - def.h / 2 - 0.6;
     else if (d.type === 'hob') dy = counterY - def.h / 2 + 0.4;
     else if (d.type === 'hood') dy = 150 + def.h / 2;

@@ -1,5 +1,5 @@
 // طباعة هندسية متجهات (SVG) — مقياس مضمون على أي طابعة لأن الوحدات مليمتر حقيقية.
-import { TYPES, DECOR } from './catalog.js';
+import { TYPES, DECOR, decorDef, powerSockets } from './catalog.js';
 import { unitCorners } from './geometry.js';
 
 const SYM_COLOR = { socket: '#c0392b', water: '#1f6fb2', gas: '#c9a227', switch: '#2f8f4e' };
@@ -9,7 +9,17 @@ const SYM_LABEL = { socket: 'كهرباء', water: 'مياه', gas: 'غاز', sw
 export function legendHTML(project, lang) {
   const items = Object.keys(SYM_COLOR).map(t =>
     `<span style="display:inline-flex;align-items:center;gap:3px;margin-inline-end:8px"><span style="width:4mm;height:4mm;border:0.35mm solid ${SYM_COLOR[t]};background:#fff;border-radius:50%;display:inline-block;position:relative"><span style="position:absolute;inset:1.1mm;background:${SYM_COLOR[t]};border-radius:50%;display:block"></span></span><span style="font-size:8pt;color:#222">${SYM_LABEL[t]}</span></span>`).join('');
-  return `<div style="margin-top:1.2mm;display:flex;flex-wrap:wrap;align-items:center">${items}</div>`;
+  // رموز الأجهزة والقطع المستخدمة في المشروع
+  const used = new Map();
+  for (const d of (project && project.decor) || []) {
+    const def = DECOR[d.type];
+    if (!def) continue;
+    used.set(d.type, def);
+  }
+  const decItems = [...used.values()].map(def =>
+    `<span style="display:inline-flex;align-items:center;gap:3px;margin-inline-end:8px"><span style="width:4mm;height:3mm;border:0.35mm solid #5b6470;background:${def.color};display:inline-block"></span><span style="font-size:8pt;color:#222">${def.label}</span></span>`).join('');
+  return `<div style="margin-top:1.2mm;display:flex;flex-wrap:wrap;align-items:center">${items}</div>`
+    + (decItems ? `<div style="margin-top:1mm;display:flex;flex-wrap:wrap;align-items:center"><span style="font-size:8pt;color:#444;margin-inline-end:6px">الأجهزة والقطع:</span>${decItems}</div>` : '');
 }
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -68,10 +78,15 @@ export function planSVG(project, geo, { paper, scale, lang }) {
   }
   // الديكور
   for (const d of (project.decor || [])) {
-    const def = DECOR[d.type]; const wall = geo.walls.find(x => x.id === d.wallId);
+    const def = decorDef(d); const wall = geo.walls.find(x => x.id === d.wallId);
     if (!def || !wall) continue;
     const c = { x: wall.a.x + wall.dir.x * (d.offset + def.w / 2) + wall.normal.x * (def.d / 2), y: wall.a.y + wall.dir.y * (d.offset + def.w / 2) + wall.normal.y * (def.d / 2) };
-    parts.push(`<g transform="translate(${(c.x - bb.minX + margin).toFixed(2)} ${(c.y - bb.minY + margin).toFixed(2)}) rotate(${Number(d.rot) || 0})"><rect x="${-def.w / 2}" y="${-def.d / 2}" width="${def.w}" height="${def.d}" fill="#cfd4da" fill-opacity="0.9" stroke="#6a7178" stroke-width="0.5"/></g>`);
+    const lblTxt = def.label || '';
+    const fsFit = Math.min(3.0 / k, (def.w * 0.9) / Math.max(3, lblTxt.length * 0.62));
+    const fsLbl = fsFit.toFixed(2);
+    parts.push(`<g transform="translate(${(c.x - bb.minX + margin).toFixed(2)} ${(c.y - bb.minY + margin).toFixed(2)}) rotate(${Number(d.rot) || 0})"><rect x="${-def.w / 2}" y="${-def.d / 2}" width="${def.w}" height="${def.d}" fill="${def.color || '#cfd4da'}" fill-opacity="0.92" stroke="#5b6470" stroke-width="0.5"/>`
+      + (def.w > 22 ? `<text x="0" y="${(Number(fsLbl) * 0.36).toFixed(2)}" font-size="${fsLbl}" text-anchor="middle" fill="#243040">${esc(lblTxt)}</text>` : '')
+      + `</g>`);
   }
   // رموز كهرباء/سباكة/غاز — ألوان متمايزة
   for (const sy of (project.symbols || [])) {
@@ -83,6 +98,16 @@ export function planSVG(project, geo, { paper, scale, lang }) {
     const X = (px - bb.minX + margin).toFixed(2), Y = (py - bb.minY + margin).toFixed(2);
     const r1 = (3.0 / k), r2 = (1.3 / k), sw = (0.45 / k);
     parts.push(`<g transform="translate(${X} ${Y})"><circle r="${r1.toFixed(2)}" fill="#fff" stroke="${col}" stroke-width="${sw.toFixed(2)}"/><circle r="${r2.toFixed(2)}" fill="${col}"/></g>`);
+  }
+
+  // مآخذ الكهرباء المطلوبة للأجهزة (محسوبة من الأجهزة)
+  for (const ps of powerSockets(project)) {
+    const wall = geo.walls.find(x => x.id === ps.wallId);
+    if (!wall) continue;
+    const px = wall.a.x + wall.dir.x * ps.offset + wall.normal.x * 4;
+    const py = wall.a.y + wall.dir.y * ps.offset + wall.normal.y * 4;
+    const col = '#c0392b', r1 = (3.0 / k), r2 = (1.3 / k), sw = (0.45 / k);
+    parts.push(`<g transform="translate(${(px - bb.minX + margin).toFixed(2)} ${(py - bb.minY + margin).toFixed(2)})"><circle r="${r1.toFixed(2)}" fill="#fff" stroke="${col}" stroke-width="${sw.toFixed(2)}"/><circle r="${r2.toFixed(2)}" fill="${col}"/></g>`);
   }
 
   // المقاسات — كل مقاس مرة واحدة، بره الحيطة، بخط مقروء من متر
@@ -150,6 +175,17 @@ export function elevationSVG(project, geo, wall, { paper, scale }) {
   for (const o of project.openings.filter(o => o.wallId === wall.id)) {
     const yb = Number(o.sill) || 0, oh = Number(o.height) || 120;
     parts.push(`<rect x="${X(o.offset)}" y="${Y(yb + oh)}" width="${o.width}" height="${oh}" fill="#eaf1f7" stroke="#3c4a58" stroke-width="0.7"/>`);
+  }
+  // الأجهزة والقطع على الحيطة (بأبعادها وارتفاعها)
+  for (const d of (project.decor || []).filter(d => d.wallId === wall.id)) {
+    const def = decorDef(d);
+    if (!def) continue;
+    const yB = def.y == null ? (d.type === 'sink' ? 85 : d.type === 'hob' ? 85 : 0) : def.y;
+    const hh = Number(def.h) || 40;
+    parts.push(`<rect x="${X(Number(d.offset) || 0)}" y="${Y(yB + hh)}" width="${def.w}" height="${hh}" fill="${def.color || '#cfd4da'}" fill-opacity="0.95" stroke="#5b6470" stroke-width="0.55"/>`);
+    const lblTxt = def.label || '';
+    const fsD = Math.min(3.0 / k, (def.w * 0.9) / Math.max(3, lblTxt.length * 0.62)).toFixed(2);
+    if (def.w > 22) parts.push(`<text x="${(Number(d.offset) + def.w / 2 + margin).toFixed(2)}" y="${Y(yB + hh / 2)}" font-size="${fsD}" text-anchor="middle" fill="#243040" stroke="#fff" stroke-width="${(0.4 / k).toFixed(2)}" paint-order="stroke">${esc(lblTxt)}</text>`);
   }
   // المقاسات — الطول الكلي والارتفاع الكلي وعرض كل وحدة
   const fsDim = 3.6 / k, fsSm = 3.0 / k, sw = 0.35 / k;

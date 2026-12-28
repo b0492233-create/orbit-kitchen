@@ -2,7 +2,7 @@ import { buildRoom, bbox, unitCorners, pointInCorners, distToSegment, projectOnW
 import { fmtLen, toDisplay } from './units.js';
 import { currentLanguage } from './i18n.js';
 const LANG = () => currentLanguage();
-import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR } from './catalog.js';
+import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR, decorDef, powerSockets } from './catalog.js';
 
 const WALL_T = 10;        // سماكة الحيطة في المسقط (سم)
 const MIN_SCALE = 0.04;
@@ -215,7 +215,7 @@ export class PlanView {
 
     // ديكور وأجهزة
     for (const d of (this.project.decor || [])) {
-      const def = DECOR[d.type];
+      const def = decorDef(d);
       if (!def) continue;
       const wall = geo.walls.find(w => w.id === d.wallId);
       if (!wall) continue;
@@ -613,6 +613,22 @@ export class PlanView {
       });
     }
 
+    // مآخذ الكهرباء المطلوبة للأجهزة — بتتحسب من الأجهزة نفسها
+    for (const ps of powerSockets(project)) {
+      if (ps.wallId !== wall.id) continue;
+      const q = this.w2s({ x: ps.offset, y: 110 });
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(q.x, q.y, 9, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff'; ctx.fill();
+      ctx.lineWidth = 1.6; ctx.strokeStyle = '#b03a2e'; ctx.stroke();
+      ctx.fillStyle = '#b03a2e';
+      ctx.font = '700 11px system-ui,sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('ك', q.x, q.y + 0.5);
+      ctx.restore();
+    }
+
     // الرموز الفنية
     for (const sy of (project.symbols || [])) {
       if (sy.wallId !== wall.id) continue;
@@ -693,6 +709,20 @@ export class PlanView {
     return null;
   }
 
+  hitDecor(world) {
+    const list = this.project ? (this.project.decor || []).slice().reverse() : [];
+    for (const d of list) {
+      const def = decorDef(d);
+      if (!def) continue;
+      const wall = this.geo.walls.find(w => w.id === d.wallId);
+      if (!wall) continue;
+      const t = projectOnWall(wall, world);
+      const n = (world.x - wall.a.x) * wall.normal.x + (world.y - wall.a.y) * wall.normal.y;
+      if (t >= (Number(d.offset) || 0) - 1 && t <= (Number(d.offset) || 0) + def.w + 1 && n >= -1 && n <= def.d + 1) return d;
+    }
+    return null;
+  }
+
   hitWall(world) {
     let best = null;
     const tol = Math.max(14 / this.view.scale, 12);
@@ -768,6 +798,13 @@ export class PlanView {
       this.hooks.onSelect && this.hooks.onSelect({ kind: 'unit', id: unit.id });
       return;
     }
+    const dec = this.hitDecor(world);
+    if (dec) {
+      const dWall = this.geo.walls.find(w => w.id === dec.wallId);
+      this.drag = { kind: 'decor', id: dec.id, grab: projectOnWall(dWall, world) - (Number(dec.offset) || 0) };
+      this.hooks.onSelect && this.hooks.onSelect({ kind: 'decor', id: dec.id });
+      return;
+    }
     const wall = this.hitWall(world);
     if (wall) {
       this.hooks.onSelect && this.hooks.onSelect({ kind: 'wall', id: wall.id });
@@ -810,6 +847,10 @@ export class PlanView {
       this.render();
       return;
     }
+    if (this.drag.kind === 'decor') {
+      this.snapDecorMove(this.s2w(p.x, p.y), this.drag);
+      return;
+    }
     if (this.drag.kind === 'unit') {
       const world = this.s2w(p.x, p.y);
       const unit = this.project.units.find(u => u.id === this.drag.id);
@@ -835,6 +876,23 @@ export class PlanView {
       off = this.snapOffset(unit, wall, off);
       this.hooks.onUnitMove && this.hooks.onUnitMove(unit.id, { wallId: wall.id, offset: off });
     }
+  }
+
+  snapDecorMove(world, drag) {
+    const d = (this.project.decor || []).find(x => x.id === drag.id);
+    if (!d) return;
+    const def = decorDef(d);
+    if (!def) return;
+    let best = null;
+    for (const w of this.geo.walls) {
+      const { dist } = distToSegment(world, w.a, w.b);
+      if (!best || dist < best.dist) best = { wall: w, dist };
+    }
+    if (!best) return;
+    const wall = best.wall;
+    let off = projectOnWall(wall, world) - drag.grab;
+    off = Math.max(0, Math.min(Math.max(0, wall.len - def.w), Math.round(off / 5) * 5));
+    this.hooks.onDecorMove && this.hooks.onDecorMove(d.id, { wallId: wall.id, offset: off });
   }
 
   snapOffset(unit, wall, off) {
