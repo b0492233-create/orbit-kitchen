@@ -70,3 +70,52 @@ export function projectHardware(project) {
   }), { hinges: 0, slides: 0, handles: 0, shelfPins: 0, legs: 0 });
   return { rows, sum };
 }
+
+// ——— قواعد الحفر (مم) — قابلة للتعديل من مكان واحد ———
+export const DRILL = {
+  cupDia: 35,          // قطر كبس المفصلة
+  cupFromEdge: 22.5,   // من حرف الضلفة الرأسي لمركز الكبس
+  cupDepth: 13,        // عمق الكبس
+  cupFromFace: 3,      // من وش الضلفة لمركز الكبس
+  plateHoles: 2,       // ثقوب قاعدة المفصلة في جانب الوحدة
+  slideHolesPerSide: 2,
+  slideFromEnds: 37,   // من مقدمة/خلف جانب الدرج
+  slideUp: 16,         // ارتفاع الثقب من قاع الدرج
+  confirmat: { dia: 5, len: 50, fromEnds: 37, perJoint: 2 },
+};
+
+/** تفاصيل حفر وحدة واحدة: كبسات المفصلات + ثقوب المسارات + الكونفرماتيك */
+export function unitDrilling(u, project) {
+  const t = TYPES[u && u.type] || TYPES.base;
+  const H = num(u && u.height, t.height || 85);
+  const D = num(u && u.depth, t.depth || 60);
+  const leaves = doorLeaves(u);
+  const drs = drawerRows(u, t, project || {});
+  const doorRows = leaves.map((lf, i) => {
+    const doorH = Math.max(10, H - 0.3);
+    return {
+      leaf: i + 1,
+      width: lf.w,
+      height: Math.round(doorH * 10) / 10,
+      hinges: hingePositions(doorH).map((y) => Math.round(y * 10) / 10),
+      cupFromEdge: DRILL.cupFromEdge,
+      cupFromFace: DRILL.cupFromFace,
+      cupDia: DRILL.cupDia,
+      cupDepth: DRILL.cupDepth,
+      plateHoles: DRILL.plateHoles,
+    };
+  });
+  const drawerRowsD = drs.map((r, i) => ({
+    index: i + 1,
+    frontH: Math.round(r.h * 10) / 10,
+    slideLen: Math.round(Math.min(D - 4, 50)),
+    holes: DRILL.slideHolesPerSide,
+    fromEnds: DRILL.slideFromEnds,
+    up: DRILL.slideUp,
+  }));
+  const joints = leaves.length || drs.length || true ? [
+    { name: 'جانب × أرضية', count: 2 * DRILL.confirmat.perJoint },
+    { name: 'جانب × سقف/عارضة', count: 2 * DRILL.confirmat.perJoint },
+  ] : [];
+  return { doorRows, drawerRows: drawerRowsD, joints, confirmat: DRILL.confirmat };
+}

@@ -17,6 +17,7 @@ export function open3D(container, project, geo, opts = {}) {
   if (!container || !geo || !geo.walls.length) return;
 
   const night = opts.lighting === 'night';
+  const showFronts = opts.showFronts !== false;   // مفتاح «إظهار الواجهات»
   const width = container.clientWidth || 600;
   const height = container.clientHeight || 400;
 
@@ -334,12 +335,37 @@ export function open3D(container, project, geo, opts = {}) {
     if (mat.map) { mat.map = mat.map.clone(); mat.map.repeat.set(Math.max(0.8, w / 70), Math.max(0.8, h / 70)); mat.map.needsUpdate = true; }
     mat.roughness = Math.min(0.62, (mat.roughness || 0.5) + 0.06);
     if (u.color) mat.color = new THREE.Color(u.color).lerp(new THREE.Color(0xffffff), 0.42); // تلوين خفيف بدل ما يطمس تعريق الخشب
+    // وضع «من غير واجهات»: الجسم شفاف خفيف والأرفف بتظهر من جوه
+    if (!showFronts) {
+      mat.transparent = true;
+      mat.opacity = 0.26;
+      mat.depthWrite = false;
+      mat.needsUpdate = true;
+    }
     const mesh = new THREE.Mesh(g, mat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.position.set(cx, yBase + PLINTH + (h - PLINTH) / 2, -cy);
     mesh.rotation.y = Math.atan2(-wall.dir.y, wall.dir.x) * -1 + (Number(u.rot) || 0) * Math.PI / 180;
     group.add(mesh);
+    // أرفف داخلية تبان في وضع «من غير واجهات»
+    if (!showFronts) {
+      const shelfMat = M.wood.clone();
+      shelfMat.transparent = false; shelfMat.opacity = 1;
+      shelfMat.color = new THREE.Color('#efe7da');
+      shelfMat.roughness = 0.7; shelfMat.metalness = 0.02;
+      const nShelf = (u.type === 'tall') ? 3 : ((u.type === 'base' || u.type === 'wall' || t.corner) ? 1 : 0);
+      for (let si = 1; si <= nShelf; si += 1) {
+        const sh = new THREE.Mesh(new THREE.BoxGeometry(Math.max(6, w - 4), 1.8, Math.max(6, d - 4)), shelfMat);
+        sh.castShadow = true; sh.receiveShadow = true;
+        const sLocal = new THREE.Vector3(0, 0, 0);
+        sLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
+        sh.position.copy(mesh.position);
+        sh.position.y = yBase + PLINTH + ((h - PLINTH) * si) / (nShelf + 1);
+        sh.rotation.copy(mesh.rotation);
+        group.add(sh);
+      }
+    }
 
     // بطانة (plinth): قطعة غاطسة ٥ سم للخلف، بلون غامق، تحت كل وحدة أرضية
     if (PLINTH > 0) {
@@ -395,6 +421,7 @@ export function open3D(container, project, geo, opts = {}) {
     if (!drRows.length) {
     // ضلف الباب: كل ضلفة قطعة منفصلة بفاصل واضح (مش سطح واحد ملزوق)
     const dOff = d / 2 + 1.1;
+    if (showFronts) {
     const faceH = Math.max(4, h - PLINTH - 6);
     const leaves3d = doorLeaves(u);
     for (const lf of (leaves3d.length ? leaves3d : [{ i: 0, x: 0.2, w: Math.max(4, w - 0.4) }])) {
@@ -419,6 +446,7 @@ export function open3D(container, project, geo, opts = {}) {
       seam.position.y = yBase + PLINTH + faceH / 2;
       seam.rotation.copy(mesh.rotation);
       group.add(seam);
+    }
     }
 
     if (isWallUnit(u)) {
@@ -464,7 +492,7 @@ export function open3D(container, project, geo, opts = {}) {
       group.add(st2);
     }
     }
-    for (const r of drRows) {
+    if (showFronts) for (const r of drRows) {
       const fg = rbox(Math.max(4, w - 4), Math.max(3, r.h - 1.4), 2, 0.55);
       const front = new THREE.Mesh(fg, doorMat);
       front.castShadow = true; front.receiveShadow = true;

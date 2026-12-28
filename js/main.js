@@ -7,9 +7,9 @@ import { TYPES, TYPE_ORDER, CORNER_ORDER, DEFAULT_PRICES, LINEARS, DECOR, EDGE_P
 import { computeQuote } from './quote.js';
 import { toDisplay, toCm, fmtLen, fmtArea as fmtAreaU } from './units.js';
 import { drawerCount, drawerRows, drawerBand, equalHeights, DRAWER_MAX } from './drawers.js';
-import { unitPanels, projectPanels, panelsSummary, edgeText, MATERIALS, FINISHES, TH } from './panels.js';
+import { unitPanels, projectPanels, panelsSummary, edgeText, edgeBandTotals, MATERIALS, FINISHES, TH } from './panels.js';
 import { nestGroups, SHEETS } from './nesting.js';
-import { projectHardware, unitHardware, hingePositions } from './hardware.js';
+import { projectHardware, unitHardware, hingePositions, unitDrilling, DRILL } from './hardware.js';
 import { setLang, observeDom, currentLanguage } from './i18n.js';
 import * as store from './storage.js';
 import { planSVG, elevationSVG , legendHTML } from './vectorsvg.js';
@@ -970,7 +970,7 @@ function renderStage() {
     const b = $(sel);
     if (b) b.style.display = isThree ? 'none' : 'grid';
   });
-  ['#btnShot', '#btnNight', '#btnPano', '#btnVR', '#btnQuality', '#btnViewFront', '#btnViewCorner', '#btnViewCounter'].forEach(sel => {
+  ['#btnShot', '#btnNight', '#btnPano', '#btnVR', '#btnFronts', '#btnQuality', '#btnViewFront', '#btnViewCorner', '#btnViewCounter'].forEach(sel => {
     const b = $(sel);
     if (!b) return;
     b.classList.remove('hidden');
@@ -984,6 +984,7 @@ function renderStage() {
       lighting: (state.project.settings && state.project.settings.lighting) || 'day',
       quality: (state.project.settings && state.project.settings.quality) || 'realistic',
       view: (state.project.settings && state.project.settings.view3d) || 'corner',
+      showFronts: !(state.project.settings && state.project.settings.showFronts === false),
     });
     if (!threeWrap.querySelector('.three-note')) {
       const n = document.createElement('div');
@@ -1547,6 +1548,7 @@ function bindUI() {
       lighting: (state.project.settings && state.project.settings.lighting) || 'day',
       quality: (state.project.settings && state.project.settings.quality) || 'realistic',
       view: (state.project.settings && state.project.settings.view3d) || 'corner',
+      showFronts: !(state.project.settings && state.project.settings.showFronts === false),
     });
   };
   if (typeof window !== 'undefined') window.__okRefresh3D = refresh3D;
@@ -1580,6 +1582,23 @@ function bindUI() {
     toast(st.quality === 'fast'
       ? (isEn() ? 'Fast quality (smooth on mobile)' : 'جودة سريعة (أخف على الموبايل)')
       : (isEn() ? 'Realistic quality' : 'جودة واقعية'));
+  });
+
+  const frontsBtn = $('#btnFronts');
+  if (frontsBtn) frontsBtn.addEventListener('click', () => {
+    const st = state.project.settings = state.project.settings || {};
+    st.showFronts = st.showFronts === false;      // قلب الحالة
+    state.dirty = true;
+    const v = st.view3d || 'corner';
+    close3D($('#threeWrap'));
+    $('#threeWrap').innerHTML = '';
+    open3D($('#threeWrap'), state.project, state.geo, {
+      lighting: st.lighting || 'day',
+      quality: st.quality || 'realistic',
+      view: v,
+      showFronts: st.showFronts !== false,
+    });
+    toast(st.showFronts ? 'الواجهات ظاهرة' : 'الواجهات مخفية — بتشوف الجسم من جوه');
   });
 
   $('#btnNight').addEventListener('click', () => {
@@ -2516,6 +2535,9 @@ function panelsPage() {
   }).join('');
   const th = '<th>الكود</th><th>اسم اللوح</th><th>الطول</th><th>العرض</th><th>السماكة</th><th>المادة</th><th>التشطيب</th><th>الحواف</th><th>العدد</th>';
   const summary = sum.rows.map((r) => `<tr><td>${escapeHtml(r.mat)}</td><td class="c">${r.thk * 10} مم</td><td class="c">${r.qty}</td><td class="c">${r.area}</td></tr>`).join('');
+  const edges = edgeBandTotals(groups);
+  const edgeTotal = Math.round(edges.reduce((a, e) => a + e.meters, 0) * 100) / 100;
+  const edgeRows = edges.map((e) => `<tr><td>${escapeHtml(e.mat)}</td><td class="c">${e.thk * 10} مم</td><td>${e.finish ? `<span class="sw" style="background:${escapeHtml(e.finish)}"></span>` : '—'}</td><td class="c">${e.pieces}</td><td class="c">${e.sides}</td><td class="c">${e.meters}</td></tr>`).join('');
   return `<div style="position:relative;width:210mm;min-height:297mm;background:#fff;padding:9mm 9mm 40mm;box-sizing:border-box;font:9pt system-ui,sans-serif;color:#1b1b1b">
     <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.5mm solid #333;padding-bottom:2mm;margin-bottom:2.5mm">
       <div style="font-weight:700;font-size:14pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
@@ -2531,6 +2553,11 @@ function panelsPage() {
     <table style="width:70%;border-collapse:collapse;font-size:8.5pt;margin-top:1mm">
       <thead><tr><th>المادة</th><th>السماكة</th><th>العدد</th><th>المساحة (م²)</th></tr></thead>
       <tbody>${summary}</tbody>
+    </table>
+    <div style="margin-top:3mm;font-weight:700;font-size:10pt">شريط الحواف المطلوب (بالمتر)</div>
+    <table style="width:70%;border-collapse:collapse;font-size:8.5pt;margin-top:1mm">
+      <thead><tr><th>المادة</th><th>السماكة</th><th>اللون</th><th>عدد الألواح</th><th>عدد الأضلاع</th><th>الأمتار</th></tr></thead>
+      <tbody>${edgeRows}<tr class="uh"><td colspan="5">الإجمالي</td><td class="c">${edgeTotal}</td></tr></tbody>
     </table>
     <div style="position:absolute;left:0;right:0;bottom:0;height:34mm;border-top:0.5mm solid #333;font:9pt system-ui,sans-serif;padding:2mm 9mm;box-sizing:border-box">
       <div style="font-weight:700;font-size:11pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
@@ -2656,6 +2683,19 @@ function hardwarePage() {
     return `<tr><td class="c">U${String(rows.indexOf(r) + 1).padStart(2, '0')}</td><td class="c">${h}</td><td class="c">${r.hinges}</td><td class="c">${hingePositions(h).map((x) => Math.round(x)).join(' · ')}</td></tr>`;
   }).join('');
 
+  // جدول الحفر: كبسات المفصلات وثقوب المسارات لكل وحدة
+  const drillRows = [];
+  rows.forEach((r, i) => {
+    const d = unitDrilling(r.unit, p);
+    const code = 'U' + String(i + 1).padStart(2, '0');
+    d.doorRows.forEach((dr) => {
+      drillRows.push(`<tr><td class="c">${code}</td><td>ضلفة ${dr.leaf}</td><td class="c">${dr.height}</td><td class="c">${dr.hinges.join(' · ')}</td><td class="c">كبس ${dr.cupDia} مم على ${dr.cupFromEdge} مم من الحرف · عمق ${dr.cupDepth} · ${dr.cupFromFace} مم من الوش</td></tr>`);
+    });
+    d.drawerRows.forEach((dr) => {
+      drillRows.push(`<tr><td class="c">${code}</td><td>درج ${dr.index}</td><td class="c">${dr.frontH}</td><td class="c">${dr.slideLen} سم</td><td class="c">${dr.holes} ثقب/جانب على ${dr.up} مم من القاع و${dr.fromEnds} مم من المقدمة والخلف</td></tr>`);
+    });
+  });
+
   return `<div style="width:210mm;min-height:297mm;background:#fff;padding:9mm;box-sizing:border-box;font:9pt system-ui,sans-serif;color:#1b1b1b">
     <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.5mm solid #333;padding-bottom:2mm;margin-bottom:2.5mm">
       <div style="font-weight:700;font-size:14pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
@@ -2679,6 +2719,12 @@ function hardwarePage() {
         <table style="width:100%;border-collapse:collapse;font-size:8.5pt"><thead><tr><th>الوحدة</th><th>ارتفاع الضلفة</th><th>العدد</th><th>المواضع</th></tr></thead><tbody>${hingeRows}</tbody></table>
       </div>
     </div>
+    <div style="font-weight:700;font-size:10pt;margin-top:5mm;margin-bottom:1mm">جدول الحفر (مم)</div>
+    <table style="width:100%;border-collapse:collapse;font-size:8.2pt">
+      <thead><tr><th>الوحدة</th><th>القطعة</th><th>الارتفاع (سم)</th><th>المواضع</th><th>الحفر</th></tr></thead>
+      <tbody>${drillRows.join('') || '<tr><td colspan="5">مفيش أبواب ولا أدراج</td></tr>'}</tbody>
+    </table>
+    <div style="font-size:7.5pt;color:#555;margin-top:1.5mm">كونفرماتيك ${DRILL.confirmat.dia}×${DRILL.confirmat.len} مم: ${DRILL.confirmat.perJoint} في كل وصلة، على ${DRILL.confirmat.fromEnds} مم من الأطراف.</div>
     <div style="font-size:7.5pt;color:#555;margin-top:4mm">قاعدة المفصلات: حتى ٩٠ سم = ٢ · حتى ١٦٠ = ٣ · حتى ٢٠٠ = ٤ · أعلى من كده = ٥. المسارات زوج لكل درج. الحوامل ٤ لكل رف.</div>
     <style>
       table thead th{border-bottom:0.4mm solid #333;padding:1.2mm 1mm;text-align:right;font-size:8pt;background:#faf8f4}

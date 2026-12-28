@@ -208,3 +208,22 @@ export function panelsSummary(groups) {
   }
   return { rows: [...map.values()].map((r) => ({ ...r, area: Math.round(r.area * 100) / 100 })), count, area: Math.round(area * 100) / 100 };
 }
+
+/** أمتار شريط الحواف المطلوبة، مجمّعة بالمادة/السماكة/التشطيب */
+export function edgeBandTotals(groups) {
+  const map = new Map();
+  for (const g of groups) {
+    for (const x of g.panels) {
+      const e = x.edges || [];
+      const cm = (e[0] ? x.len : 0) + (e[1] ? x.len : 0) + (e[2] ? x.wid : 0) + (e[3] ? x.wid : 0);
+      if (!cm) continue;
+      const k = `${x.mat}|${x.thk}|${x.finish || ''}`;
+      const r = map.get(k) || { mat: x.mat, thk: x.thk, finish: x.finish || '', meters: 0, pieces: 0, sides: 0 };
+      r.meters += (cm * x.qty) / 100;
+      r.pieces += x.qty;
+      r.sides += e.filter(Boolean).length * x.qty;
+      map.set(k, r);
+    }
+  }
+  return [...map.values()].map((r) => ({ ...r, meters: Math.round(r.meters * 100) / 100 })).sort((a, b) => b.meters - a.meters);
+}

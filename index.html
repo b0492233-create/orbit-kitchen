@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="assets/icon.png">
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">
-{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}
+{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/","three/examples/jsm/":"./vendor/addons/","three-mesh-bvh":"./vendor/pathtracer/three-mesh-bvh.module.js","xatlas-web":"./vendor/pathtracer/xatlas-web.js"}}
 </script>
 </head>
 <body>
@@ -125,6 +125,7 @@
       <button id="btnNight" title="إضاءة ليل/نهار" style="display:none"><span class="hud-ic">☾</span><span class="hud-lbl">إضاءة</span></button>
       <button id="btnPano" title="تصدير بانوراما ٣٦٠" style="display:none"><span class="hud-ic">◎</span><span class="hud-lbl">بانوراما</span></button>
       <button id="btnVR" title="واقع افتراضي (WebXR)" style="display:none"><span class="hud-ic">VR</span><span class="hud-lbl">VR</span></button>
+      <button id="btnFronts" title="إظهار/إخفاء الواجهات (ضلف وأدراج)" style="display:none"><span class="hud-ic">▥</span><span class="hud-lbl">واجهات</span></button>
       <button id="btnQuality" title="جودة الرسم: سريع / واقعي" style="display:none"><span class="hud-ic">◐</span><span class="hud-lbl">جودة</span></button>
     </div>
     <div class="status" id="status">اختر حيطة أو وحدة</div>
