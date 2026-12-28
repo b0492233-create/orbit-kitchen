@@ -4701,4 +4701,12 @@ function switchRoleModal() {
     switchRoleModal();
   });
 }
+// تفويض عام لأزرار الهيدر: يشتغل حتى لو اتغيّر الـDOM أو اتعاد بناؤه
+document.addEventListener('click', (e) => {
+  const hit = (sel) => e.target && e.target.closest ? e.target.closest(sel) : null;
+  if (hit('#btnRole')) { e.preventDefault(); e.stopPropagation(); setTimeout(() => switchRoleModal(), 0); return; }
+  if (hit('#btnMore') && !hit('.modal')) { e.preventDefault(); e.stopPropagation(); moreMenu(); return; }
+  if (hit('#btnDocs') && !hit('.modal')) { e.preventDefault(); e.stopPropagation(); documentsModal(); }
+}, true);
+
 window.__roles = { applyRole, switchRoleModal, currentRole, can, ROLES, enterRole, moreMenu, documentsModal, printDoc };
