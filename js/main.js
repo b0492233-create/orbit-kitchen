@@ -1611,6 +1611,7 @@ function linearsModal() {
     }
     state.project.settings = state.project.settings || {};
     state.project.settings.edgeProfile = $('#edgeProfile').value;
+    if (state.project.settings.edgeProfile !== 'straight') state.project.linears.edge = true;
     state.project.includeTop = state.project.linears.top;
     state.dirty = true;
     commit();

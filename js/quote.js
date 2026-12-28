@@ -59,7 +59,7 @@ export function computeQuote(project) {
   }
   // تشكيل حواف سطح العمل (نصف قطر / تجليخ) — بيضاف على متر الحواف
   const prof = EDGE_PROFILES[(project.settings && project.settings.edgeProfile) || 'straight'] || EDGE_PROFILES.straight;
-  if (enabledLinears.edge && prof.add > 0) {
+  if (prof.add > 0) {
     const meters = topLen / 100;
     const price = Number(prices[prof.addKey]) || prof.add;
     linearRows.push({

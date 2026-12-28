@@ -13,5 +13,10 @@ contextBridge.exposeInMainWorld('orbit', {
   exportProject: (p, name) => ipcRenderer.invoke('app:export', p, name),
   importProject: () => ipcRenderer.invoke('app:import'),
   info: () => ipcRenderer.invoke('app:info'),
+  db: {
+    info: () => ipcRenderer.invoke('db:info'),
+    backup: () => ipcRenderer.invoke('db:backup'),
+    restore: () => ipcRenderer.invoke('db:restore'),
+  },
   onAbout: (cb) => ipcRenderer.on('show-about', cb),
 });

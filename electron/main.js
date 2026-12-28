@@ -8,6 +8,13 @@ const ICON = path.join(ROOT, 'assets', 'icon.png');
 const DATA_DIR = path.join(app.getPath('documents'), 'OrbitKitchen');
 const PROJECTS_DIR = path.join(DATA_DIR, 'projects');
 const SETTINGS = path.join(DATA_DIR, 'settings.json');
+const DB_FILE = path.join(app.getPath('userData'), 'orbit-kitchen.db');
+const { createStore } = require('./db');
+let STORE = null;
+function store() {
+  if (!STORE) STORE = createStore({ dbFile: DB_FILE, jsonDir: PROJECTS_DIR });
+  return STORE;
+}
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
@@ -34,42 +41,64 @@ function projectFile(id) {
   return path.join(PROJECTS_DIR, String(id).replace(/[^a-zA-Z0-9_-]/g, '') + '.json');
 }
 
-ipcMain.handle('projects:list', () => {
-  ensureDirs();
-  const out = [];
-  for (const f of fs.readdirSync(PROJECTS_DIR)) {
-    if (!f.endsWith('.json')) continue;
-    const p = readJSON(path.join(PROJECTS_DIR, f));
-    if (!p || !p.id) continue;
-    out.push({ id: p.id, name: p.name || 'مشروع', updatedAt: p.updatedAt || '', unitCount: (p.units || []).length });
-  }
-  out.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
-  return out;
-});
+ipcMain.handle('projects:list', () => store().store.list());
 
-ipcMain.handle('projects:get', (e, id) => readJSON(projectFile(id)));
+ipcMain.handle('projects:get', (e, id) => store().store.get(id));
 
 ipcMain.handle('projects:save', (e, project) => {
-  ensureDirs();
   if (!project || !project.id) throw new Error('مشروع غير صالح');
-  writeJSON(projectFile(project.id), project);
-  const s = readSettings();
-  s.lastId = project.id;
-  writeSettings(s);
-  return { ok: true, path: projectFile(project.id) };
+  const res = store().store.save(project);
+  const s2 = readSettings();
+  s2.lastId = project.id;
+  writeSettings(s2);
+  return res;
 });
 
 ipcMain.handle('projects:remove', (e, id) => {
-  try { fs.unlinkSync(projectFile(id)); } catch (err) { /* already gone */ }
-  const s = readSettings();
-  if (s.lastId === id) { delete s.lastId; writeSettings(s); }
-  return { ok: true };
+  const res = store().store.remove(id);
+  const s2 = readSettings();
+  if (s2.lastId === id) { delete s2.lastId; writeSettings(s2); }
+  return res;
 });
 
 ipcMain.handle('projects:last', () => {
-  const s = readSettings();
-  if (!s.lastId) return null;
-  return readJSON(projectFile(s.lastId));
+  const s2 = readSettings();
+  if (!s2.lastId) return null;
+  return store().store.get(s2.lastId);
+});
+
+ipcMain.handle('db:info', () => ({ engine: store().engine, file: DB_FILE, schemaVersion: 1 }));
+
+ipcMain.handle('db:backup', async () => {
+  const win = BrowserWindow.getFocusedWindow();
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+  const res = await dialog.showSaveDialog(win, {
+    title: 'نسخة احتياطية من قاعدة البيانات',
+    defaultPath: path.join(app.getPath('documents'), `orbit-kitchen-backup-${stamp}.db`),
+    filters: [{ name: 'SQLite', extensions: ['db'] }],
+  });
+  if (res.canceled || !res.filePath) return { ok: false, canceled: true };
+  return store().store.backup(res.filePath);
+});
+
+ipcMain.handle('db:restore', async () => {
+  const win = BrowserWindow.getFocusedWindow();
+  const res = await dialog.showOpenDialog(win, {
+    title: 'استعادة نسخة احتياطية',
+    properties: ['openFile'],
+    filters: [{ name: 'SQLite', extensions: ['db'] }],
+  });
+  if (res.canceled || !res.filePaths.length) return { ok: false, canceled: true };
+  const src = res.filePaths[0];
+  try {
+    const Database = require('better-sqlite3');
+    const test = new Database(src, { readonly: true });
+    test.prepare('SELECT count(*) AS c FROM projects').get();
+    test.close();
+  } catch (err) { return { ok: false, reason: 'ملف غير صالح' }; }
+  try { if (STORE && STORE.db) { STORE.db.close(); STORE = null; } } catch (e) { /* ignore */ }
+  fs.copyFileSync(src, DB_FILE);
+  return { ok: true, path: DB_FILE };
 });
 
 ipcMain.handle('app:export', async (e, project, name) => {
