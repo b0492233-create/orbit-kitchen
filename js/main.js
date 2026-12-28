@@ -475,6 +475,19 @@ window.__plan = plan;
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+
+function busy(on, msg) {
+  let el = document.getElementById('busy');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'busy';
+    el.innerHTML = '<div class="busy-card"><div class="busy-spin"></div><span id="busyMsg"></span></div>';
+    document.body.appendChild(el);
+  }
+  const m = el.querySelector('#busyMsg');
+  if (m && msg) m.textContent = msg;
+  el.classList.toggle('on', !!on);
+}
 function toast(msg, ms = 2200) {
   const t = $('#toast');
   t.textContent = msg;
@@ -1492,6 +1505,8 @@ function bindUI() {
   })();
 
   $('#btnDocs').addEventListener('click', documentsModal);
+  if (typeof window !== 'undefined') { window.__okClientImage = clientImage; window.__okSaveImage = saveImage; }
+  const bqi = $('#btnHQ'); if (bqi) bqi.addEventListener('click', () => clientImage());
   const bsi = $('#btnSaveImg'); if (bsi) bsi.addEventListener('click', () => { const v = state.mode; saveImage(v === 'three' ? 'three' : v === 'elevation' ? 'elevation' : 'plan'); });
   const bc = $('#btnClient'); if (bc) bc.addEventListener('click', () => { closeModal(); clientExport(); });
   $('#btnSettings').addEventListener('click', settingsModal);
@@ -2210,12 +2225,22 @@ function settingsModal() {
       </select>
     </label>
     <label class="field"><span>لون خط الحيطان في المسقط</span><input type="color" id="setWall" value="${state.project.wallColor || '#3b4653'}" style="padding:2px;height:38px"></label>
-    <label class="field"><span>خامة سطح العمل</span>
-      <select id="setTopMat">
-        ${[['marble', 'رخام طبيعي'], ['quartz', 'كوارتز'], ['granite', 'جرانيت'], ['wood', 'خشب'], ['steel', 'ستانلس']].map(([k, n]) => `<option value="${k}"${(st.topMaterial || 'marble') === k ? ' selected' : ''}>${n}</option>`).join('')}
-      </select>
-    </label>
-    <label class="field"><span>لون سطح العمل</span><input type="color" id="setTopColor" value="${st.topColor || '#3d3831'}" style="padding:2px;height:38px"></label>
+    <div class="fin-block">
+      <h4>الخامات والألوان (المنظور 3D)</h4>
+      <div class="fin-row"><span class="fin-lbl">أبواب الوحدات</span><div class="fin-sw">
+        ${[['wood-light', '#e8cba6', 'خشب فاتح'], ['wood-mid', '#c9a074', 'خشب متوسط'], ['wood-dark', '#7a5638', 'خشب غامق'], ['white', '#f5f5f2', 'أبيض'], ['cream', '#efe6d3', 'كريمي'], ['grey', '#b6bbc1', 'رمادي'], ['navy', '#23374e', 'كحلي'], ['green', '#4b6350', 'أخضر'], ['black', '#26282b', 'أسود']].map(([v, c, n]) => `<button type="button" class="fin-dot${((st.finish || {}).door || 'wood-mid') === v ? ' on' : ''}" data-fin="door" data-val="${v}" title="${n}" style="background:${c}"></button>`).join('')}
+      </div></div>
+      <div class="fin-row"><span class="fin-lbl">سطح العمل</span><div class="fin-sw">
+        ${[['marble-white', '#f4f1ea', 'رخام أبيض'], ['marble-black', '#3c3b3c', 'رخام أسود'], ['marble-beige', '#dbcfb8', 'رخام بيج'], ['granite', '#8b8b8d', 'جرانيت'], ['quartz', '#f2efe8', 'كوارتز'], ['wood', '#c9a878', 'خشب']].map(([v, c, n]) => `<button type="button" class="fin-dot${((st.finish || {}).top || 'marble-white') === v ? ' on' : ''}" data-fin="top" data-val="${v}" title="${n}" style="background:${c}"></button>`).join('')}
+      </div></div>
+      <div class="fin-row"><span class="fin-lbl">الأرضية</span><div class="fin-sw">
+        ${[['#e6ded0', 'بيج فاتح'], ['#cfc9bd', 'رمادي فاتح'], ['#a99b86', 'بيج غامق'], ['#6f6a63', 'رمادي غامق'], ['#8a6f52', 'بني']].map(([c, n]) => `<button type="button" class="fin-dot${((st.finish || {}).floor || '#e6ded0') === c ? ' on' : ''}" data-fin="floor" data-val="${c}" title="${n}" style="background:${c}"></button>`).join('')}
+      </div></div>
+      <div class="fin-row"><span class="fin-lbl">الأجهزة</span><div class="fin-sw">
+        ${[['steel', '#dfe4ea', 'ستانلس'], ['black', '#2b2f36', 'أسود'], ['white', '#eff0f1', 'أبيض']].map(([v, c, n]) => `<button type="button" class="fin-dot${((st.finish || {}).appliance || 'steel') === v ? ' on' : ''}" data-fin="appliance" data-val="${v}" title="${n}" style="background:${c}"></button>`).join('')}
+      </div></div>
+      <p class="hintline">أي اختيار بيظهر في المنظور فورًا وبيتحفظ مع المشروع وبيطلع في الـPDF وصور العميل.</p>
+    </div>
     <div class="field"><span>دهان الحيطان (في المنظور 3D)</span>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
         ${[['#f3f2ef', 'أوف-وايت'], ['#dfdcd5', 'رمادي فاتح'], ['#e6dcc8', 'بيج'], ['#ffffff', 'أبيض'], ['#7c8567', 'أخضر زيتي'], ['#c2d4e0', 'أزرق فاتح']].map(([c, n]) => `
@@ -2284,6 +2309,15 @@ function settingsModal() {
       const sel2 = $('#brProfile'); if (sel2) sel2.selectedIndex = 0;
     });
   })();
+  document.querySelectorAll('#modal [data-fin]').forEach(btn => btn.addEventListener('click', () => {
+    const st = state.project.settings = state.project.settings || {};
+    st.finish = st.finish || {};
+    st.finish[btn.dataset.fin] = btn.dataset.val;
+    state.dirty = true;
+    document.querySelectorAll(`#modal [data-fin="${btn.dataset.fin}"]`).forEach(x => x.classList.remove('on'));
+    btn.classList.add('on');
+    if (window.__okRefresh3D) window.__okRefresh3D();
+  }));
   document.querySelectorAll('#modal .swatch').forEach(b => b.addEventListener('click', () => {
     const inp = $('#setPaint'); if (inp) inp.value = b.dataset.paint;
     document.querySelectorAll('#modal .swatch').forEach(x => x.style.borderColor = '#d8d2c8');
@@ -2292,8 +2326,8 @@ function settingsModal() {
   $('#setOk').addEventListener('click', () => {
     state.project.settings = Object.assign({}, state.project.settings, {
       currency: $('#setCur').value,
-      topMaterial: $('#setTopMat').value,
-      topColor: $('#setTopColor').value,
+      topMaterial: state.project.settings.topMaterial || 'marble',
+      topColor: state.project.settings.topColor || '#3d3831',
       wallPaint: ($('#setPaint') && $('#setPaint').value) || state.project.settings.wallPaint || '#f3f2ef',
       brand: readBrandForm(),
     });
@@ -2811,13 +2845,15 @@ function slugName() {
   return `${base}-${stamp}`;
 }
 
-async function saveImage(kind) {
+async function saveImage(kind, preset) {
   const p = state.project;
   if (!p) return;
-  toast('بنجهّز الصورة...', 2500);
+  if (!preset) toast('بنجهّز الصورة...', 2500);
   const b = brand();
   let img = null, tag = 'منظور';
+  if (preset) { img = await loadImage(preset); tag = 'منظور-عميل'; }
   try {
+    if (preset) throw { skip: true };
     if (kind === 'three') {
       if (!isOpen()) {
         const tab = document.querySelector('.vtab[data-view="three"]');
@@ -2839,9 +2875,10 @@ async function saveImage(kind) {
       img = await svgImage(r.svg);
       tag = 'واجهة-' + String((wall && wall.name) || '').replace(/\s+/g, '');
     }
-  } catch (e) { toast('مش قادر أجهّز الصورة — جرّب تاني'); return; }
+  } catch (e) { if (!preset) { toast('مش قادر أجهّز الصورة — جرّب تاني'); return; } }
 
-  const K = 2;                                   // ٢× على الأقل
+  if (!img) { toast('مش قادر أجهّز الصورة — جرّب تاني'); return; }
+  const K = Math.max(1, Math.min(2, 3000 / Math.max(1, img.width)));                                   // ٢× على الأقل
   const pad = 44 * K;
   const hasHead = !!(b.company || b.logo || b.phones || b.address);
   const hasFoot = !!(b.foot1 || b.foot2);
@@ -2910,6 +2947,29 @@ async function saveImage(kind) {
   a.download = `${slugName()}-${tag}.png`;
   document.body.appendChild(a); a.click(); a.remove();
   toast('الصورة اتحفظت');
+}
+
+/* ---------------- «صورة للعميل»: رندر بجودة عالية + براندنج ---------------- */
+async function clientImage() {
+  const p = state.project;
+  if (!p) return;
+  if (state.mode !== 'three') {
+    const tab = document.querySelector('.vtab[data-view="three"]');
+    if (tab) tab.click();
+    await waitFor(() => isOpen(), 120, 100);
+    await sleepMs(1400);
+  }
+  if (!isOpen()) { toast('افتح المنظور الأول'); return; }
+  busy(true, 'بنجهّز صورة العميل بجودة عالية…');
+  await sleepMs(400);
+  let data = null;
+  try {
+    data = snapshot3D(2, 2);          // ٢× دقة + عينتين تنعيم (زمن معقول)
+  } catch (e) { data = null; }
+  if (!data) { try { data = snapshot3D(1, 1); } catch (e) { data = null; } }   // خطة بديلة لو الرندر العالي فشل
+  busy(false);
+  if (!data) { toast('مش قادر أطلع الرندر — جرّب تاني'); return; }
+  await saveImage('three', data);
 }
 /* ---------------- تصدير للعميل: ملف PDF واحد بكل الصفحات ---------------- */
 function sleepMs(ms) { return new Promise(r => setTimeout(r, ms)); }

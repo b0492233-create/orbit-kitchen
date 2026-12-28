@@ -37,6 +37,30 @@ export function open3D(container, project, geo, opts = {}) {
   const quality = opts.quality || (project.settings && project.settings.quality) || (mobile ? 'fast' : 'realistic');
   const hi = quality !== 'fast' && !mobile;
   const M = pbrMaterials(quality);
+  // ---- خامات وألوان يختارها المستخدم (بتتحفظ مع المشروع) ----
+  const FIN = (project.settings && project.settings.finish) || {};
+  const DOOR_FINISH = {
+    'wood-light': { map: true, color: '#f2ddbe', roughness: 0.52 },
+    'wood-mid': { map: true, color: '#d3ab80', roughness: 0.46 },
+    'wood-dark': { map: true, color: '#8a6444', roughness: 0.42 },
+    'white': { map: false, color: '#f5f5f2', roughness: 0.34 },
+    'cream': { map: false, color: '#efe6d3', roughness: 0.36 },
+    'grey': { map: false, color: '#b6bbc1', roughness: 0.34 },
+    'navy': { map: false, color: '#23374e', roughness: 0.3 },
+    'green': { map: false, color: '#4b6350', roughness: 0.33 },
+    'black': { map: false, color: '#26282b', roughness: 0.3 },
+  };
+  const TOP_FINISH = {
+    'marble-white': { base: 'marble', color: '#f4f1ea' },
+    'marble-black': { base: 'marble', color: '#3c3b3c' },
+    'marble-beige': { base: 'marble', color: '#dbcfb8' },
+    'granite': { base: 'granite', color: '#ffffff' },
+    'wood': { base: 'wood', color: '#c9a878' },
+    'quartz': { base: 'quartz', color: '#f2efe8' },
+  };
+  const APPLIANCE_FINISH = { steel: '#dfe4ea', black: '#2b2f36', white: '#eff0f1' };
+  const APPL_TYPES = ['fridge', 'freezer', 'washer', 'dishwasher', 'ovenBuilt', 'ovenFree', 'microwave', 'hood', 'heater'];
+
   if (hi) {
     try {
       const pmrem = new THREE.PMREMGenerator(renderer);
@@ -96,6 +120,7 @@ export function open3D(container, project, geo, opts = {}) {
   shape.closePath();
   const floorGeo = new THREE.ShapeGeometry(shape);
   const floorMat = M.tiles.clone();
+  if (FIN.floor) floorMat.color.set(FIN.floor);
   floorMat.side = THREE.DoubleSide;
   if (floorMat.map) {
     const ft = floorMat.map.clone();
@@ -261,7 +286,15 @@ export function open3D(container, project, geo, opts = {}) {
 
     // باب + مقبض (تفاصيل مش مكعب)
     const doorMat = M.door.clone();
-    if (u.color) doorMat.color = new THREE.Color(u.color).offsetHSL(0, 0, 0.13);
+    const dfin = DOOR_FINISH[FIN.door] || null;
+    if (dfin) {
+      doorMat.map = dfin.map ? M.door.map : null;
+      doorMat.color = new THREE.Color(dfin.color);
+      doorMat.roughness = dfin.roughness;
+      doorMat.metalness = dfin.map ? 0.03 : 0.06;
+      if ('clearcoat' in doorMat) { doorMat.clearcoat = dfin.map ? 0.25 : 0.45; doorMat.clearcoatRoughness = 0.22; }
+      doorMat.needsUpdate = true;
+    } else if (u.color) doorMat.color = new THREE.Color(u.color).offsetHSL(0, 0, 0.13);
     else doorMat.color.setRGB(2.05, 1.9, 1.7);
     const doorG = new THREE.BoxGeometry(Math.max(4, w - 4), Math.max(4, h - 6), 2);
     const door = new THREE.Mesh(doorG, u.type === 'wall' && u.glass ? M.glass : doorMat);
@@ -348,12 +381,14 @@ export function open3D(container, project, geo, opts = {}) {
     if (u.type === 'base') {
       const tg = new THREE.BoxGeometry(w + 1, TOP_HEIGHT, d + 3);
       const TOP_MATS = { marble: M.marble, quartz: M.quartz, granite: M.granite, wood: M.wood, steel: M.steel };
-      const topKey = (project.settings && project.settings.topMaterial) || 'marble';
+      const tfin = TOP_FINISH[FIN.top] || null;
+      const topKey = tfin ? tfin.base : ((project.settings && project.settings.topMaterial) || 'marble');
       const topMat = TOP_MATS[topKey] || M.marble;
       const tm = topMat.clone();
       tm.map = topMat.map ? topMat.map.clone() : null;
       if (tm.map) { tm.map.repeat.set(Math.max(1, w / 120), 1); tm.map.needsUpdate = true; }
-      if (project.settings && project.settings.topColor) tm.color = new THREE.Color(project.settings.topColor);
+      if (tfin) tm.color = new THREE.Color(tfin.color);
+      else if (project.settings && project.settings.topColor) tm.color = new THREE.Color(project.settings.topColor);
       tm.roughnessMap = null; tm.metalnessMap = null;
       tm.roughness = Math.min(0.6, Math.max(0.28, Number(topMat.roughness) || 0.5));
       tm.metalness = Number(topMat.metalness) || 0;
@@ -430,6 +465,14 @@ export function open3D(container, project, geo, opts = {}) {
     else if (d.type === 'heater') dmat = new THREE.MeshStandardMaterial({ color: '#eef0f2', metalness: 0.2, roughness: 0.45 });
     else if (d.type === 'ovenBuilt' || d.type === 'ovenFree' || d.type === 'microwave') dmat = new THREE.MeshStandardMaterial({ color: '#2b2f36', metalness: 0.65, roughness: 0.3 });
     else dmat = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.5, metalness: 0.1 });
+    if (FIN.appliance && APPL_TYPES.indexOf(d.type) >= 0) {
+      const ac = APPLIANCE_FINISH[FIN.appliance] || APPLIANCE_FINISH.steel;
+      dmat = new THREE.MeshStandardMaterial({
+        color: ac, roughness: FIN.appliance === 'steel' ? 0.3 : 0.42,
+        metalness: FIN.appliance === 'steel' ? 0.88 : 0.32,
+        envMapIntensity: FIN.appliance === 'steel' ? 1.1 : 0.6,
+      });
+    }
     const m = new THREE.Mesh(g, dmat);
     const counterY = 85 + TOP_HEIGHT;
     let dy = (def.y || 0) + def.h / 2;
@@ -809,6 +852,8 @@ export function open3D(container, project, geo, opts = {}) {
   // لقطة عالية الجودة من المنظور الحالي
   S.snapshot = (scale = 1, samples = 4) => {
     const k = Math.max(1, Math.min(4, Number(scale) || 1));
+    const prevShadow = renderer.shadowMap.type;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const n = Math.max(1, Math.min(8, Number(samples) || 1));
     const ow = width, oh = height;
     renderer.setPixelRatio(1);
@@ -835,6 +880,7 @@ export function open3D(container, project, geo, opts = {}) {
     renderer.setSize(ow, oh);
     renderer.setPixelRatio(hi ? Math.min(window.devicePixelRatio || 1, 2) : 1);
     renderer.setSize(ow, oh);
+    renderer.shadowMap.type = prevShadow;
     return data;
   };
 
