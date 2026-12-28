@@ -22,10 +22,10 @@
     </div>
     <button id="projectName" class="project-name" title="اضغط لتغيير اسم المشروع">مشروع جديد</button>
     <div class="top-actions">
-      <button id="btnUndo" class="btn ghost" title="تراجع (Ctrl+Z)">↶ تراجع</button>
-      <button id="btnNew" class="btn ghost">جديد</button>
-      <button id="btnOpen" class="btn ghost">فتح</button>
-      <button id="btnSave" class="btn primary">حفظ</button>
+      <button id="btnUndo" class="btn ghost" title="تراجع (Ctrl+Z)"><span class="ic">↶</span><span class="lbl">تراجع</span></button>
+      <button id="btnNew" class="btn ghost" title="مشروع جديد"><span class="ic">＋</span><span class="lbl">جديد</span></button>
+      <button id="btnOpen" class="btn ghost" title="فتح مشروع"><span class="ic">▤</span><span class="lbl">فتح</span></button>
+      <button id="btnSave" class="btn primary" title="حفظ"><span class="ic">✔</span><span class="lbl">حفظ</span></button>
       <button id="btnInfo" class="btn ghost">بيانات</button>
       <button id="btnDocs" class="btn ghost">مستندات</button>
       <button id="btnSettings" class="btn ghost icon" title="إعدادات" aria-label="إعدادات">⚙</button>
@@ -34,6 +34,7 @@
   </header>
 
   <aside class="panel" id="panel">
+    <div class="sheet-handle" id="sheetHandle" aria-hidden="true"><span></span></div>
     <nav class="tabs" role="tablist">
       <button class="tab active" data-tab="room">الغرفة</button>
       <button class="tab" data-tab="catalog">الكتالوج</button>

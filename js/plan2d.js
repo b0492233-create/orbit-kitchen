@@ -77,7 +77,7 @@ export class PlanView {
       return;
     }
     const bb = bbox(this.geo.points);
-    const pad = 126;   // مساحة كافية للمقاسات وأسماء الحيطان بره الغرفة
+    const pad = Math.min(126, Math.max(54, this.w * 0.19));   // على الموبايل هامش أصغر
     const sx = (this.w - pad * 2) / Math.max(bb.w, 120);
     const sy = (this.h - pad * 2) / Math.max(bb.h, 120);
     const s = Math.max(MIN_SCALE, Math.min(sx, sy, MAX_SCALE));
@@ -705,7 +705,7 @@ export class PlanView {
 
   onDown(e) {
     if (!this.project) return;
-    this.canvas.setPointerCapture(e.pointerId);
+    try { this.canvas.setPointerCapture(e.pointerId); } catch (err) { /* pointer ملغي */ }
     const p = this.local(e);
     this.pointers.set(e.pointerId, p);
 

@@ -1357,6 +1357,32 @@ function bindUI() {
   $('#projectName').addEventListener('click', renameModal);
   $('#btnUndo').addEventListener('click', undo);
   $('#btnInfo').addEventListener('click', infoModal);
+  // لوحة الموبايل: bottom sheet بيتسحب
+  (() => {
+    const panel = $('#panel'), handle = $('#sheetHandle');
+    if (!panel || !handle) return;
+    let drag = null;
+    const sheetH = () => panel.getBoundingClientRect().height;
+    const peek = () => 58;
+    handle.addEventListener('pointerdown', (e) => {
+      drag = { y: e.clientY, open: panel.classList.contains('open') };
+      try { handle.setPointerCapture(e.pointerId); } catch (err) { /* مش لازم */ }
+    });
+    handle.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dy = e.clientY - drag.y;
+      if (Math.abs(dy) < 8) return;
+      const isOpen = dy < 0 ? true : false;
+      panel.classList.toggle('open', isOpen ? true : (dy > 40 ? false : drag.open));
+    });
+    handle.addEventListener('pointerup', () => {
+      if (!drag) return;
+      const dy = 0;
+      void dy; drag = null;
+    });
+    handle.addEventListener('click', () => panel.classList.toggle('open'));
+  })();
+
   $('#btnDocs').addEventListener('click', documentsModal);
   $('#btnSettings').addEventListener('click', settingsModal);
   $('#btnNew').addEventListener('click', newProjectModal);
@@ -1384,6 +1410,27 @@ function bindUI() {
   });
 
   document.addEventListener('keydown', (e) => {
+    const typing0 = /INPUT|SELECT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName);
+    if (!typing0 && (e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+      e.preventDefault(); saveCurrent(true); return;
+    }
+    if (!typing0 && state.selection && state.selection.kind === 'unit' && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+      const u = state.project.units.find(x => x.id === state.selection.id);
+      const wall = u && state.geo.walls.find(w => w.id === u.wallId);
+      if (u && wall) {
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 5;
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          const d = e.key === 'ArrowRight' ? step : -step;
+          u.offset = Math.max(0, Math.min(wall.len - u.width, (Number(u.offset) || 0) + d));
+        } else {
+          const d = e.key === 'ArrowUp' ? step : -step;
+          u.dy = (Number(u.dy) || 0) + d;
+        }
+        state.dirty = true;
+        commit();
+      }
+    }
     if (e.key === 'Escape') { closeModal(); return; }
     const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName);
     if (typing) return;
@@ -2450,6 +2497,18 @@ function printScaled(paperKey, scaleN, kind) {
     html = `<img src="${img}" style="width:${paper.w}mm;height:${paper.h}mm;display:block">`;
   }
   area.innerHTML = html;
+  // على الموبايل بنفتح الورقة في تاب لوحدها عشان تتحفظ PDF من سفاري/كروم
+  const mobilePrint = window.matchMedia && window.matchMedia('(max-width: 900px)').matches;
+  if (mobilePrint) {
+    const w = window.open('', '_blank');
+    if (w) {
+      const css = `@page{size:${paper.w}mm ${paper.h}mm;margin:0} html,body{margin:0;padding:0;background:#fff} *{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}`;
+      const doc = '<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + (state.project.name || 'Orbit Kitchen') + '</title><style>' + css + '</style></head><body>' + html + '<' + 'script>window.addEventListener("load",function(){setTimeout(function(){window.print()},500)});<' + '/script></body></html>';
+      w.document.open(); w.document.write(doc); w.document.close();
+      toast('الورقة اتفتحت في تاب جديد — من هناك اختار «حفظ كـ PDF» أو اطبع');
+      return;
+    }
+  }
   document.body.classList.add('printing');
   setTimeout(() => {
     window.print();

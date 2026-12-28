@@ -279,3 +279,62 @@ input:focus,select:focus{outline:2px solid var(--accent-soft); border-color:var(
 .sup-table input{width:100%;padding:6px;border:1px solid #ded3c4;border-radius:8px;background:#fffdf9;font:inherit}
 .sup-use{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px}
 .btn.wide{width:100%;margin-bottom:10px}
+
+/* ---------- شريط علوي: أيقونة + نص ---------- */
+.btn .ic{display:none;font-size:16px;line-height:1}
+.btn .lbl{display:inline}
+
+/* ---------- تابلت أفقي ولاب توب صغير ---------- */
+@media (max-width:1279px) and (min-width:901px){
+  .app{grid-template-columns:300px minmax(0,1fr)}
+}
+
+/* ---------- لمس: مساحات ≥ ٤٤px ---------- */
+@media (hover:none), (max-width:900px){
+  .btn{min-height:44px}
+  .btn.small,.mini{min-height:40px;padding:8px 12px}
+  .tab{min-height:44px}
+  .vtab{min-height:40px}
+  .hud button{width:44px;height:44px}
+  .chip{min-height:40px}
+  .shape-row .chip{padding:9px 12px}
+  #canvas2d{touch-action:none}
+  .panel{overscroll-behavior:contain}
+}
+
+/* ---------- موبايل: bottom sheet ---------- */
+.sheet-handle{display:none}
+
+@media (max-width:900px){
+  .panel{
+    position:fixed;left:0;right:0;bottom:0;z-index:8;
+    height:58dvh;max-height:78dvh;
+    border-radius:18px 18px 0 0;border-inline-start:0;border-top:1px solid var(--line);
+    box-shadow:0 -10px 30px rgba(38,28,16,.16);
+    transform:translateY(calc(100% - 58px));
+    transition:transform .26s cubic-bezier(.2,.8,.2,1);
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  .panel.open{transform:translateY(0)}
+  .sheet-handle{display:flex;align-items:center;justify-content:center;height:26px;cursor:grab;touch-action:none}
+  .sheet-handle span{width:44px;height:5px;border-radius:99px;background:var(--line-2)}
+  .app{grid-template-columns:1fr;grid-template-rows:52px minmax(0,1fr);grid-template-areas:"top" "stage"}
+  .stage{padding-bottom:64px}
+}
+
+@media (max-width:430px){
+  .topbar{padding:0 8px;gap:6px}
+  .brand-mark{width:26px;height:26px;font-size:15px}
+  .project-name{max-width:15ch;font-size:12px;padding:5px 8px}
+  .top-actions{gap:4px}
+  .top-actions .btn .lbl{display:none}
+  .top-actions .btn .ic{display:inline}
+  .top-actions .btn{min-width:44px;min-height:44px;padding:0 8px;font-size:18px;display:inline-grid;place-items:center}
+  .top-actions .btn.primary{min-width:48px}
+  .view-tabs{top:6px;gap:4px}
+  .vtab{padding:7px 10px;font-size:12px}
+  .hud{top:auto;bottom:76px;inset-inline-end:8px}
+  .status{bottom:72px}
+  .wall-chips{bottom:70px}
+  .modal-card{max-height:92dvh;border-radius:16px 16px 0 0}
+}
