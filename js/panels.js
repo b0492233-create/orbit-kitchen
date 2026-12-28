@@ -55,6 +55,36 @@ export function doorCountFor(u) {
   return 1;
 }
 
+/**
+ * المقبض — مصدر واحد لكل الوجوه (3D / واجهة / طباعة).
+ * HANDLE_ORIENTATION: 'vertical' أو 'horizontal'. غيّرها هنا وكل المشروع يتغيّر معاها.
+ */
+export const HANDLE_ORIENTATION = 'vertical';
+export const HANDLE = {
+  orientation: HANDLE_ORIENTATION,
+  inset: 4,        // من حرف الفتح لجسم المقبض (سم) — نفس المسافة على كل ضلفة
+  len: 16,         // طول المقبض (سم) — بيتقصّر لو الضلفة صغيرة
+  heightRatio: 0.62, // ارتفاع مركز المقبض من أسفل الضلفة (نسبة من ارتفاعها) — نفسه على كل الأبواب
+  standoff: 1.4,   // بروز المقبض قدام وش الضلفة (سم)
+  dia: 0.85,       // نصف قطر البار (سم)
+};
+
+/** مقبض ضلفة واحدة: جهة الفتح = عكس جهة المفصلة */
+export function handleSpec(u, leaf, nLeaves, faceH) {
+  const hinge = hingeSideOf(u, leaf, nLeaves);
+  const side = hinge === 'left' ? 'right' : 'left';
+  const len = Math.max(8, Math.min(HANDLE.len, Math.max(8, faceH * 0.55)));
+  return {
+    side,
+    orientation: HANDLE_ORIENTATION,
+    inset: HANDLE.inset,
+    len,
+    y: Math.max(6, faceH * HANDLE.heightRatio),
+    standoff: HANDLE.standoff,
+    dia: HANDLE.dia,
+  };
+}
+
 /** جهة المفصلة على الضلفة: 'left' أو 'right' = الحرف اللي المفصلة عليه (بالنسبة للضلفة في الواجهة) */
 export function hingeSideOf(u, leaf, nLeaves) {
   const n = Number(nLeaves) || 1;

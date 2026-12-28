@@ -2,7 +2,7 @@ import { buildRoom, bbox, unitCorners, pointInCorners, distToSegment, projectOnW
 import { fmtLen, toDisplay } from './units.js';
 import { currentLanguage } from './i18n.js';
 const LANG = () => currentLanguage();
-import { doorLeaves, hingeSideOf } from './panels.js';
+import { doorLeaves, hingeSideOf, handleSpec } from './panels.js';
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR, decorDef, powerSockets } from './catalog.js';
 import { drawerRows } from './drawers.js';
 const isWallUnit = (u) => u && (u.type === 'wall' || u.type === 'cornerWall' || u.type === 'cornerWall45');
@@ -714,12 +714,29 @@ export class PlanView {
           ctx.beginPath(); ctx.moveTo(x + w / 2 - half, hy); ctx.lineTo(x + w / 2 + half, hy); ctx.stroke();
         });
       } else {
-        // خط منصف باب
-        ctx.strokeStyle = 'rgba(80,60,40,.25)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(x + w / 2, y + 4); ctx.lineTo(x + w / 2, y + h - 4);
-        ctx.stroke();
+        // الأبواب: فاصل بين الضلف + مقبض على جهة الفتح (نفس handleSpec بتاع الـ3D والطباعة)
+        const leavesE = doorLeaves(u);
+        const sc = w / Math.max(1, Number(u.width) || 1);
+        leavesE.forEach((lf, i) => {
+          if (i > 0) {
+            const gx = x + lf.x * sc;
+            ctx.strokeStyle = 'rgba(70,55,38,.55)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(gx, y + 2); ctx.lineTo(gx, y + h - 2); ctx.stroke();
+          }
+          const hs = handleSpec(u, lf, leavesE.length, h / sc);
+          const hx = x + (lf.x + (hs.side === 'right' ? lf.w - hs.inset : hs.inset)) * sc;
+          const hy = y + h - hs.y * sc;
+          ctx.strokeStyle = '#2f2a22';
+          ctx.lineWidth = 2.4;
+          if (hs.orientation === 'vertical') {
+            const half = (hs.len / 2) * sc;
+            ctx.beginPath(); ctx.moveTo(hx, hy - half); ctx.lineTo(hx, hy + half); ctx.stroke();
+          } else {
+            const half = (Math.min(hs.len, lf.w - 6) / 2) * sc;
+            ctx.beginPath(); ctx.moveTo(hx - half, hy); ctx.lineTo(hx + half, hy); ctx.stroke();
+          }
+        });
       }
       if (w > 30) {
         ctx.fillStyle = '#4a3b2b';

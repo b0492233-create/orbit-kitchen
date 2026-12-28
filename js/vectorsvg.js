@@ -1,5 +1,5 @@
 // طباعة هندسية متجهات (SVG) — مقياس مضمون على أي طابعة لأن الوحدات مليمتر حقيقية.
-import { doorLeaves } from './panels.js';
+import { doorLeaves, handleSpec } from './panels.js';
 import { TYPES, DECOR, decorDef, powerSockets } from './catalog.js';
 import { drawerRows } from './drawers.js';
 import { unitCorners } from './geometry.js';
@@ -274,11 +274,18 @@ export function elevationSVG(project, geo, wall, { paper, scale, label }) {
       if (lf.w >= 18) {
         behind.push(`<text x="${(u.offset + lf.x + lf.w / 2 + margin).toFixed(2)}" y="${(Number(Y(yB + h - 6))).toFixed(2)}" font-size="${(2.3 / k).toFixed(2)}" text-anchor="middle" fill="#4a3a28" stroke="#fff" stroke-width="${(0.4 / k).toFixed(2)}" paint-order="stroke">${Math.round(lf.w)}</text>`);
       }
-      // مقبض رأسي عند جهة الفتح
-      if (lf.w >= 18 && h > 30) {
-        const gapSide = leavesE.length === 1 ? (u.offset + lf.x + lf.w - 4) : (lf.i === 0 ? u.offset + lf.x + lf.w - 4 : u.offset + lf.x + 4);
-        const hy0 = yB + Math.min(h - 8, h * 0.62), hy1 = hy0 + Math.min(14, h * 0.2);
-        behind.push(`<line x1="${X(gapSide)}" y1="${Y(hy1)}" x2="${X(gapSide)}" y2="${Y(hy0)}" stroke="#2f2a22" stroke-width="1.4" stroke-linecap="round"/>`);
+      // مقبض على جهة الفتح — من نفس مصدر الـ3D (handleSpec)
+      if (lf.w >= 14 && h > 24) {
+        const hs = handleSpec(u, lf, leavesE.length, h - 0.3);
+        const hx = u.offset + lf.x + (hs.side === 'right' ? lf.w - hs.inset : hs.inset);
+        const hy = yB + hs.y;
+        if (hs.orientation === 'vertical') {
+          const half = hs.len / 2;
+          behind.push(`<line x1="${X(hx)}" y1="${Y(hy + half)}" x2="${X(hx)}" y2="${Y(hy - half)}" stroke="#2f2a22" stroke-width="1.4" stroke-linecap="round"/>`);
+        } else {
+          const half = Math.min(hs.len, lf.w - 6) / 2;
+          behind.push(`<line x1="${X(hx - half)}" y1="${Y(hy)}" x2="${X(hx + half)}" y2="${Y(hy)}" stroke="#2f2a22" stroke-width="1.4" stroke-linecap="round"/>`);
+        }
       }
     });
     if (u.type === 'base' || u.type === 'drawers') {

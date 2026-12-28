@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { doorLeaves, shelfPlan, hingeSideOf } from './panels.js';
+import { doorLeaves, shelfPlan, hingeSideOf, handleSpec, HANDLE } from './panels.js';
 import { hingePositions } from './hardware.js';
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR, decorDef } from './catalog.js';
 import { drawerRows } from './drawers.js';
@@ -504,6 +504,35 @@ export function open3D(container, project, geo, opts = {}) {
       door.userData.openable = item;
       openables.push(item);
       unitPivots.push(pivot);
+      // ——— مقبض واحد لكل ضلفة: على جهة الفتح (عكس المفصلة)، نفس الاتجاه ونفس الارتفاع على كل الأبواب ———
+      {
+        const hs = handleSpec(u, lf, leaves3d.length || 1, faceH);
+        const hx = (lf.x + (hs.side === 'right' ? lf.w - hs.inset : hs.inset)) - w / 2;
+        const hLen = hs.orientation === 'vertical' ? hs.len : Math.min(hs.len, Math.max(8, lf.w - 6));
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(hs.dia, hs.dia, hLen, 14), M.handle);
+        const bLocal = new THREE.Vector3(hx, 0, dOff + F * hs.standoff);
+        bLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
+        bar.position.copy(mesh.position).add(bLocal);
+        bar.position.y = yBase + PLINTH + hs.y;
+        bar.quaternion.copy(mesh.quaternion);
+        if (hs.orientation !== 'vertical') bar.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2));
+        bar.castShadow = true;
+        group.add(bar);
+        // مشبكان بيربطوا البار بالوش
+        for (const sgn of [-1, 1]) {
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, hs.standoff + 0.4, 8), M.handle);
+          const sLocal = new THREE.Vector3(hx, 0, dOff + F * (hs.standoff / 2));
+          if (hs.orientation === 'vertical') sLocal.y = sgn * (hLen / 2 - 2.4);
+          else sLocal.x = sgn * (hLen / 2 - 2.4);
+          sLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
+          st.position.copy(mesh.position).add(sLocal);
+          st.position.y = yBase + PLINTH + hs.y;
+          st.quaternion.copy(mesh.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
+          group.add(st);
+          pivot.attach(st);
+        }
+        pivot.attach(bar);   // المقبض بيتحرك مع ضلفته
+      }
       // مفصلة ظاهرة على حرف الباب — ثابتة على الجسم والباب بيلف حوالينها
       if (!M.__hinge) M.__hinge = new THREE.MeshStandardMaterial({ color: '#b9bec4', metalness: 0.95, roughness: 0.32, envMapIntensity: 1.1 });
       // ——— المفصلة: كبسة غاطسة في الوش الداخلي للباب + دراع على جنب الوحدة ———
@@ -554,50 +583,8 @@ export function open3D(container, project, geo, opts = {}) {
         cor.castShadow = true;
         group.add(cor);
       }
-      const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, Math.min(26, w - 12), 14), M.handle);
-      hb.rotation.z = Math.PI / 2;
-      const hbLocal = new THREE.Vector3(0, 0, dOff + F * 1.8);
-      hbLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
-      hb.position.copy(mesh.position).add(hbLocal);
-      hb.position.y = yBase + 7;
-      hb.quaternion.copy(mesh.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2));
-      hb.castShadow = true;
-      group.add(hb);
     }
 
-    if (!drRows.length) {
-    const hLen = Math.min(24, Math.max(10, h * 0.32));
-    const hG = new THREE.CylinderGeometry(0.85, 0.85, hLen, 14);
-    const handle = new THREE.Mesh(hG, M.handle);
-    handle.castShadow = true;
-    const hLocal = new THREE.Vector3(Math.max(0, w / 2 - 7), 0, dOff + F * 1.4);
-    hLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
-    handle.position.copy(mesh.position).add(hLocal);
-    handle.position.y = yBase + h * 0.62;
-    handle.rotation.copy(mesh.rotation);
-    group.add(handle);
-    // مشبكان صغيران يربطان البار بالباب
-    const stubs = [];
-    for (const sgn2 of [-1, 1]) {
-      const st2 = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.9, 8), M.handle);
-      st2.rotation.x = Math.PI / 2;
-      const sl = new THREE.Vector3(Math.max(0, w / 2 - 7), 0, dOff + F * 0.9);
-      sl.x += sgn2 * (hLen / 2 - 2.2);
-      sl.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
-      st2.position.copy(mesh.position).add(sl);
-      st2.position.y = yBase + h * 0.62;
-      st2.rotation.copy(mesh.rotation);
-      st2.rotation.x = Math.PI / 2;
-      group.add(st2);
-      stubs.push(st2);
-    }
-    // المقبض بيتحرك مع الضلفة (مش ثابت على الجسم)
-    const hp = unitPivots[unitPivots.length - 1];
-    if (hp) {
-      hp.attach(handle);
-      for (const st2 of stubs) hp.attach(st2);
-    }
-    }
     }
     if (showFronts) for (const r of drRows) {
       const fg = rbox(Math.max(4, w - 4), Math.max(3, r.h - 1.4), 2, 0.55);
