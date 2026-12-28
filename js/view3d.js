@@ -426,8 +426,9 @@ export function open3D(container, project, geo, opts = {}) {
     if (d.type === 'sink') dmat = M.steel;
     else if (d.type === 'hob') dmat = new THREE.MeshStandardMaterial({ color: '#141416', roughness: 0.94, metalness: 0.04 });
     else if (d.type === 'hood') dmat = new THREE.MeshStandardMaterial({ color: '#b8bcc0', metalness: 0.95, roughness: 0.28 });
-    else if (d.type === 'fridge' || d.type === 'washer' || d.type === 'dishwasher' || d.type === 'freezer') dmat = M.steel;
-    else if (d.type === 'ovenBuilt' || d.type === 'ovenFree' || d.type === 'microwave') dmat = new THREE.MeshStandardMaterial({ color: '#23262b', metalness: 0.72, roughness: 0.28 });
+    else if (d.type === 'fridge' || d.type === 'washer' || d.type === 'dishwasher' || d.type === 'freezer') dmat = new THREE.MeshStandardMaterial({ color: def.color || '#e2e6ea', metalness: 0.5, roughness: 0.32 });
+    else if (d.type === 'heater') dmat = new THREE.MeshStandardMaterial({ color: '#eef0f2', metalness: 0.2, roughness: 0.45 });
+    else if (d.type === 'ovenBuilt' || d.type === 'ovenFree' || d.type === 'microwave') dmat = new THREE.MeshStandardMaterial({ color: '#2b2f36', metalness: 0.65, roughness: 0.3 });
     else dmat = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.5, metalness: 0.1 });
     const m = new THREE.Mesh(g, dmat);
     const counterY = 85 + TOP_HEIGHT;

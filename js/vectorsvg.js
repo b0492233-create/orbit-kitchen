@@ -6,20 +6,44 @@ const SYM_COLOR = { socket: '#c0392b', water: '#1f6fb2', gas: '#c9a227', switch:
 const SYM_LABEL = { socket: 'كهرباء', water: 'مياه', gas: 'غاز', switch: 'مفتاح' };
 
 // مفتاح الألوان (legend) — بيتحط أسفل الورقة في إطار العنوان
+// رمز مختلف لكل نوع جهاز — شكل مش لون بس، عشان يتفرق في الأبيض والأسود
+function decorGlyph(def) {
+  const c = def.color || '#cfd4da';
+  const st = 'stroke="#243040" stroke-width="0.35"';
+  const inner = {
+    fridge: '<line x1="2.6" y1="0.35" x2="2.6" y2="3.65"/><line x1="2.6" y1="1.9" x2="5.65" y2="1.9"/>',
+    freezer: '<line x1="0.35" y1="1.6" x2="5.65" y2="1.6"/><line x1="3" y1="1.6" x2="3" y2="3.65"/>',
+    ovenBuilt: '<line x1="0.35" y1="1.2" x2="5.65" y2="1.2"/><line x1="0.35" y1="2.4" x2="5.65" y2="2.4"/><line x1="2.6" y1="1.2" x2="2.6" y2="3.65"/>',
+    ovenFree: '<circle cx="3" cy="2.4" r="0.9"/><line x1="0.35" y1="1.2" x2="5.65" y2="1.2"/>',
+    microwave: '<line x1="0.35" y1="1.4" x2="5.65" y2="1.4"/><line x1="1.2" y1="1.4" x2="4.8" y2="3.65"/>',
+    dishwasher: '<circle cx="1.4" cy="2.5" r="0.42"/><circle cx="3" cy="2.5" r="0.42"/><circle cx="4.6" cy="2.5" r="0.42"/><line x1="0.35" y1="1.3" x2="5.65" y2="1.3"/>',
+    washer: '<circle cx="3" cy="2.4" r="1.05"/><line x1="0.35" y1="1.15" x2="5.65" y2="1.15"/>',
+    heater: '<path d="M1.3 1.6 q0.9 0.6 0 1.2 q-0.9 0.6 0 1.2"/><path d="M4.7 1.6 q-0.9 0.6 0 1.2 q0.9 0.6 0 1.2"/>',
+    hood: '<path d="M1.2 0.5 L4.8 0.5 L5.6 3.5 L0.4 3.5 Z"/>',
+    sink: '<rect x="1" y="1.1" width="4" height="1.8" rx="0.3"/>',
+    hob: '<circle cx="1.7" cy="1.4" r="0.5"/><circle cx="4.3" cy="1.4" r="0.5"/><circle cx="1.7" cy="2.9" r="0.5"/><circle cx="4.3" cy="2.9" r="0.5"/>',
+    table: '<line x1="0.4" y1="2" x2="5.6" y2="2"/><line x1="1" y1="2" x2="1" y2="3.6"/><line x1="5" y1="2" x2="5" y2="3.6"/>',
+    chair: '<rect x="1.2" y="1.4" width="3.6" height="1.2" rx="0.3"/><line x1="1.2" y1="2.6" x2="1.2" y2="3.5"/><line x1="4.8" y1="2.6" x2="4.8" y2="3.5"/>',
+    radiator: '<line x1="1" y1="0.7" x2="1" y2="3.3"/><line x1="2.2" y1="0.7" x2="2.2" y2="3.3"/><line x1="3.4" y1="0.7" x2="3.4" y2="3.3"/><line x1="4.6" y1="0.7" x2="4.6" y2="3.3"/>',
+  }[def.key] || '<line x1="0.6" y1="3.2" x2="5.4" y2="0.8"/>';
+  return `<svg width="6mm" height="4mm" viewBox="0 0 6 4" style="vertical-align:middle"><rect x="0.2" y="0.2" width="5.6" height="3.6" fill="${c}" fill-opacity="0.85" ${st}/>${inner.replace(/<(line|circle|path|rect)/g, m => m.replace(/stroke/g,'stroke'))}</svg>`;
+}
+
+// مفتاح الألوان (legend) — بيتحط أسفل الورقة في إطار العنوان
 export function legendHTML(project, lang) {
   const items = Object.keys(SYM_COLOR).map(t =>
     `<span style="display:inline-flex;align-items:center;gap:3px;margin-inline-end:8px"><span style="width:4mm;height:4mm;border:0.35mm solid ${SYM_COLOR[t]};background:#fff;border-radius:50%;display:inline-block;position:relative"><span style="position:absolute;inset:1.1mm;background:${SYM_COLOR[t]};border-radius:50%;display:block"></span></span><span style="font-size:8pt;color:#222">${SYM_LABEL[t]}</span></span>`).join('');
-  // رموز الأجهزة والقطع المستخدمة في المشروع
   const used = new Map();
   for (const d of (project && project.decor) || []) {
-    const def = DECOR[d.type];
+    const def = decorDef(d);
     if (!def) continue;
     used.set(d.type, def);
   }
   const decItems = [...used.values()].map(def =>
-    `<span style="display:inline-flex;align-items:center;gap:3px;margin-inline-end:8px"><span style="width:4mm;height:3mm;border:0.35mm solid #5b6470;background:${def.color};display:inline-block"></span><span style="font-size:8pt;color:#222">${def.label}</span></span>`).join('');
-  return `<div style="margin-top:1.2mm;display:flex;flex-wrap:wrap;align-items:center">${items}</div>`
-    + (decItems ? `<div style="margin-top:1mm;display:flex;flex-wrap:wrap;align-items:center"><span style="font-size:8pt;color:#444;margin-inline-end:6px">الأجهزة والقطع:</span>${decItems}</div>` : '');
+    `<span style="display:inline-flex;align-items:center;gap:3px;margin:0 0 0.8mm 0;min-width:30mm;white-space:nowrap">${decorGlyph(def)}<span style="font-size:8.5pt;color:#111">${def.label}</span></span>`).join('');
+  const row1 = `<div style="margin-top:1.2mm;display:flex;flex-wrap:wrap;align-items:center"><span style="font-size:8.5pt;color:#444;margin-inline-end:6px">الرموز:</span>${items}</div>`;
+  const row2 = decItems ? `<div style="margin-top:1mm;display:flex;flex-wrap:wrap;align-items:center"><span style="font-size:8.5pt;color:#444;margin-inline-end:6px">الأجهزة والقطع:</span>${decItems}</div>` : '';
+  return row1 + row2;
 }
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -77,6 +101,7 @@ export function planSVG(project, geo, { paper, scale, lang }) {
     }
   }
   // الديكور
+  let labelStep = 0;
   for (const d of (project.decor || [])) {
     const def = decorDef(d); const wall = geo.walls.find(x => x.id === d.wallId);
     if (!def || !wall) continue;
@@ -84,8 +109,11 @@ export function planSVG(project, geo, { paper, scale, lang }) {
     const lblTxt = def.label || '';
     const fsFit = Math.min(3.0 / k, (def.w * 0.9) / Math.max(3, lblTxt.length * 0.62));
     const fsLbl = fsFit.toFixed(2);
+    const fsMin = 1.35 / k;              // أصغر حجم مقروء على الورق
+    const fsUse = Math.max(fsMin, fsFit);
+    const fitsInside = fsUse <= fsFit + 1e-6;
     parts.push(`<g transform="translate(${(c.x - bb.minX + margin).toFixed(2)} ${(c.y - bb.minY + margin).toFixed(2)}) rotate(${Number(d.rot) || 0})"><rect x="${-def.w / 2}" y="${-def.d / 2}" width="${def.w}" height="${def.d}" fill="${def.color || '#cfd4da'}" fill-opacity="0.92" stroke="#5b6470" stroke-width="0.5"/>`
-      + (def.w > 22 ? `<text x="0" y="${(Number(fsLbl) * 0.36).toFixed(2)}" font-size="${fsLbl}" text-anchor="middle" fill="#243040">${esc(lblTxt)}</text>` : '')
+      + `<text x="0" y="${(fsUse * 0.36).toFixed(2)}" font-size="${fsUse.toFixed(2)}" text-anchor="middle" fill="#243040">${esc(lblTxt)}</text>`
       + `</g>`);
   }
   // رموز كهرباء/سباكة/غاز — ألوان متمايزة
@@ -148,7 +176,7 @@ export function planSVG(project, geo, { paper, scale, lang }) {
   return { svg, drawWmm, drawHmm };
 }
 
-export function elevationSVG(project, geo, wall, { paper, scale }) {
+export function elevationSVG(project, geo, wall, { paper, scale, label }) {
   const k = 10 / scale;
   const H = project.room.height || 270;
   const margin = 14;
@@ -203,6 +231,8 @@ export function elevationSVG(project, geo, wall, { paper, scale }) {
     const h = u.type === 'wall' ? (TYPES[u.type] ? TYPES[u.type].height : 145) : (Number(u.height) || (TYPES[u.type] ? TYPES[u.type].height : 90));
     parts.push(`<text x="${(u.offset + u.width / 2 + margin).toFixed(2)}" y="${(Number(Y(yB + h)) - fsSm * 0.5).toFixed(2)}" font-size="${fsSm.toFixed(2)}" text-anchor="middle" fill="#33415c" stroke="#fff" stroke-width="${(0.45 / k).toFixed(2)}" paint-order="stroke">${Math.round(u.width)}</text>`);
   }
+  const wallName = label || (wall && wall.name) || '';
+  if (wallName) parts.push(`<text x="${margin.toFixed(2)}" y="${(margin - 6).toFixed(2)}" font-size="${(4.2 / k).toFixed(2)}" font-weight="700" fill="#243040">${esc(wallName)} — طول ${Math.round(wall.len)} سم</text>`);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${drawWmm.toFixed(1)}mm" height="${drawHmm.toFixed(1)}mm" viewBox="${(-padL).toFixed(1)} 0 ${viewW.toFixed(1)} ${viewH.toFixed(1)}" style="display:block">
   <rect x="${(-padL).toFixed(1)}" y="0" width="100%" height="100%" fill="#fff"/>
   <g font-family="system-ui,sans-serif">${parts.join('\n')}</g>
