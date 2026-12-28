@@ -9,6 +9,7 @@ import { toDisplay, toCm, fmtLen, fmtArea as fmtAreaU } from './units.js';
 import { drawerCount, drawerRows, drawerBand, equalHeights, DRAWER_MAX } from './drawers.js';
 import { unitPanels, projectPanels, panelsSummary, edgeText, edgeBandTotals, panelList, MATERIALS, FINISHES, TH } from './panels.js';
 import { nestGroups, packBest, SHEETS } from './nesting.js';
+import { listOffcuts, addOffcut, removeOffcut, clearOffcuts, leftoversFromSheets, consumeOffcuts } from './offcuts.js';
 import { projectHardware, unitHardware, hingePositions, unitDrilling, DRILL } from './hardware.js';
 import { setLang, observeDom, currentLanguage } from './i18n.js';
 import * as store from './storage.js';
@@ -1924,10 +1925,13 @@ function moreMenu() {
       <button id="mUndo">تراجع عن آخر تعديل</button>
       <button id="mHome">الشاشة الرئيسية</button>
       <button id="mCrm">حالة العميل وعروض السعر</button>
+      <button id="mOffcuts">مخزون بواقي الألواح</button>
       <button id="mAbout">${isEn() ? 'About' : 'عن البرنامج'}</button>
     </div>
     <div class="modal-actions"><button class="btn ghost" id="mClose">إغلاق</button></div>`);
   $('#mClose').addEventListener('click', closeModal);
+  const mOff = $('#mOffcuts');
+  if (mOff) mOff.addEventListener('click', () => { closeModal(); offcutsModal(); });
   const mCrm = $('#mCrm');
   if (mCrm) mCrm.addEventListener('click', () => { closeModal(); crmModal(); });
   const mHome = $('#mHome');
@@ -2469,6 +2473,7 @@ const DOCS = {
   hardware: { title: 'الاكسسوار والحفر (A4)', build: hardwarePage },
   labels: { title: 'ليبلات الألواح (A4)', build: labelsPage },
   crm: { title: 'سجل عروض السعر وحالة العميل', build: crmPage },
+  offcuts: { title: 'تقرير بواقي الألواح', build: offcutsPage },
 };
 
 function printDoc(kind) {
@@ -2595,7 +2600,8 @@ function nestingPage() {
   const p = state.project;
   const groups = projectPanels(p);
   const sheet = SHEETS[0];
-  const res = nestGroups(groups, sheet);
+  const nestO = nestWithOffcuts(p, sheet);
+  const res = nestO.groups;
   const alt = nestGroups(groups, SHEETS[1]);
   // أفضل مقاس لكل مادة على حدة (أقل مساحة ألواح = أقل تكلفة)
   const bestPer = res.map((g, i) => {
@@ -2608,7 +2614,7 @@ function nestingPage() {
       pick: useB ? SHEETS[1].label : SHEETS[0].label,
       sheets: useB ? a.sheetCount : g.sheetCount,
       used: g.usedArea,
-      area: (useB ? areaB : areaA) / 100,
+      area: (useB ? areaB : areaA) / 10000,
     };
   });
   const bestTotal = bestPer.reduce((x, b) => ({ sheets: x.sheets + b.sheets, used: x.used + b.used, area: x.area + b.area }), { sheets: 0, used: 0, area: 0 });
@@ -2653,7 +2659,8 @@ function nestingPage() {
     </table>
     <div style="font-size:8.5pt;margin-bottom:1mm"><b>لو غيّرنا مقاس اللوح إلى ${SHEETS[1].label}:</b> ${altTotals.sheets} لوح · استغلال ${Math.round(altTotals.used / altTotals.area * 1000) / 10}% · هالك ${pct(altTotals.used, altTotals.area)}% · مساحة ألواح ${Math.round(altTotals.area * 100) / 100} م² (${totals.sheets > altTotals.sheets ? 'أوفر بـ' + (totals.sheets - altTotals.sheets) + ' لوح' : 'مش أوفر'})</div>
     <div style="font-size:8.5pt;margin-bottom:2mm"><b>الأنسب لكل مادة:</b> ${bestPer.map((b) => `${b.mat} ${b.thk * 10}مم → ${b.pick} (${b.sheets} لوح)`).join(' · ')} — <b>الإجمالي بأفضل مقاس: ${bestTotal.sheets} لوح · استغلال ${bestUsePct}% · ${Math.round(bestTotal.area * 100) / 100} م²</b></div>
-    <div style="font-size:8pt;color:#555;margin-bottom:3mm">الترتيب: أسفل-يسار (skyline) · فاصل قص ٦ مم · اتجاه العرق محترم (القطع اللي عليها عرق مابتتلفّش)</div>
+    <div style="font-size:8.5pt;margin-bottom:1mm">${nestO.usedOffcuts.length ? `<b>بواقي مستخدمة: ${nestO.usedOffcuts.length}</b> · وفر ${nestO.savedArea} م² قبل فتح لوح جديد` : 'مفيش بواقي في المخزون مطابقة — كل القطع على ألواح جديدة'}</div>
+    <div style="font-size:8pt;color:#555;margin-bottom:3mm">٣ استراتيجيات (skyline/shelf/maxrects) × ٤ ترتيبات × اتجاه العرق · كيرف ٣ مم · تشذيب ٥ مم · العرق محترم</div>
     ${sheetsHTML}
     <div style="font-size:8pt;color:#555;margin-top:3mm">راجع اتجاه العرق والتشطيب قبل القص · الهالك محسوب على مساحة اللوح كاملة</div>
   </div>`;
@@ -3003,6 +3010,110 @@ function crmPage() {
       <tbody>${rows || '<tr><td colspan="6">مفيش نسخ محفوظة</td></tr>'}</tbody>
     </table>
     <div style="font-size:7.5pt;color:#555;margin-top:4mm">النسخة بتتحفظ بالإجمالي وقت الحفظ · الفرق محسوب عن النسخة اللي قبلها</div>
+  </div>`;
+}
+
+
+// ——— رصّ مع استخدام البواقي أولًا ———
+function nestWithOffcuts(project, sheet) {
+  const { rows } = panelList(project);
+  const byKey = new Map();
+  for (const r of rows) {
+    const k = `${r.mat}|${r.thk}`;
+    if (!byKey.has(k)) byKey.set(k, []);
+    byKey.get(k).push(r);
+  }
+  const out = [];
+  let savedArea = 0;
+  const usedOffcuts = [];
+  for (const [k, parts] of byKey) {
+    const [mat, thk] = k.split('|');
+    const cons = consumeOffcuts(parts, mat, Number(thk));
+    savedArea += cons.savedArea;
+    usedOffcuts.push(...cons.used);
+    const best = packBest(cons.rest, sheet, {});
+    out.push({ key: k, mat, thk: Number(thk), ...best, usedOffcuts: cons.used, savedArea: cons.savedArea });
+  }
+  return { groups: out, savedArea: Math.round(savedArea * 100) / 100, usedOffcuts };
+}
+
+// مخزون البواقي: عرض/إضافة/حذف + توليد من القص الحالي
+function offcutsModal() {
+  const render = () => {
+    const list = listOffcuts().sort((a, b) => b.len * b.wid - a.len * a.wid);
+    const rows = list.map((o) => `<tr>
+      <td>${escapeHtml(o.mat)}</td><td class="c">${o.thk * 10} مم</td>
+      <td class="c">${o.len} × ${o.wid}</td>
+      <td class="c">${Math.round(o.len * o.wid / 100) / 100}</td>
+      <td>${escapeHtml(o.from || '')}</td><td class="c">${escapeHtml(o.date || '')}</td>
+      <td class="c"><button class="mini" data-odel="${o.id}">حذف</button></td>
+    </tr>`).join('');
+    const area = list.reduce((a, o) => a + (o.len * o.wid) / 10000, 0);
+    openModal(`
+      <h3>مخزون بواقي الألواح</h3>
+      <p class="hintline">البرنامج بيستخدم البواقي دي قبل ما يفتح لوح جديد — ${list.length} بقية · ${Math.round(area * 100) / 100} م²</p>
+      <table class="qtable">
+        <thead><tr><th>المادة</th><th>السماكة</th><th>المقاس (سم)</th><th>المساحة (م²)</th><th>من مشروع</th><th>التاريخ</th><th></th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="7">المخزون فاضي</td></tr>'}</tbody>
+      </table>
+      <div class="grid2" style="margin-top:10px">
+        <label class="field"><span>المادة</span><input type="text" id="offMat" value="MDF"></label>
+        <label class="field"><span>السماكة (مم)</span><select id="offThk"><option value="1.8">١٨</option><option value="1.2">١٢</option><option value="0.6">٦</option><option value="0.3">٣</option></select></label>
+        <label class="field"><span>الطول (سم)</span><input type="number" id="offLen" value="120"></label>
+        <label class="field"><span>العرض (سم)</span><input type="number" id="offWid" value="60"></label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="offAdd">إضافة بقية</button>
+        <button class="btn primary" id="offGen">احفظ بواقي القص الحالي</button>
+        <button class="btn ghost" id="offClose">إغلاق</button>
+      </div>`);
+    $('#offClose').addEventListener('click', closeModal);
+    $('#offAdd').addEventListener('click', () => {
+      addOffcut({ mat: $('#offMat').value.trim() || 'MDF', thk: Number($('#offThk').value) || 1.8, len: Number($('#offLen').value) || 0, wid: Number($('#offWid').value) || 0, from: 'إدخال يدوي' });
+      toast('البقية اتضافت');
+      render();
+    });
+    $('#offGen').addEventListener('click', () => {
+      const { groups } = nestWithOffcuts(state.project, SHEETS[0]);
+      let n = 0;
+      for (const g of groups) {
+        const gen = leftoversFromSheets(g.sheets, g.mat, g.thk);
+        for (const o of gen) { addOffcut({ ...o, from: state.project.name || 'مشروع' }); n += 1; }
+      }
+      toast(`اتحفظ ${n} بقية في المخزون`);
+      render();
+    });
+    document.querySelectorAll('[data-odel]').forEach((b) => b.addEventListener('click', () => { removeOffcut(b.dataset.odel); render(); }));
+  };
+  render();
+}
+
+// مستند تقرير البواقي
+function offcutsPage() {
+  const p = state.project;
+  const { groups, savedArea, usedOffcuts } = nestWithOffcuts(p, SHEETS[0]);
+  const generated = [];
+  for (const g of groups) for (const o of leftoversFromSheets(g.sheets, g.mat, g.thk)) generated.push(o);
+  const balance = listOffcuts();
+  const balArea = balance.reduce((a, o) => a + (o.len * o.wid) / 10000, 0);
+  const genArea = generated.reduce((a, o) => a + (o.len * o.wid) / 10000, 0);
+  const rowsUsed = usedOffcuts.map((u) => `<tr><td>${escapeHtml(u.offcut.mat)}</td><td class="c">${u.offcut.thk * 10} مم</td><td class="c">${u.offcut.len} × ${u.offcut.wid}</td><td>${escapeHtml(u.part.code || '')} ${escapeHtml(u.part.name || '')}</td><td class="c">${Math.round(u.area * 100) / 100}</td></tr>`).join('');
+  const rowsGen = generated.map((o) => `<tr><td>${escapeHtml(o.mat)}</td><td class="c">${o.thk * 10} مم</td><td class="c">${o.len} × ${o.wid}</td><td class="c">${Math.round(o.len * o.wid / 100) / 100}</td></tr>`).join('');
+  const rowsBal = balance.map((o) => `<tr><td>${escapeHtml(o.mat)}</td><td class="c">${o.thk * 10} مم</td><td class="c">${o.len} × ${o.wid}</td><td class="c">${Math.round(o.len * o.wid / 100) / 100}</td><td>${escapeHtml(o.from || '')}</td></tr>`).join('');
+  return `<div style="width:210mm;min-height:297mm;background:#fff;padding:9mm;box-sizing:border-box;font:9pt system-ui,sans-serif;color:#1b1b1b">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.5mm solid #333;padding-bottom:2mm;margin-bottom:2.5mm">
+      <div style="font-weight:700;font-size:14pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
+      <div style="font-size:9pt">${new Date().toLocaleDateString('ar-EG')}</div>
+    </div>
+    <div style="font-weight:700;font-size:12pt;margin-bottom:2mm">تقرير بواقي الألواح</div>
+    <div style="font-size:8.5pt;margin-bottom:3mm">المشروع: ${escapeHtml(p.name || 'مشروع')} · بواقي مستخدمة: ${usedOffcuts.length} (وفر ${savedArea} م²) · بواقي مولّدة: ${generated.length} (${Math.round(genArea * 100) / 100} م²) · رصيد المخزون: ${balance.length} بقية (${Math.round(balArea * 100) / 100} م²)</div>
+    <div style="font-weight:700;font-size:10pt;margin:2mm 0 1mm">١) بواقي اتستخدمت قبل فتح لوح جديد</div>
+    <table style="width:100%;border-collapse:collapse;font-size:8.5pt"><thead><tr><th>المادة</th><th>السماكة</th><th>المقاس</th><th>القطعة</th><th>المساحة (م²)</th></tr></thead><tbody>${rowsUsed || '<tr><td colspan="5">مفيش بواقي مستخدمة</td></tr>'}</tbody></table>
+    <div style="font-weight:700;font-size:10pt;margin:4mm 0 1mm">٢) بواقي هتتولد من القص الحالي</div>
+    <table style="width:100%;border-collapse:collapse;font-size:8.5pt"><thead><tr><th>المادة</th><th>السماكة</th><th>المقاس</th><th>المساحة (م²)</th></tr></thead><tbody>${rowsGen || '<tr><td colspan="4">مفيش</td></tr>'}</tbody></table>
+    <div style="font-weight:700;font-size:10pt;margin:4mm 0 1mm">٣) رصيد المخزون الحالي</div>
+    <table style="width:100%;border-collapse:collapse;font-size:8.5pt"><thead><tr><th>المادة</th><th>السماكة</th><th>المقاس</th><th>المساحة (م²)</th><th>من مشروع</th></tr></thead><tbody>${rowsBal || '<tr><td colspan="5">المخزون فاضي</td></tr>'}</tbody></table>
+    <div style="font-size:7.5pt;color:#555;margin-top:4mm">أقل بقية مفيدة ٢٠×٢٠ سم · البواقي بتتحفظ من زرار «احفظ بواقي القص الحالي» في شاشة مخزون البواقي</div>
   </div>`;
 }
 
