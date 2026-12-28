@@ -10,6 +10,7 @@ import { drawerCount, drawerRows, drawerBand, equalHeights, DRAWER_MAX } from '.
 import { unitPanels, projectPanels, panelsSummary, edgeText, edgeBandTotals, panelList, MATERIALS, FINISHES, TH } from './panels.js';
 import { nestGroups, packBest, SHEETS } from './nesting.js';
 import { listOffcuts, addOffcut, removeOffcut, clearOffcuts, leftoversFromSheets, consumeOffcuts } from './offcuts.js';
+import { getWorkshop, resetWorkshop, SHEET_SIZES, ASSEMBLY, sheetOf } from './workshop.js';
 import { projectHardware, unitHardware, hingePositions, unitDrilling, DRILL } from './hardware.js';
 import { setLang, observeDom, currentLanguage } from './i18n.js';
 import * as store from './storage.js';
@@ -1926,10 +1927,13 @@ function moreMenu() {
       <button id="mHome">الشاشة الرئيسية</button>
       <button id="mCrm">حالة العميل وعروض السعر</button>
       <button id="mOffcuts">مخزون بواقي الألواح</button>
+      <button id="mWorkshop">قواعد الورشة</button>
       <button id="mAbout">${isEn() ? 'About' : 'عن البرنامج'}</button>
     </div>
     <div class="modal-actions"><button class="btn ghost" id="mClose">إغلاق</button></div>`);
   $('#mClose').addEventListener('click', closeModal);
+  const mWs = $('#mWorkshop');
+  if (mWs) mWs.addEventListener('click', () => { closeModal(); workshopModal(); });
   const mOff = $('#mOffcuts');
   if (mOff) mOff.addEventListener('click', () => { closeModal(); offcutsModal(); });
   const mCrm = $('#mCrm');
@@ -2599,7 +2603,8 @@ function panelsPage() {
 function nestingPage() {
   const p = state.project;
   const groups = projectPanels(p);
-  const sheet = SHEETS[0];
+  const WS = getWorkshop(p);
+  const sheet = sheetOf(WS, 'body');
   const nestO = nestWithOffcuts(p, sheet);
   const res = nestO.groups;
   const alt = nestGroups(groups, SHEETS[1]);
@@ -2701,7 +2706,7 @@ function hardwarePage() {
   // مواضع المفصلات لأول ٣ وحدات فيها أبواب
   const hingeRows = rows.filter((r) => r.hinges).slice(0, 6).map((r, i) => {
     const h = Math.round((r.unit.height || 85) - 0.3);
-    return `<tr><td class="c">U${String(rows.indexOf(r) + 1).padStart(2, '0')}</td><td class="c">${h}</td><td class="c">${r.hinges}</td><td class="c">${hingePositions(h).map((x) => Math.round(x)).join(' · ')}</td></tr>`;
+    return `<tr><td class="c">U${String(rows.indexOf(r) + 1).padStart(2, '0')}</td><td class="c">${h}</td><td class="c">${r.hinges}</td><td class="c">${hingePositions(h, p).map((x) => Math.round(x)).join(' · ')}</td></tr>`;
   }).join('');
 
   // جدول الحفر: كبسات المفصلات وثقوب المسارات لكل وحدة
@@ -2745,7 +2750,7 @@ function hardwarePage() {
       <thead><tr><th>الوحدة</th><th>القطعة</th><th>الارتفاع (سم)</th><th>المواضع</th><th>الحفر</th></tr></thead>
       <tbody>${drillRows.join('') || '<tr><td colspan="5">مفيش أبواب ولا أدراج</td></tr>'}</tbody>
     </table>
-    <div style="font-size:7.5pt;color:#555;margin-top:1.5mm">كونفرماتيك ${DRILL.confirmat.dia}×${DRILL.confirmat.len} مم: ${DRILL.confirmat.perJoint} في كل وصلة، على ${DRILL.confirmat.fromEnds} مم من الأطراف.</div>
+    <div style="font-size:7.5pt;color:#555;margin-top:1.5mm">${(() => { const ws = getWorkshop(p); return ws.assembly === 'confirmat' ? `كونفرماتيك ${ws.confirmat.dia}×${ws.confirmat.len} مم: ${ws.confirmat.perJoint} في كل وصلة، على ${ws.confirmat.fromEnds} مم من الأطراف.` : (ws.assembly === 'cam' ? 'تجميع كام وقفل: كام ١٥ مم + قفل ٥ مم في كل وصلة.' : 'تجميع خشب ومسامير: مسامير ٤×٥٠ مم + غراء.'); })()}</div>
     <div style="font-size:7.5pt;color:#555;margin-top:4mm">قاعدة المفصلات: حتى ٩٠ سم = ٢ · حتى ١٦٠ = ٣ · حتى ٢٠٠ = ٤ · أعلى من كده = ٥. المسارات زوج لكل درج. الحوامل ٤ لكل رف.</div>
     <style>
       table thead th{border-bottom:0.4mm solid #333;padding:1.2mm 1mm;text-align:right;font-size:8pt;background:#faf8f4}
@@ -3015,7 +3020,10 @@ function crmPage() {
 
 
 // ——— رصّ مع استخدام البواقي أولًا ———
-function nestWithOffcuts(project, sheet) {
+function nestWithOffcuts(project, sheetIn) {
+  const WS = getWorkshop(project);
+  const sheet = sheetIn || sheetOf(WS, 'body');
+  const opt = { kerf: WS.kerf, trim: WS.trim };
   const { rows } = panelList(project);
   const byKey = new Map();
   for (const r of rows) {
@@ -3031,7 +3039,7 @@ function nestWithOffcuts(project, sheet) {
     const cons = consumeOffcuts(parts, mat, Number(thk));
     savedArea += cons.savedArea;
     usedOffcuts.push(...cons.used);
-    const best = packBest(cons.rest, sheet, {});
+    const best = packBest(cons.rest, sheet, opt);
     out.push({ key: k, mat, thk: Number(thk), ...best, usedOffcuts: cons.used, savedArea: cons.savedArea });
   }
   return { groups: out, savedArea: Math.round(savedArea * 100) / 100, usedOffcuts };
@@ -3115,6 +3123,114 @@ function offcutsPage() {
     <table style="width:100%;border-collapse:collapse;font-size:8.5pt"><thead><tr><th>المادة</th><th>السماكة</th><th>المقاس</th><th>المساحة (م²)</th><th>من مشروع</th></tr></thead><tbody>${rowsBal || '<tr><td colspan="5">المخزون فاضي</td></tr>'}</tbody></table>
     <div style="font-size:7.5pt;color:#555;margin-top:4mm">أقل بقية مفيدة ٢٠×٢٠ سم · البواقي بتتحفظ من زرار «احفظ بواقي القص الحالي» في شاشة مخزون البواقي</div>
   </div>`;
+}
+
+
+// ——— شاشة قواعد الورشة: كل أرقام التصنيع في مكان واحد ———
+function workshopModal() {
+  const p = state.project;
+  const w = getWorkshop(p);
+  const bandH = (i) => (w.hinge.table[i] ? w.hinge.table[i].count : [2, 3, 4, 5][i]);
+  const bandD = (i) => (w.slide.lenByDepth[i] ? w.slide.lenByDepth[i].len : [35, 45, 50][i]);
+  const save = () => {
+    p.settings = p.settings || {};
+    p.settings.workshop = w;
+    state.dirty = true;
+  };
+  const num = (id, val, step = 1) => `<input type="number" id="${id}" value="${val}" step="${step}" inputmode="numeric">`;
+  openModal(`
+    <h3>قواعد الورشة</h3>
+    <p class="hintline">الأرقام دي بتحكم قائمة الألواح والحفر والرصّ — محفوظة مع المشروع</p>
+    <div class="br-section">
+      <h4>١) السماكات ومقاسات الخام</h4>
+      <div class="grid2">
+        <label class="field"><span>سماكة الجسم (مم)</span>${num('wsBody', w.thk.body)}</label>
+        <label class="field"><span>سماكة الواجهات (مم)</span>${num('wsFront', w.thk.front)}</label>
+        <label class="field"><span>سماكة الظهر (مم)</span>${num('wsBack', w.thk.back)}</label>
+        <label class="field"><span>سماكة الدرج (مم)</span>${num('wsDrawer', w.thk.drawer)}</label>
+        <label class="field"><span>مقاس لوح الجسم</span><select id="wsSheetBody">${SHEET_SIZES.map((x) => `<option value="${x.key}"${w.sheet.body === x.key ? ' selected' : ''}>${x.label}</option>`).join('')}</select></label>
+        <label class="field"><span>مقاس لوح الظهر</span><select id="wsSheetBack">${SHEET_SIZES.map((x) => `<option value="${x.key}"${w.sheet.back === x.key ? ' selected' : ''}>${x.label}</option>`).join('')}</select></label>
+        <label class="field"><span>كيرف القص (سم)</span>${num('wsKerf', w.kerf, 0.1)}</label>
+        <label class="field"><span>تشذيب الحواف (سم)</span>${num('wsTrim', w.trim, 0.1)}</label>
+      </div>
+    </div>
+    <div class="br-section">
+      <h4>٢) المفصلات</h4>
+      <div class="grid2">
+        <label class="field"><span>قطر الكبس (مم)</span>${num('wsHingeDia', w.hinge.dia)}</label>
+        <label class="field"><span>من حرف الضلفة (مم)</span>${num('wsHingeEdge', w.hinge.edge, 0.5)}</label>
+        <label class="field"><span>عمق الكبس (مم)</span>${num('wsHingeDepth', w.hinge.depth)}</label>
+        <label class="field"><span>من وش الضلفة (مم)</span>${num('wsHingeFace', w.hinge.fromFace, 0.5)}</label>
+      </div>
+      <div class="grid2" style="margin-top:6px">
+        <label class="field"><span>عدد المفصلات حتى ٩٠ سم</span>${num('wsH90', bandH(0))}</label>
+        <label class="field"><span>حتى ١٦٠ سم</span>${num('wsH160', bandH(1))}</label>
+        <label class="field"><span>حتى ٢٠٠ سم</span>${num('wsH200', bandH(2))}</label>
+        <label class="field"><span>أعلى من ٢٠٠ سم</span>${num('wsH999', bandH(3))}</label>
+      </div>
+    </div>
+    <div class="br-section">
+      <h4>٣) المسارات</h4>
+      <div class="grid2">
+        <label class="field"><span>من قاع الدرج (مم)</span>${num('wsSlideUp', w.slide.fromBottom)}</label>
+        <label class="field"><span>من المقدمة والخلف (مم)</span>${num('wsSlideEnds', w.slide.fromFront)}</label>
+        <label class="field"><span>مسار عمق ≤ ٤٥ سم</span>${num('wsS45', bandD(0))}</label>
+        <label class="field"><span>عمق ≤ ٥٥ سم</span>${num('wsS55', bandD(1))}</label>
+        <label class="field"><span>عمق أكبر</span>${num('wsS99', bandD(2))}</label>
+      </div>
+    </div>
+    <div class="br-section">
+      <h4>٤) طريقة التجميع والكونفرماتيك</h4>
+      <div class="grid2">
+        <label class="field"><span>طريقة التجميع</span><select id="wsAsm">${ASSEMBLY.map((a) => `<option value="${a.key}"${w.assembly === a.key ? ' selected' : ''}>${a.label}</option>`).join('')}</select></label>
+        <label class="field"><span>قطر الكونفرماتيك (مم)</span>${num('wsConfDia', w.confirmat.dia)}</label>
+        <label class="field"><span>طوله (مم)</span>${num('wsConfLen', w.confirmat.len)}</label>
+        <label class="field"><span>من الأطراف (مم)</span>${num('wsConfEnds', w.confirmat.fromEnds)}</label>
+        <label class="field"><span>عدد في الوصلة</span>${num('wsConfPer', w.confirmat.perJoint)}</label>
+      </div>
+    </div>
+    <div class="br-section">
+      <h4>٥) شريط الحواف</h4>
+      <div class="grid2">
+        <label class="field"><span>سماكة الشريط (مم)</span>${num('wsTape', w.edge.tape, 0.1)}</label>
+        <label class="field"><span>زيادة الشريط (مم)</span>${num('wsOver', w.edge.overhang, 0.1)}</label>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="wsReset">استرجاع الافتراضي</button>
+      <button class="btn primary" id="wsDone">تم</button>
+    </div>`);
+  const bind = (id, fn) => { const el = $('#' + id); if (el) el.addEventListener('change', () => { fn(el.value); save(); }); };
+  bind('wsBody', (v) => { w.thk.body = Number(v) || 18; });
+  bind('wsFront', (v) => { w.thk.front = Number(v) || 18; });
+  bind('wsBack', (v) => { w.thk.back = Number(v) || 6; });
+  bind('wsDrawer', (v) => { w.thk.drawer = Number(v) || 12; });
+  bind('wsSheetBody', (v) => { w.sheet.body = v; });
+  bind('wsSheetBack', (v) => { w.sheet.back = v; });
+  bind('wsKerf', (v) => { w.kerf = Number(v) || 0.3; });
+  bind('wsTrim', (v) => { w.trim = Number(v) || 0.5; });
+  bind('wsHingeDia', (v) => { w.hinge.dia = Number(v) || 35; });
+  bind('wsHingeEdge', (v) => { w.hinge.edge = Number(v) || 22.5; });
+  bind('wsHingeDepth', (v) => { w.hinge.depth = Number(v) || 13; });
+  bind('wsHingeFace', (v) => { w.hinge.fromFace = Number(v) || 3; });
+  bind('wsH90', (v) => { w.hinge.table[0].count = Number(v) || 2; });
+  bind('wsH160', (v) => { w.hinge.table[1].count = Number(v) || 3; });
+  bind('wsH200', (v) => { w.hinge.table[2].count = Number(v) || 4; });
+  bind('wsH999', (v) => { w.hinge.table[3].count = Number(v) || 5; });
+  bind('wsSlideUp', (v) => { w.slide.fromBottom = Number(v) || 16; });
+  bind('wsSlideEnds', (v) => { w.slide.fromFront = Number(v) || 37; w.slide.fromBack = w.slide.fromFront; });
+  bind('wsS45', (v) => { w.slide.lenByDepth[0].len = Number(v) || 35; });
+  bind('wsS55', (v) => { w.slide.lenByDepth[1].len = Number(v) || 45; });
+  bind('wsS99', (v) => { w.slide.lenByDepth[2].len = Number(v) || 50; });
+  bind('wsAsm', (v) => { w.assembly = v; });
+  bind('wsConfDia', (v) => { w.confirmat.dia = Number(v) || 5; });
+  bind('wsConfLen', (v) => { w.confirmat.len = Number(v) || 50; });
+  bind('wsConfEnds', (v) => { w.confirmat.fromEnds = Number(v) || 37; });
+  bind('wsConfPer', (v) => { w.confirmat.perJoint = Number(v) || 2; });
+  bind('wsTape', (v) => { w.edge.tape = Number(v) || 0.4; });
+  bind('wsOver', (v) => { w.edge.overhang = Number(v) || 0.1; });
+  $('#wsReset').addEventListener('click', () => { resetWorkshop(p); state.dirty = true; toast('رجع للافتراضي'); workshopModal(); });
+  $('#wsDone').addEventListener('click', () => { closeModal(); toast('قواعد الورشة اتحدثت'); });
 }
 
 function cutListPage() {
@@ -3374,6 +3490,8 @@ function settingsModal() {
     if (bthk) bthk.addEventListener('change', () => {
       state.project.settings = state.project.settings || {};
       state.project.settings.backThk = Number(bthk.value) || 6;
+      state.project.settings.workshop = state.project.settings.workshop || {};
+      state.project.settings.workshop.thk = Object.assign({}, (state.project.settings.workshop.thk || {}), { back: Number(bthk.value) || 6 });
       state.dirty = true;
       toast(`سماكة الظهر بقت ${bthk.value} مم — قائمة الألواح والتخطيط هيتحدّثوا`);
     });

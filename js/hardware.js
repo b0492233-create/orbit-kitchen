@@ -2,20 +2,17 @@
 import { TYPES } from './catalog.js';
 import { doorLeaves } from './panels.js';
 import { drawerRows } from './drawers.js';
+import { getWorkshop, hingeCount, slideLen } from './workshop.js';
 
 /** عدد المفصلات حسب ارتفاع الباب (قاعدة صناعة) */
-export function hingeCountFor(doorHeightCm) {
-  const h = Number(doorHeightCm) || 0;
-  if (h <= 90) return 2;
-  if (h <= 160) return 3;
-  if (h <= 200) return 4;
-  return 5;
+export function hingeCountFor(doorHeightCm, project) {
+  return hingeCount(getWorkshop(project || {}), doorHeightCm);
 }
 
 /** مواضع المفصلات على ارتفاع الباب (سم من أسفل الضلفة) */
-export function hingePositions(doorHeightCm) {
+export function hingePositions(doorHeightCm, project) {
   const h = Number(doorHeightCm) || 0;
-  const n = hingeCountFor(h);
+  const n = hingeCountFor(h, project);
   if (n === 2) return [10, h - 10];
   if (n === 3) return [10, Math.round(h / 2), h - 10];
   if (n === 4) return [10, Math.round(h / 3), Math.round((2 * h) / 3), h - 10];
@@ -39,9 +36,9 @@ export function unitHardware(u, project) {
   const positions = [];
   for (const lf of leaves) {
     const doorH = Math.max(10, H - 0.3);
-    const n = hingeCountFor(doorH);
+    const n = hingeCountFor(doorH, project);
     hinges += n;
-    if (!positions.length) positions.push(...hingePositions(doorH));
+    if (!positions.length) positions.push(...hingePositions(doorH, project));
   }
   const slides = drs.length;                      // زوج مسار لكل درج
   const handles = leaves.length + drs.length;     // مقبض لكل ضلفة ولكل درج
@@ -87,6 +84,7 @@ export const DRILL = {
 /** تفاصيل حفر وحدة واحدة: كبسات المفصلات + ثقوب المسارات + الكونفرماتيك */
 export function unitDrilling(u, project) {
   const t = TYPES[u && u.type] || TYPES.base;
+  const w = getWorkshop(project || {});
   const H = num(u && u.height, t.height || 85);
   const D = num(u && u.depth, t.depth || 60);
   const leaves = doorLeaves(u);
@@ -97,25 +95,36 @@ export function unitDrilling(u, project) {
       leaf: i + 1,
       width: lf.w,
       height: Math.round(doorH * 10) / 10,
-      hinges: hingePositions(doorH).map((y) => Math.round(y * 10) / 10),
-      cupFromEdge: DRILL.cupFromEdge,
-      cupFromFace: DRILL.cupFromFace,
-      cupDia: DRILL.cupDia,
-      cupDepth: DRILL.cupDepth,
-      plateHoles: DRILL.plateHoles,
+      hinges: hingePositions(doorH, project).map((y) => Math.round(y * 10) / 10),
+      cupFromEdge: w.hinge.edge,
+      cupFromFace: w.hinge.fromFace,
+      cupDia: w.hinge.dia,
+      cupDepth: w.hinge.depth,
+      plateHoles: 2,
     };
   });
   const drawerRowsD = drs.map((r, i) => ({
     index: i + 1,
     frontH: Math.round(r.h * 10) / 10,
-    slideLen: Math.round(Math.min(D - 4, 50)),
-    holes: DRILL.slideHolesPerSide,
-    fromEnds: DRILL.slideFromEnds,
-    up: DRILL.slideUp,
+    slideLen: slideLen(w, D),
+    holes: 2,
+    fromEnds: w.slide.fromFront,
+    up: w.slide.fromBottom,
   }));
-  const joints = leaves.length || drs.length || true ? [
-    { name: 'جانب × أرضية', count: 2 * DRILL.confirmat.perJoint },
-    { name: 'جانب × سقف/عارضة', count: 2 * DRILL.confirmat.perJoint },
-  ] : [];
-  return { doorRows, drawerRows: drawerRowsD, joints, confirmat: DRILL.confirmat };
+  const asm = w.assembly;
+  const joints = asm === 'confirmat'
+    ? [
+      { name: 'جانب × أرضية', count: 2 * w.confirmat.perJoint, spec: `كونفرماتيك ${w.confirmat.dia}×${w.confirmat.len} مم على ${w.confirmat.fromEnds} مم` },
+      { name: 'جانب × سقف/عارضة', count: 2 * w.confirmat.perJoint, spec: `كونفرماتيك ${w.confirmat.dia}×${w.confirmat.len} مم على ${w.confirmat.fromEnds} مم` },
+    ]
+    : asm === 'cam'
+      ? [
+        { name: 'جانب × أرضية', count: 4, spec: 'كام ١٥ مم + قفل ٥ مم' },
+        { name: 'جانب × سقف/عارضة', count: 4, spec: 'كام ١٥ مم + قفل ٥ مم' },
+      ]
+      : [
+        { name: 'جانب × أرضية', count: 4, spec: 'مسامير خشب ٤×٥٠ مم + غراء' },
+        { name: 'جانب × سقف/عارضة', count: 4, spec: 'مسامير خشب ٤×٥٠ مم + غراء' },
+      ];
+  return { doorRows, drawerRows: drawerRowsD, joints, confirmat: w.confirmat, assembly: asm, hinge: w.hinge, slide: w.slide };
 }
