@@ -1599,7 +1599,7 @@ function bindUI() {
       </div>
       <div class="modal-actions"><button class="btn ghost" id="shotCancel">${isEn() ? 'Cancel' : 'إلغاء'}</button></div>`);
     $('#shotCancel').addEventListener('click', closeModal);
-    $('#modalCard').addEventListener('click', (e) => {
+    bindModalClick( (e) => {
       const b = e.target.closest('[data-shot]');
       if (!b) return;
       const k = Number(b.dataset.shot) || 1;
@@ -1980,7 +1980,7 @@ async function openProjectsModal() {
     const obj = await store.importProject(null);
     if (obj) { obj.id = obj.id || uid(); setProject(obj, true); toast('تم استيراد المشروع'); }
   });
-  $('#modalCard').addEventListener('click', async (e) => {
+  bindModalClick( async (e) => {
     const del = e.target.closest('[data-delproj]');
     if (del) {
       e.stopPropagation();
@@ -3408,6 +3408,18 @@ function cuttingCSV() {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+/**
+ * ربط مستمع واحد للمودال: كل فتح بيشيل مستمع اللي قبله، فمفيش تراكم
+ * (كان كل فتح للمودال بيضيف مستمع جديد → التصدير/الحذف بيتنفذ أكتر من مرة)
+ */
+function bindModalClick(handler) {
+  const card = document.getElementById('modalCard');
+  if (!card) return;
+  if (card.__okClick) card.removeEventListener('click', card.__okClick);
+  card.__okClick = handler;
+  card.addEventListener('click', handler);
+}
+
 function documentsModal() {
   openModal(`
     <h3>المستندات</h3>
@@ -3420,7 +3432,7 @@ function documentsModal() {
     </div>
     <div class="modal-actions"><button class="btn ghost" id="docClose">إغلاق</button></div>`);
   $('#docClose').addEventListener('click', closeModal);
-  $('#modalCard').addEventListener('click', (e) => {
+  bindModalClick( (e) => {
     const ex = e.target.closest('[data-export]');
     if (ex) {
       closeModal();
