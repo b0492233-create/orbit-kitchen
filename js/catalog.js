@@ -40,13 +40,18 @@ export const TYPES = {
     key: 'cornerCarousel', label: 'ركنة كاروسيل', depth: 60, height: 85,
     widths: [90], color: '#c9a074', edge: '#a87d50', corner: true, like: 'base',
   },
+  filler: {
+    key: 'filler', label: 'فيلر (ملء)', depth: 60, height: 85,
+    widths: [2, 3, 4, 5, 8, 10, 12],
+    color: '#d9b48f', edge: '#b98a5f', thin: true,
+  },
   cornerPlinth: {
     key: 'cornerPlinth', label: 'قاعدة ركنة', depth: 60, height: 12,
     widths: [90], color: '#8a7358', edge: '#6f5c46', corner: true, like: 'base',
   },
 };
 
-export const TYPE_ORDER = ['base', 'drawers', 'wall', 'tall'];
+export const TYPE_ORDER = ['base', 'drawers', 'wall', 'tall', 'filler'];
 export const CORNER_ORDER = ['cornerBase', 'cornerWall', 'corner45', 'cornerWall45', 'cornerCarousel', 'cornerPlinth'];
 
 export const LINEARS = {

@@ -829,6 +829,7 @@ function refreshEditor() {
       <label>الحيطة<select data-u="wallId">${p.room.walls.map(w => `<option value="${w.id}"${w.id === sel.wallId ? ' selected' : ''}>${escapeHtml(w.name)}</option>`).join('')}</select></label>
       <label>سعر خاص للوحدة (اختياري)<input type="number" inputmode="numeric" min="0" step="50" value="${Number(sel.price) > 0 ? Math.round(sel.price) : ''}" data-u="price" placeholder="سعر المتر"></label>
       <label>لون الوحدة<input type="color" value="${sel.color || TYPES[sel.type].color}" data-u="color" style="padding:2px;height:38px"></label>
+      <label class="chk"><input type="checkbox" data-u="legs"${sel.legs ? ' checked' : ''}> أرجل قابلة للتعديل (٤ قطع)</label>
     </div>
     <div class="drwrap">
       <div class="drhead"><strong>الأدراج</strong><span>${drawerCount(sel) ? 'الوش متقسم أدراج — بيترسم في الواجهة والـ٣D' : 'باب واحد'}</span></div>
@@ -1388,6 +1389,12 @@ function bindUI() {
         const wall = state.geo.walls.find(w => w.id === u.wallId);
         if (wall) u.offset = Math.min(u.offset, Math.max(0, wall.len - u.width));
         state.wallId = u.wallId;
+      } else if (f === 'legs') {
+        pushHistory();
+        u.legs = !!e.target.checked;
+        state.dirty = true;
+        commit();
+        return;
       } else if (f === 'drawers') {
         pushHistory();
         const n = Math.max(0, Math.min(DRAWER_MAX, Math.round(Number(e.target.value) || 0)));

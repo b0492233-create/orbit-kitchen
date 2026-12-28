@@ -348,6 +348,22 @@ export function open3D(container, project, geo, opts = {}) {
     mesh.position.set(cx, yBase + PLINTH + (h - PLINTH) / 2, -cy);
     mesh.rotation.y = Math.atan2(-wall.dir.y, wall.dir.x) * -1 + (Number(u.rot) || 0) * Math.PI / 180;
     group.add(mesh);
+    // أرجل قابلة للتعديل: ٤ قطع في الأركان تحت الوحدة
+    if (u.legs && !isWallUnit(u)) {
+      if (!M.__leg) M.__leg = new THREE.MeshStandardMaterial({ color: '#2b2b2b', roughness: 0.55, metalness: 0.15 });
+      const legH = 10;
+      const inset = Math.min(6, Math.max(3, w / 6));
+      const insD = Math.min(6, Math.max(3, d / 6));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.0, legH, 10), M.__leg);
+        const lLocal = new THREE.Vector3(sx * (w / 2 - inset), 0, sz * (d / 2 - insD));
+        lLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
+        leg.position.copy(mesh.position).add(lLocal);
+        leg.position.y = yBase + legH / 2;
+        leg.castShadow = true;
+        group.add(leg);
+      }
+    }
     // أرفف داخلية تبان في وضع «من غير واجهات»
     if (!showFronts) {
       const shelfMat = M.wood.clone();

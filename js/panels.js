@@ -104,6 +104,12 @@ export function unitPanels(u, project) {
 
   const push = (o) => out.push(mk({ ...o, mat: o.mat || mat, finish: o.finish !== undefined ? o.finish : finish, note: o.note || cornerNote }));
 
+  // الفيلر: لوح واحد فقط بعرضه وارتفاعه
+  if (type === 'filler') {
+    out.push(mk({ key: 'filler', name: 'فيلر', len: H, wid: W, thk: T, mat, finish, edges: [true, true, true, true], qty: 1, grain: 'v' }));
+    return out.map((x) => applyOverride(x, u));
+  }
+
   // ——— الجسم: جوانب + أرضية + سقف/عارضة + ظهر ———
   push({ key: 'side_l', name: 'جانب', len: D, wid: H, thk: T, edges: [false, false, false, true], qty: 2, grain: 'v' });
   push({ key: 'bottom', name: 'أرضية', len: inner, wid: D - TH.back, thk: T, edges: [true, false, false, false], grain: 'h' });

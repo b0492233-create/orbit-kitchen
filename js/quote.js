@@ -92,10 +92,12 @@ export function computeQuote(project) {
   });
   // ——— أرجل وفيلر كبنود منفصلة ———
   const fittingRows = [];
-  const floorCount = project.units.filter(u => !['wall', 'cornerWall', 'cornerWall45'].includes(u.type)).length;
+  const floorUnits = project.units.filter(u => !['wall', 'cornerWall', 'cornerWall45'].includes(u.type));
+  const legUnits = project.units.filter(u => u.legs === true);
+  const legCount = legUnits.length ? legUnits.length * 4 : floorUnits.length * 4;
   const legPrice = Number(prices.legs) || 0;
-  if (floorCount && legPrice > 0) {
-    fittingRows.push({ key: 'legs', label: 'أرجل', sub: `${floorCount * 4} قطعة`, count: floorCount * 4, price: legPrice, total: floorCount * 4 * legPrice });
+  if (legCount && legPrice > 0) {
+    fittingRows.push({ key: 'legs', label: 'أرجل', sub: `${legCount} قطعة`, count: legCount, price: legPrice, total: legCount * legPrice });
   }
   let fillerCm = 0;
   let fillerCount = 0;
