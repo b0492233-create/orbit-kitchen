@@ -693,6 +693,37 @@ export class PlanView {
       ctx.restore();
     });
 
+    // الأجهزة والتجهيزات على الحيطة — بترسم فوق الوحدات زي المسقط
+    for (const d of (project.decor || [])) {
+      if (d.wallId !== wall.id) continue;
+      const def = decorDef(d);
+      if (!def) continue;
+      const yB = def.y == null ? ((d.type === 'sink' || d.type === 'hob') ? 85 : 0) : Number(def.y);
+      const wD = Number(def.w) || 60;
+      const hD = Number(def.h) || 40;
+      const q0 = this.w2s({ x: d.offset, y: yB });
+      const q1 = this.w2s({ x: d.offset + wD, y: yB + hD });
+      const rx = Math.min(q0.x, q1.x), ry = Math.min(q0.y, q1.y);
+      const rw = Math.abs(q1.x - q0.x), rh = Math.abs(q1.y - q0.y);
+      ctx.save();
+      ctx.fillStyle = def.color || '#cfd4da';
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.strokeStyle = '#3f4852';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(rx, ry, rw, rh);
+      const lbl = def.label || '';
+      if (rw > 34 && lbl) {
+        const fs = Math.max(9, Math.min(12, rw / (lbl.length * 0.62)));
+        ctx.fillStyle = '#182430';
+        ctx.font = `600 ${fs}px system-ui,sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const ty = hD < 20 ? ry - fs : ry + rh / 2;
+        ctx.fillText(lbl, rx + rw / 2, ty);
+      }
+      ctx.restore();
+    }
+
     // سطح العمل فوق الوحدات الأرضية
     if (baseUnits.length) {
       const t = TYPES.base;
