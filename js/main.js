@@ -2922,6 +2922,21 @@ function waitFor(fn, tries = 80, ms = 100) {
 }
 
 // يحط رسم SVG على ورقة A4 بأكبر مقياس يدخل
+
+function bestScale(wcm, hcm, availWmm, availHmm) {
+  const nW = (wcm * 10) / Math.max(1, availWmm);
+  const nH = (hcm * 10) / Math.max(1, availHmm);
+  const n = Math.min(nW, nH);
+  return Math.max(5, Math.floor(n));
+}
+function planExtent(geo) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const w of geo.walls) {
+    for (const pt of [w.a, w.b]) { minX = Math.min(minX, pt.x); maxX = Math.max(maxX, pt.x); minY = Math.min(minY, pt.y); maxY = Math.max(maxY, pt.y); }
+  }
+  if (!isFinite(minX)) return { w: 400, h: 300 };
+  return { w: Math.max(50, maxX - minX), h: Math.max(50, maxY - minY) };
+}
 function fittedSVG(build, availW, availH, startScale) {
   let sc = startScale, r = build(startScale), ok = false;
   for (const cand of [startScale, 25, 30, 35, 40, 50, 60, 75, 100, 150, 200]) {
@@ -2993,13 +3008,16 @@ async function clientExport() {
     </div>`, { last: false });
 
   // المسقط
-  const planR = fittedSVG((sc) => planSVG(p, state.geo, { paper, scale: sc }), 210 - 20, 297 - 40, 20);
+  const pex = planExtent(state.geo);
+  const pScale = bestScale(pex.w, pex.h, 210 - 20, 297 - 90);
+  const planR = { ...planSVG(p, state.geo, { paper, scale: pScale }), scale: pScale };
   const planPage = clientSheet(`${head('المسقط العلوي — Plan', `مقياس 1:${planR.scale} · A4`)}
     <div class="pg-draw">${planR.svg}</div>`);
 
   // واجهة كل حيطة
   const elevPages = state.geo.walls.map(w => {
-    const r = fittedSVG((sc) => elevationSVG(p, state.geo, w, { paper, scale: sc }), 210 - 20, 297 - 40, 20);
+    const eScale = bestScale(w.len, (state.geo.wallHeight || 270), 210 - 20, 297 - 90);
+    const r = { ...elevationSVG(p, state.geo, w, { paper, scale: eScale }), scale: eScale };
     return clientSheet(`${head('واجهة — Elevation', `${escapeHtml(w.name || 'حيطة')} · طول ${Math.round(w.len)} سم · مقياس 1:${r.scale}`)}
       <div class="pg-draw">${r.svg}</div>`);
   }).join('');
