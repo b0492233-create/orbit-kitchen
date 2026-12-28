@@ -258,6 +258,9 @@ export function open3D(container, project, geo, opts = {}) {
   // السقف
   const ceilGeo = new THREE.ShapeGeometry(shape);
   const ceilMat = M.ceiling.clone();
+  ceilMat.color = new THREE.Color('#f7f6f2');
+  if ('emissive' in ceilMat) { ceilMat.emissive = new THREE.Color('#ffffff'); ceilMat.emissiveIntensity = 0.16; }
+  ceilMat.roughness = 0.95;
   ceilMat.transparent = true;
   ceilMat.opacity = 0.05;
   const ceil = new THREE.Mesh(ceilGeo, ceilMat);
@@ -325,6 +328,8 @@ export function open3D(container, project, geo, opts = {}) {
     const PLINTH = isWallUnit(u) ? 0 : 10; // ارتفاع البطانة (قاعدة الوحدة)
     const g = rbox(w, h - PLINTH, d, 0.9);
     const mat = M.wood.clone();
+    if (mat.map) { mat.map = mat.map.clone(); mat.map.repeat.set(Math.max(0.8, w / 70), Math.max(0.8, h / 70)); mat.map.needsUpdate = true; }
+    mat.roughness = Math.min(0.62, (mat.roughness || 0.5) + 0.06);
     if (u.color) mat.color = new THREE.Color(u.color).lerp(new THREE.Color(0xffffff), 0.42); // تلوين خفيف بدل ما يطمس تعريق الخشب
     const mesh = new THREE.Mesh(g, mat);
     mesh.castShadow = true;
@@ -921,7 +926,7 @@ export function open3D(container, project, geo, opts = {}) {
     } catch (e) { /* لو الإضافة مش متاحة */ }
     const spotCount = hi ? 3 : 2;
     for (let i = 0; i < spotCount; i++) {
-      const sp = new THREE.SpotLight('#fff6ea', hi ? 2.6 : 2.2, Math.max(500, H * 2.2), Math.PI * 0.34, 0.55, 1.4);
+      const sp = new THREE.SpotLight('#fff3e2', hi ? 7.5 : 6, Math.max(600, H * 2.6), Math.PI * 0.42, 0.6, 1.1);
       const t = (i + 1) / (spotCount + 1);
       sp.position.set(center.x + (t - 0.5) * size.x * 0.5, H - 8, center.z + (t - 0.5) * size.z * 0.5);
       sp.target.position.set(sp.position.x, 0, sp.position.z);
@@ -1022,6 +1027,105 @@ export function open3D(container, project, geo, opts = {}) {
   };
 
   if (typeof window !== 'undefined') { window.__okS = S; window.__okShot = S.snapshot; window.__okScene = scene; window.__okRay = THREE.Raycaster; }
+
+  // نسخة مشهد منضّفة للـpath tracer: Meshes بس، uv كامل، مواد Standard/Physical
+  const buildRenderScene = (src) => {
+    const out = new THREE.Scene();
+    out.background = (src.background && src.background.isColor) ? src.background.clone() : new THREE.Color('#e8f0f8');
+    const conv = (m) => {
+      if (!m) return new THREE.MeshStandardMaterial({ color: 0xcccccc });
+      if (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) return m;
+      return new THREE.MeshStandardMaterial({
+        color: m.color ? m.color.clone() : new THREE.Color(0xcccccc),
+        map: m.map || null, roughness: 0.6, metalness: 0,
+        transparent: !!m.transparent, opacity: m.opacity == null ? 1 : m.opacity,
+        side: m.side == null ? THREE.FrontSide : m.side,
+      });
+    };
+    src.traverse(o => {
+      if (!o.isMesh || o.isInstancedMesh || o.isSprite || o.isLine || o.isPoints) return;
+      if (o.visible === false) return;
+      // أي لوح أفقي فوق ٢٤٠ سم = سقف/غطاء → يتشال، وهنحط سقف جديد
+      o.updateWorldMatrix(true, false);
+      const wy = o.matrixWorld.elements[13] || 0;
+      const g0 = o.geometry;
+      if (wy > 240 && g0 && g0.boundingBox) { return; }
+      if (wy > 240) return;
+      const g = o.geometry;
+      if (!g || !g.attributes || !g.attributes.position) return;
+      const geo = g.clone();
+      if (!geo.attributes.normal) geo.computeVertexNormals();
+      if (!geo.attributes.uv) {
+        geo.computeBoundingBox();
+        const bb = geo.boundingBox, pos = geo.attributes.position;
+        const sx = Math.max(1e-3, bb.max.x - bb.min.x), sy = Math.max(1e-3, bb.max.y - bb.min.y);
+        const uv = new Float32Array(pos.count * 2);
+        for (let i = 0; i < pos.count; i++) {
+          uv[i * 2] = (pos.getX(i) - bb.min.x) / sx;
+          uv[i * 2 + 1] = (pos.getY(i) - bb.min.y) / sy;
+        }
+        geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      }
+      o.updateWorldMatrix(true, false);
+      const isCeil = (o.matrixWorld.elements[13] || 0) > (H - 12);
+      const m = new THREE.Mesh(geo, isCeil ? new THREE.MeshStandardMaterial({ color: '#f7f7f4', roughness: 0.92, metalness: 0 }) : conv(o.material));
+      m.matrixAutoUpdate = false;
+      m.matrix.copy(o.matrixWorld);
+      out.add(m);
+    });
+    src.traverse(o => {
+      if (o.isDirectionalLight) {
+        const l = new THREE.DirectionalLight(o.color, o.intensity);
+        l.position.copy(o.position);
+        out.add(l);
+      } else if (o.isPointLight) {
+        const l = new THREE.PointLight(o.color, o.intensity, 0, 1);
+        l.position.copy(o.position);
+        out.add(l);
+      }
+    });
+    // سقف جديد أبيض بمقاس الغرفة
+    try {
+      const bx = new THREE.Box3().setFromObject(src);
+      const sx = Math.max(60, bx.max.x - bx.min.x), sz = Math.max(60, bx.max.z - bx.min.z);
+      const ceil2 = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz), new THREE.MeshStandardMaterial({ color: '#f2f0ec', roughness: 0.9, metalness: 0, side: THREE.DoubleSide }));
+      ceil2.rotation.x = Math.PI / 2;
+      ceil2.position.set((bx.max.x + bx.min.x) / 2, H, (bx.max.z + bx.min.z) / 2);
+      out.add(ceil2);
+      // سبوتات السقف كإضاءة حقيقية
+      const n = 3;
+      for (let i = 0; i < n; i++) {
+        const t = (i + 1) / (n + 1);
+        const sp = new THREE.SpotLight('#fff3e2', 1.6, Math.max(500, H * 2.4), Math.PI * 0.36, 0.6, 1.2);
+        sp.position.set(bx.min.x + sx * t, H - 6, (bx.max.z + bx.min.z) / 2 + (i - 1) * sz * 0.18);
+        sp.target.position.set(sp.position.x, 0, sp.position.z);
+        out.add(sp); out.add(sp.target);
+      }
+    } catch (e) { /* ignore */ }
+    out.add(new THREE.HemisphereLight('#ffffff', '#d8d3c9', 0.5));
+    return out;
+  };
+
+  // path tracing حقيقي لوضع «صورة العميل» (تحميل lazy، مش محمّل مع البرنامج)
+  S.pathTrace = async (w = 1280, h = 960, samples = 64) => {
+    const mod = await import('/vendor/pathtracer/index.module.js');
+    const r2 = new THREE.WebGLRenderer({ preserveDrawingBuffer: true, antialias: false });
+    r2.setSize(w, h, false);
+    r2.toneMapping = THREE.ACESFilmicToneMapping;
+    r2.toneMappingExposure = renderer.toneMappingExposure;
+    const pt = new mod.WebGLPathTracer(r2);
+    const cam2 = camera.clone();
+    cam2.aspect = w / h; cam2.updateProjectionMatrix();
+    const rs = buildRenderScene(scene);
+    pt.setScene(rs, cam2);
+    const t0 = performance.now();
+    for (let i = 0; i < samples; i++) pt.renderSample();
+    r2.getContext().finish();
+    const ms = Math.round(performance.now() - t0);
+    const data = r2.domElement.toDataURL('image/png');
+    r2.dispose();
+    return { data, ms, samples, meshes: rs.children.length };
+  };
 
   // بانوراما ٣٦٠ حقيقية: ٦ أوجه CubeCamera ثم إعادة إسقاط لتكوين equirectangular 2:1
   S.panorama = () => {
