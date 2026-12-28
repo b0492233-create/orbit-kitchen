@@ -11,6 +11,7 @@ import { unitPanels, projectPanels, panelsSummary, edgeText, edgeBandTotals, pan
 import { nestGroups, packBest, SHEETS } from './nesting.js';
 import { listOffcuts, addOffcut, removeOffcut, clearOffcuts, leftoversFromSheets, consumeOffcuts } from './offcuts.js';
 import { getWorkshop, resetWorkshop, SHEET_SIZES, ASSEMBLY, sheetOf } from './workshop.js';
+import { readStock, saveStock, addPanel, addAcc, removePanel, removeAcc, setLabour, demoStock, costOf, applyConsumption, ACC, accLabel } from './inventory.js';
 import { projectHardware, unitHardware, hingePositions, unitDrilling, DRILL } from './hardware.js';
 import { setLang, observeDom, currentLanguage } from './i18n.js';
 import * as store from './storage.js';
@@ -1927,6 +1928,7 @@ function moreMenu() {
       <button id="mHome">الشاشة الرئيسية</button>
       <button id="mCrm">حالة العميل وعروض السعر</button>
       <button id="mOffcuts">مخزون بواقي الألواح</button>
+      <button id="mStock">المخزون والتكلفة الفعلية</button>
       <button id="mWorkshop">قواعد الورشة</button>
       <button id="mAbout">${isEn() ? 'About' : 'عن البرنامج'}</button>
     </div>
@@ -1934,6 +1936,8 @@ function moreMenu() {
   $('#mClose').addEventListener('click', closeModal);
   const mWs = $('#mWorkshop');
   if (mWs) mWs.addEventListener('click', () => { closeModal(); workshopModal(); });
+  const mStk = $('#mStock');
+  if (mStk) mStk.addEventListener('click', () => { closeModal(); stockModal(); });
   const mOff = $('#mOffcuts');
   if (mOff) mOff.addEventListener('click', () => { closeModal(); offcutsModal(); });
   const mCrm = $('#mCrm');
@@ -2478,6 +2482,7 @@ const DOCS = {
   labels: { title: 'ليبلات الألواح (A4)', build: labelsPage },
   crm: { title: 'سجل عروض السعر وحالة العميل', build: crmPage },
   offcuts: { title: 'تقرير بواقي الألواح', build: offcutsPage },
+  cost: { title: 'ورقة تكلفة داخلية (مش للعميل)', build: costPage },
 };
 
 function printDoc(kind) {
@@ -4406,4 +4411,197 @@ function printScaledModal() {
       setTimeout(() => printScaled(paper, sc, kind), 120);
     }
   });
+}
+
+// ——— مخزون الخامات والتكلفة الفعلية ———
+
+/** الأرقام اللي التكلفة بتتحسب منها: ألواح مطلوبة، اكسسوار، شريط حواف، سعر البيع */
+function costInputs(p) {
+  const WS = getWorkshop(p);
+  const sheet = sheetOf(WS, 'body');
+  const nest = nestWithOffcuts(p, sheet);
+  const sheets = nest.groups.map((g) => ({ mat: g.mat, thk: Math.round(g.thk * 10), count: g.sheetCount, size: sheet.key }));
+  const { rows } = panelList(p);
+  const sum = projectHardware(p).sum;
+  const hw = { hinge: sum.hinges, slide: sum.slides, handle: sum.handles, shelfPin: sum.shelfPins, leg: sum.legs };
+  let confirmat = 0;
+  for (const u of (p.units || [])) {
+    const d = unitDrilling(u, p);
+    confirmat += d.joints.reduce((a, j) => a + (Number(j.count) || 0), 0);
+  }
+  const edge = edgeBandTotals(projectPanels(p)).reduce((a, r) => a + r.meters, 0);
+  const q = computeQuote(p);
+  return {
+    sheets, hw: Object.assign({}, hw, { confirmat }),
+    edgeMeters: Math.round(edge * 100) / 100, saleTotal: q.total,
+    panelCount: rows.length, unitCount: (p.units || []).length,
+  };
+}
+
+function shortageLine(cost) {
+  if (!cost || !cost.missing.length) return '';
+  const items = cost.missing.map((m) => `${escapeHtml(m.name)} ناقص ${Math.round((m.need - m.have) * 10) / 10}`).join(' · ');
+  return `<div class="stk-warn">⚠ الخام مش كافي للمشروع: ${items}</div>`;
+}
+
+function stockModal() {
+  const p = state.project;
+  const cur = curLabel((p.settings && p.settings.currency) || 'ج.م');
+  const render = () => {
+    const s = readStock();
+    const need = costInputs(p);
+    const cost = costOf(p, need);
+    const lastDeduct = (p.settings && p.settings.stockDeductedAt) || '';
+    const panelRows = s.panels.map((r) => `<tr>
+      <td>${escapeHtml(r.mat)}</td>
+      <td class="num">${r.thk} مم</td>
+      <td class="num">${escapeHtml(String(r.size).replace('x', '×'))}</td>
+      <td class="num">${r.qty}</td>
+      <td class="num">${money(r.price)}</td>
+      <td class="num"><button class="mini" data-stkdel="p:${r.id}">حذف</button></td></tr>`).join('');
+    const accRows = s.acc.map((r) => `<tr>
+      <td>${escapeHtml(accLabel(r.kind))}</td>
+      <td class="num">${r.qty}</td>
+      <td class="num">${money(r.price)}</td>
+      <td class="num"><button class="mini" data-stkdel="a:${r.id}">حذف</button></td></tr>`).join('');
+    const costRows = cost.lines.map((l) => `<tr>
+      <td style="color:#6E7681;font-size:12px">${l.group}</td>
+      <td>${escapeHtml(l.name)}${l.note ? `<span class="sub">${escapeHtml(l.note)}</span>` : ''}</td>
+      <td class="num">${l.qty}</td>
+      <td class="num">${money(l.unitPrice)}</td>
+      <td class="num">${money(l.total)}</td></tr>`).join('');
+    openModal(`
+      <h3>المخزون والتكلفة الفعلية</h3>
+      <p class="hintline">الرصيد بيتخصم لما تنفّذ المشروع · التكلفة بتتحسب من أسعارك إنت مش من معامل تقديري${lastDeduct ? ` · آخر خصم: ${escapeHtml(lastDeduct)}` : ''}</p>
+      ${shortageLine(cost)}
+      <div class="br-section">
+        <h4>١) رصيد ألواح</h4>
+        <table class="qtable"><thead><tr><th>المادة</th><th>السماكة</th><th>المقاس</th><th>العدد</th><th>سعر اللوح</th><th></th></tr></thead>
+          <tbody>${panelRows || '<tr><td colspan="6" class="num" style="color:#8A9099">مفيش رصيد مسجّل — أضف من تحت</td></tr>'}</tbody></table>
+        <div class="grid2 ws-grid" style="margin-top:8px">
+          <label class="field"><span>المادة</span><select id="stkMat">${MATERIALS.map((m) => `<option value="${m}">${m}</option>`).join('')}</select></label>
+          <label class="field"><span>السماكة (مم)</span><select id="stkThk"><option value="18">١٨</option><option value="16">١٦</option><option value="12">١٢</option><option value="6">٦</option><option value="3">٣</option></select></label>
+          <label class="field"><span>المقاس</span><select id="stkSize">${SHEET_SIZES.map((x) => `<option value="${x.key}">${x.label}</option>`).join('')}</select></label>
+          <label class="field"><span>عدد الألواح</span><input type="number" id="stkQty" value="0" min="0" inputmode="numeric"></label>
+          <label class="field"><span>سعر اللوح (${cur})</span><input type="number" id="stkPrice" value="0" min="0" inputmode="numeric"></label>
+        </div>
+        <button class="btn ghost small" id="stkAddPanel">+ إضافة / شراء ألواح</button>
+      </div>
+      <div class="br-section">
+        <h4>٢) رصيد اكسسوار</h4>
+        <table class="qtable"><thead><tr><th>الصنف</th><th>العدد</th><th>سعر الوحدة</th><th></th></tr></thead>
+          <tbody>${accRows || '<tr><td colspan="4" class="num" style="color:#8A9099">مفيش رصيد مسجّل</td></tr>'}</tbody></table>
+        <div class="grid2 ws-grid" style="margin-top:8px">
+          <label class="field"><span>الصنف</span><select id="stkAcc">${ACC.map((a) => `<option value="${a.key}">${a.label}</option>`).join('')}</select></label>
+          <label class="field"><span>العدد</span><input type="number" id="stkAccQty" value="0" min="0" inputmode="numeric"></label>
+          <label class="field"><span>سعر الوحدة (${cur})</span><input type="number" id="stkAccPrice" value="0" min="0" inputmode="numeric"></label>
+        </div>
+        <button class="btn ghost small" id="stkAddAcc">+ إضافة / شراء اكسسوار</button>
+      </div>
+      <div class="br-section">
+        <h4>٣) مصنعية (اختيارية)</h4>
+        <div class="grid2 ws-grid">
+          <label class="field"><span>لكل لوح (${cur})</span><input type="number" id="stkLabPanel" value="${s.labour.perPanel}" min="0" inputmode="numeric"></label>
+          <label class="field"><span>لكل وحدة (${cur})</span><input type="number" id="stkLabUnit" value="${s.labour.perUnit}" min="0" inputmode="numeric"></label>
+        </div>
+      </div>
+      <div class="br-section">
+        <h4>٤) تكلفة المشروع الحالي</h4>
+        <table class="qtable"><thead><tr><th>البند</th><th>التفصيل</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+          <tbody>${costRows || '<tr><td colspan="5" class="num" style="color:#8A9099">مفيش بنود</td></tr>'}</tbody></table>
+        <table class="qtable" style="margin-top:8px"><tbody>
+          <tr><td>ألواح</td><td class="num">${money(cost.panelsTotal)}</td></tr>
+          <tr><td>اكسسوار</td><td class="num">${money(cost.accTotal)}</td></tr>
+          <tr><td>شريط حواف</td><td class="num">${money(cost.tapeTotal)}</td></tr>
+          <tr><td>مصنعية</td><td class="num">${money(cost.labourTotal)}</td></tr>
+          <tr class="total"><td>التكلفة الفعلية</td><td class="num">${money(cost.total)}</td></tr>
+          <tr><td>سعر البيع (المقايسة)</td><td class="num">${money(cost.sale)}</td></tr>
+          <tr class="total"><td>الهامش</td><td class="num">${money(cost.margin)} · ${cost.marginPct}%</td></tr>
+        </tbody></table>
+        ${cost.pricesMissing ? `<p class="hintline">${cost.pricesMissing} بند من غير سعر — اكتب أسعارك فوق عشان التكلفة تبقى حقيقية</p>` : ''}
+      </div>
+      <div class="modal-actions" style="flex-wrap:wrap;gap:8px">
+        <button class="btn primary" id="stkDeduct">خصم خام المشروع</button>
+        <button class="btn ghost" id="stkDoc">ورقة التكلفة الداخلية</button>
+        <button class="btn ghost" id="stkDemo">أرقام تجريبية</button>
+        <button class="btn ghost" id="stkClose">إغلاق</button>
+      </div>`);
+    $('#stkClose').addEventListener('click', closeModal);
+    $('#stkAddPanel').addEventListener('click', () => {
+      addPanel({ mat: $('#stkMat').value, thk: Number($('#stkThk').value), size: $('#stkSize').value, qty: Number($('#stkQty').value), price: Number($('#stkPrice').value) });
+      toast('الرصيد اتحدّث');
+      render();
+    });
+    $('#stkAddAcc').addEventListener('click', () => {
+      addAcc({ kind: $('#stkAcc').value, qty: Number($('#stkAccQty').value), price: Number($('#stkAccPrice').value) });
+      toast('الرصيد اتحدّث');
+      render();
+    });
+    ['stkLabPanel', 'stkLabUnit'].forEach((id) => {
+      const el = $('#' + id);
+      if (el) el.addEventListener('change', () => {
+        setLabour(Number($('#stkLabPanel').value), Number($('#stkLabUnit').value));
+        render();
+      });
+    });
+    document.querySelectorAll('[data-stkdel]').forEach((b) => b.addEventListener('click', () => {
+      const [kind, id] = b.dataset.stkdel.split(':');
+      if (kind === 'p') removePanel(id); else removeAcc(id);
+      render();
+    }));
+    $('#stkDemo').addEventListener('click', () => {
+      if (!window.confirm('أحمّل أرقام تجريبية للمخزون (تتعدل أو تتمسح)؟')) return;
+      demoStock();
+      toast('أرقام تجريبية اتحمّلت');
+      render();
+    });
+    $('#stkDeduct').addEventListener('click', () => {
+      const c = costOf(p, costInputs(p));
+      const q = c.missing.length
+        ? `الخام مش كافي: ${c.missing.map((m) => m.name).join('، ')}. أخصم المتاح وأسجّل النقص؟`
+        : 'أخصم خام المشروع من المخزون؟';
+      if (!window.confirm(q)) return;
+      const r = applyConsumption(p, costInputs(p));
+      p.settings = p.settings || {};
+      p.settings.stockDeductedAt = new Date().toISOString().slice(0, 10);
+      state.dirty = true;
+      commit();
+      toast(`اتخصم ${r.deductedPanels} لوح و${r.deductedAcc} قطعة اكسسوار`);
+      render();
+    });
+    $('#stkDoc').addEventListener('click', () => { closeModal(); printDoc('cost'); });
+  };
+  render();
+}
+
+function costPage() {
+  const p = state.project;
+  const cost = costOf(p, costInputs(p));
+  const cur = curLabel((p.settings && p.settings.currency) || 'ج.م');
+  const rows = cost.lines.map((l) => `<tr><td>${escapeHtml(l.group)}</td><td>${escapeHtml(l.name)}</td><td style="text-align:center">${l.qty}</td><td style="text-align:center">${money(l.unitPrice)}</td><td style="text-align:center">${money(l.total)}</td></tr>`).join('');
+  const miss = cost.missing.length
+    ? `<div style="margin-top:3mm;font-weight:700;border:0.4mm solid #1F3A5F;padding:2mm">تنبيه نقص خام: ${cost.missing.map((m) => `${escapeHtml(m.name)} (مطلوب ${m.need} · متاح ${m.have})`).join(' · ')}</div>`
+    : '';
+  return `<div style="width:210mm;min-height:297mm;background:#fff;padding:9mm;box-sizing:border-box;font:9pt system-ui,sans-serif;color:#1b1b1b">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.5mm solid #333;padding-bottom:2mm;margin-bottom:2.5mm">
+      <div style="font-weight:700;font-size:14pt">${escapeHtml((brand() && brand().company) || 'أوربت كيتشن')}</div>
+      <div style="font-size:9pt">${new Date().toLocaleDateString('ar-EG')}</div>
+    </div>
+    <div style="font-weight:700;font-size:12pt;margin-bottom:1mm">ورقة تكلفة داخلية</div>
+    <div style="font-size:8.5pt;color:#333;margin-bottom:3mm">داخلية — متطلعش للعميل · المشروع: ${escapeHtml(p.name || 'مشروع')} · العملة: ${cur}</div>
+    <table style="width:100%;border-collapse:collapse;font-size:8.5pt"><thead><tr><th>البند</th><th>التفصيل</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="5">مفيش بنود</td></tr>'}</tbody></table>
+    <table style="width:60%;border-collapse:collapse;font-size:9pt;margin-top:4mm">
+      <tbody>
+        <tr><td>ألواح</td><td style="text-align:center">${money(cost.panelsTotal)}</td></tr>
+        <tr><td>اكسسوار</td><td style="text-align:center">${money(cost.accTotal)}</td></tr>
+        <tr><td>شريط حواف</td><td style="text-align:center">${money(cost.tapeTotal)}</td></tr>
+        <tr><td>مصنعية</td><td style="text-align:center">${money(cost.labourTotal)}</td></tr>
+        <tr style="font-weight:700"><td>التكلفة الفعلية</td><td style="text-align:center">${money(cost.total)}</td></tr>
+        <tr><td>سعر البيع (المقايسة)</td><td style="text-align:center">${money(cost.sale)}</td></tr>
+        <tr style="font-weight:700"><td>الهامش</td><td style="text-align:center">${money(cost.margin)} · ${cost.marginPct}%</td></tr>
+      </tbody></table>
+    ${miss}
+    <div style="font-size:7.5pt;color:#555;margin-top:4mm">التكلفة محسوبة من رصيد المخزون وأسعاره الفعلية (شاشة المخزون والتكلفة) — مش من معامل تقديري. سعر البيع من المقايسة.</div>
+  </div>`;
 }
