@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { doorLeaves } from './panels.js';
+import { doorLeaves, shelfPlan } from './panels.js';
 import { hingePositions } from './hardware.js';
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR, decorDef } from './catalog.js';
 import { drawerRows } from './drawers.js';
@@ -368,7 +368,7 @@ export function open3D(container, project, geo, opts = {}) {
         [bt, H2, D2, W2 / 2 - bt / 2, 0, 0],
         [W2 - 2 * bt, bt, D2, 0, H2 / 2 - bt / 2, 0],
         [W2 - 2 * bt, bt, D2, 0, -H2 / 2 + bt / 2, 0],
-        [W2 - 2 * bt, Math.max(4, H2 - 2 * bt), bt, 0, 0, -D2 / 2 + bt / 2],
+        [W2 - 2 * bt, Math.max(4, H2 - 2 * bt), bt, 0, 0, D2 / 2 - bt / 2],
       ];
       for (const [pw, ph2, pd, px, py, pz] of panels) {
         const pm = new THREE.Mesh(new THREE.BoxGeometry(pw, ph2, pd), mat);
@@ -401,16 +401,14 @@ export function open3D(container, project, geo, opts = {}) {
       shelfMat.transparent = false; shelfMat.opacity = 1;
       shelfMat.color = new THREE.Color('#efe7da');
       shelfMat.roughness = 0.7; shelfMat.metalness = 0.02;
-      const nShelf = (u.type === 'tall') ? 3 : ((u.type === 'base' || u.type === 'wall' || t.corner) ? 1 : 0);
-      for (let si = 1; si <= nShelf; si += 1) {
+      const shelfYs = shelfPlan(u, t, project);
+      for (const hy of shelfYs) {
         const sh = new THREE.Mesh(new THREE.BoxGeometry(Math.max(6, w - 4), 1.8, Math.max(6, d - 4)), shelfMat);
         sh.castShadow = true; sh.receiveShadow = true;
-        const sLocal = new THREE.Vector3(0, 0, 0);
-        sLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
         sh.position.copy(mesh.position);
-        const base0 = isWallUnit(u) ? 0 : PLINTH;
-        sh.position.y = yBase + base0 + ((h - base0) * si) / (nShelf + 1);
+        sh.position.y = yBase + PLINTH + hy;
         sh.rotation.copy(mesh.rotation);
+        sh.userData.shelf = true;
         group.add(sh);
       }
     }
@@ -530,6 +528,7 @@ export function open3D(container, project, geo, opts = {}) {
       seam.position.y = yBase + PLINTH + faceH / 2;
       seam.rotation.copy(mesh.rotation);
       group.add(seam);
+      if (unitPivots[0]) unitPivots[0].attach(seam);
     }
     }
 
@@ -581,9 +580,9 @@ export function open3D(container, project, geo, opts = {}) {
     }
     // المقبض بيتحرك مع الضلفة (مش ثابت على الجسم)
     const hp = unitPivots[unitPivots.length - 1];
-    if (hp && handle.parent === group) {
+    if (hp) {
       hp.attach(handle);
-      for (const st2 of stubs) if (st2.parent === group) hp.attach(st2);
+      for (const st2 of stubs) hp.attach(st2);
     }
     }
     if (showFronts) for (const r of drRows) {
@@ -1165,7 +1164,7 @@ export function open3D(container, project, geo, opts = {}) {
     const obj = hits[0].object;
     if (obj.userData.openable) {
       const it = obj.userData.openable;
-      it.target = it.target ? 0 : (Math.PI * 100) / 180;
+      it.target = it.target ? 0 : (Math.PI * 125) / 180;
       return true;
     }
     if (obj.userData.slide) {
@@ -1178,7 +1177,7 @@ export function open3D(container, project, geo, opts = {}) {
   renderer.domElement.addEventListener('click', (ev) => { if (!pick(ev)) return; });
   renderer.domElement.style.cursor = 'pointer';
   const setDoors = (open, snap) => {
-    const ang = open ? (Math.PI * 100) / 180 : 0;
+    const ang = open ? (Math.PI * 125) / 180 : 0;
     for (const o of openables) {
       o.target = ang;
       if (snap) { o.angle = ang; if (o.pivot.userData.baseY == null) o.pivot.userData.baseY = o.pivot.rotation.y; o.pivot.rotation.y = o.pivot.userData.baseY + o.angle * o.dir; }

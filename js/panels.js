@@ -85,6 +85,24 @@ function applyOverride(p, u) {
  * تفكيك وحدة لقائمة ألواح.
  * @returns {Array} ألواح بمقاسات صافية بالسنتيمتر
  */
+/** خطة الرفوف: عدد + ارتفاعات (سم من أرضية الوحدة) — نفس المصدر للـ3D وقائمة القطع */
+export function shelfPlan(u, t, p) {
+  const T = (Number((getWorkshop(p).thk.body)) || 18) / 10;
+  const H = Number(u && u.height) || Number(t && t.height) || 85;
+  const innerH = Math.max(10, H - 2 * T);
+  const type = (u && u.type) || 'base';
+  const drawers = Number(u && u.drawers) || 0;
+  if (type === 'drawers' || drawers > 0 || type === 'filler') return [];
+  const explicit = Number(u && u.shelves);
+  const n = Number.isFinite(explicit) && explicit >= 0 ? Math.min(8, Math.round(explicit))
+    : Math.max(1, Math.round(innerH / 38) - 1);
+  if (!n) return [];
+  const heights = Array.isArray(u && u.shelfHeights) && u.shelfHeights.length
+    ? u.shelfHeights.slice(0, n).map((v) => Math.max(8, Math.min(H - 4, Number(v) || 0)))
+    : Array.from({ length: n }, (_, i) => T + (innerH * (i + 1)) / (n + 1));
+  return heights;
+}
+
 export function unitPanels(u, project) {
   const p = project || {};
   const t = TYPES[u && u.type] || TYPES.base;
@@ -128,13 +146,10 @@ export function unitPanels(u, project) {
     push({ key: 'rail', name: 'عارضة علوية', len: inner, wid: 8, thk: T, edges: [true, false, false, false], grain: 'h' });
   }
 
-  // الرفوف
-  if (type === 'tall') {
-    push({ key: 'shelf', name: 'رف', len: round1(inner - 0.2), wid: round1(D - backT - 2), thk: shelfT, edges: [true, false, false, false], qty: 3, grain: 'h' });
-  } else if (isWall) {
-    push({ key: 'shelf', name: 'رف', len: round1(inner - 0.2), wid: round1(D - backT - 2), thk: shelfT, edges: [true, false, false, false], qty: 1, grain: 'h' });
-  } else if (type === 'base' || corner) {
-    push({ key: 'shelf', name: 'رف', len: round1(inner - 0.2), wid: round1(D - backT - 2), thk: shelfT, edges: [true, false, false, false], qty: 1, grain: 'h' });
+  // الرفوف — العدد من نفس دالة الـ3D عشان القطع والرسم ما يختلفوش
+  const shelfYs = shelfPlan(u, t, p);
+  if (shelfYs.length) {
+    push({ key: 'shelf', name: 'رف', len: round1(inner - 0.2), wid: round1(D - backT - 2), thk: shelfT, edges: [true, false, false, false], qty: shelfYs.length, grain: 'h' });
   }
 
   // الظهر (6 مم) — بين الجوانب وفوق الأرضية
