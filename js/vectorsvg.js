@@ -1,5 +1,6 @@
 // طباعة هندسية متجهات (SVG) — مقياس مضمون على أي طابعة لأن الوحدات مليمتر حقيقية.
 import { TYPES, DECOR, decorDef, powerSockets } from './catalog.js';
+import { drawerRows } from './drawers.js';
 import { unitCorners } from './geometry.js';
 const isWallUnit = (u) => u && (u.type === 'wall' || u.type === 'cornerWall' || u.type === 'cornerWall45');
 
@@ -264,8 +265,16 @@ export function elevationSVG(project, geo, wall, { paper, scale, label }) {
     const yB = (isWallUnit(u) ? 145 : 0) + (Number(u.dy) || 0);
     const h = isWallUnit(u) ? t.height : (Number(u.height) || t.height);
     behind.push(`<rect x="${X(u.offset)}" y="${Y(yB + h)}" width="${u.width}" height="${h}" fill="${u.color || t.color}" fill-opacity="0.9" stroke="#5b4a38" stroke-width="0.6"/>`);
-    if (u.type === 'base') {
+    if (u.type === 'base' || u.type === 'drawers') {
       behind.push(`<rect x="${X(u.offset)}" y="${Y(yB + h + 4)}" width="${u.width}" height="5" fill="${(project.settings && project.settings.topColor) || '#3d3831'}" stroke="#5b4a38" stroke-width="0.45"/>`);
+    }
+    // الأدراج: فاصل أفقي + مقبض أفقي لكل درج
+    for (const r of drawerRows(u, t, project)) {
+      const yTop = yB + r.y1;
+      behind.push(`<rect x="${X(u.offset + 0.6)}" y="${Y(yTop - 0.6)}" width="${(u.width - 1.2).toFixed(2)}" height="${Math.max(0.6, r.h - 1.2).toFixed(2)}" fill="none" stroke="#4a3d2e" stroke-width="0.5"/>`);
+      const hw = Math.min(28, u.width * 0.62);
+      const hy = yTop - Math.max(2.2, Math.min(5, r.h * 0.24));
+      behind.push(`<line x1="${X(u.offset + (u.width - hw) / 2)}" y1="${Y(hy)}" x2="${X(u.offset + (u.width + hw) / 2)}" y2="${Y(hy)}" stroke="#2f2a22" stroke-width="1.1" stroke-linecap="round"/>`);
     }
   }
   for (const o of project.openings.filter(o => o.wallId === wall.id)) {

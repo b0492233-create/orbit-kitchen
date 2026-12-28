@@ -6,6 +6,7 @@ import { buildRoom, money, fmtM, fmtArea, wallPoint } from './geometry.js';
 import { TYPES, TYPE_ORDER, CORNER_ORDER, DEFAULT_PRICES, LINEARS, DECOR, EDGE_PROFILES, typeLabel, setCatalogLang, registerCustomDecor, powerSockets, decorDef, isFloorItem, freeSlots, decorOverlaps } from './catalog.js';
 import { computeQuote } from './quote.js';
 import { toDisplay, toCm, fmtLen, fmtArea as fmtAreaU } from './units.js';
+import { drawerCount, drawerRows, drawerBand, equalHeights, DRAWER_MAX } from './drawers.js';
 import { setLang, observeDom, currentLanguage } from './i18n.js';
 import * as store from './storage.js';
 import { planSVG, elevationSVG , legendHTML } from './vectorsvg.js';
@@ -323,6 +324,7 @@ function addUnit(type, width, depth, height) {
     depth: Number(depth) || t.depth,
     height: Number(height) || t.height,
   };
+  if (t.drawers) u.drawers = t.drawers;
   const onWall = state.project.units.filter(x => x.wallId === wall.id);
   let off = 0;
   if (t.corner) {
@@ -343,6 +345,7 @@ function addUnit(type, width, depth, height) {
     if (off + u.width > wall.len) off = Math.max(0, wall.len - u.width);
     u.offset = Math.round(off / 5) * 5;
   }
+  if (u.drawers) u.drawerH = equalHeights(u, t, state.project);
   state.project.units.push(u);
   state.selection = { kind: 'unit', id: u.id };
   state.dirty = true;
@@ -793,6 +796,11 @@ function refreshEditor() {
       <label>الحيطة<select data-u="wallId">${p.room.walls.map(w => `<option value="${w.id}"${w.id === sel.wallId ? ' selected' : ''}>${escapeHtml(w.name)}</option>`).join('')}</select></label>
       <label>سعر خاص للوحدة (اختياري)<input type="number" inputmode="numeric" min="0" step="50" value="${Number(sel.price) > 0 ? Math.round(sel.price) : ''}" data-u="price" placeholder="سعر المتر"></label>
       <label>لون الوحدة<input type="color" value="${sel.color || TYPES[sel.type].color}" data-u="color" style="padding:2px;height:38px"></label>
+    </div>
+    <div class="drwrap">
+      <div class="drhead"><strong>الأدراج</strong><span>${drawerCount(sel) ? 'الوش متقسم أدراج — بيترسم في الواجهة والـ٣D' : 'باب واحد'}</span></div>
+      <label>عدد الأدراج<select data-u="drawers">${Array.from({ length: DRAWER_MAX + 1 }, (_, n) => `<option value="${n}"${drawerCount(sel) === n ? ' selected' : ''}>${n === 0 ? 'مفيش' : n}</option>`).join('')}</select></label>
+      ${drawerCount(sel) ? `<div class="drh">${drawerRows(sel, TYPES[sel.type], p).slice().reverse().map((r, k) => `<label>ارتفاع الدرج ${drawerCount(sel) - k} (${unitsOf()})<input type="number" inputmode="numeric" step="1" value="${Math.round(toDisplay(r.h, state.units) * 10) / 10}" data-dh="${drawerCount(sel) - 1 - k}"></label>`).join('')}</div>` : ''}
     </div>
     <div class="row nudge">
       <button data-nudge="-10">◀ ١٠</button>
@@ -1283,6 +1291,15 @@ function bindUI() {
         const wall = state.geo.walls.find(w => w.id === u.wallId);
         if (wall) u.offset = Math.min(u.offset, Math.max(0, wall.len - u.width));
         state.wallId = u.wallId;
+      } else if (f === 'drawers') {
+        pushHistory();
+        const n = Math.max(0, Math.min(DRAWER_MAX, Math.round(Number(e.target.value) || 0)));
+        u.drawers = n;
+        u.drawerH = n ? equalHeights(u, TYPES[u.type], state.project) : [];
+        state.dirty = true;
+        commit();
+        refreshEditor();
+        return;
       } else if (f === 'color') {
         pushHistory();
         u.color = e.target.value;
@@ -1296,7 +1313,10 @@ function bindUI() {
         if (Date.now() - state.lastPush > 700) pushHistory();
         if (f === 'width') u.width = Math.max(20, Math.min(200, v));
         if (f === 'depth') u.depth = Math.max(20, Math.min(90, v));
-        if (f === 'height') u.height = Math.max(20, Math.min(240, v));
+        if (f === 'height') {
+          u.height = Math.max(20, Math.min(240, v));
+          if (drawerCount(u)) u.drawerH = equalHeights(u, TYPES[u.type], state.project);
+        }
         if (f === 'offset') {
           const wall = state.geo.walls.find(w => w.id === u.wallId);
           const max = Math.max(0, (wall ? wall.len : 0) - u.width);
@@ -1308,6 +1328,30 @@ function bindUI() {
           u.price = v > 0 ? v : null;
         }
       }
+      state.dirty = true;
+      commit();
+      return;
+    }
+    const dhEl = e.target.closest('[data-dh]');
+    if (dhEl && box) {
+      const sel2 = state.selection;
+      if (!sel2 || sel2.kind !== 'unit') return;
+      const u2 = state.project.units.find(x => x.id === sel2.id);
+      if (!u2) return;
+      const rows = drawerRows(u2, TYPES[u2.type], state.project);
+      const idx = Number(dhEl.dataset.dh);
+      if (!rows[idx]) return;
+      const band = drawerBand(u2, TYPES[u2.type], state.project);
+      const v = Math.max(5, Math.min(band.h, cv(Number(dhEl.value) || 0)));
+      const others = rows.reduce((s, r, i) => (i === idx ? s : s + r.h), 0);
+      const rest = band.h - v;
+      if (rows.length > 1 && rest < 5 * (rows.length - 1)) {
+        toast('ارتفاع الدرج كبير — سيب ٥ سم على الأقل لكل درج');
+        return;
+      }
+      const scale = others > 0 ? rest / others : 0;
+      if (Date.now() - state.lastPush > 700) pushHistory();
+      u2.drawerH = rows.map((r, i) => (i === idx ? Math.round(v * 10) / 10 : Math.round(r.h * scale * 10) / 10));
       state.dirty = true;
       commit();
       return;

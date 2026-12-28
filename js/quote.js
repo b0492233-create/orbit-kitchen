@@ -46,7 +46,7 @@ export function computeQuote(project) {
       supplier: (sp && sp.name) || unitSupplier(u), coef,
     };
   });
-  const baseCm = project.units.filter(u => u.type === 'base' || u.type === 'cornerBase' || u.type === 'corner45' || u.type === 'cornerCarousel').reduce((s, u) => s + (Number(u.width) || 0), 0);
+  const baseCm = project.units.filter(u => u.type === 'base' || u.type === 'drawers' || u.type === 'cornerBase' || u.type === 'corner45' || u.type === 'cornerCarousel').reduce((s, u) => s + (Number(u.width) || 0), 0);
   const topMeters = baseCm / 100;
   const topPrice = Number(prices.top) || 0;
   const topTotal = Math.round(topMeters * topPrice);

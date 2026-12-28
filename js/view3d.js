@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR, decorDef } from './catalog.js';
+import { drawerRows } from './drawers.js';
 import { materials, pbrMaterials, envEquirect, subwayTileTexture } from './materials.js';
 
 let S = null;
@@ -297,6 +298,9 @@ export function open3D(container, project, geo, opts = {}) {
       doorMat.needsUpdate = true;
     } else if (u.color) doorMat.color = new THREE.Color(u.color).offsetHSL(0, 0, 0.13);
     else doorMat.color.setRGB(2.05, 1.9, 1.7);
+    // أدراج: الوش بيتقسم على عدد الأدراج بدل باب واحد
+    const drRows = drawerRows(u, t, project);
+    if (!drRows.length) {
     const doorG = new THREE.BoxGeometry(Math.max(4, w - 4), Math.max(4, h - 6), 2);
     const door = new THREE.Mesh(doorG, isWallUnit(u) && u.glass ? M.glass : doorMat);
     door.castShadow = true;
@@ -345,6 +349,32 @@ export function open3D(container, project, geo, opts = {}) {
     handle.position.y = yBase + h * 0.62;
     handle.rotation.copy(mesh.rotation);
     group.add(handle);
+    }
+    for (const r of drRows) {
+      const fg = new THREE.BoxGeometry(Math.max(4, w - 4), Math.max(3, r.h - 1.4), 2);
+      const front = new THREE.Mesh(fg, doorMat);
+      front.castShadow = true; front.receiveShadow = true;
+      const fl = new THREE.Vector3(0, 0, d / 2 + 1.1);
+      fl.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
+      front.position.copy(mesh.position).add(fl);
+      front.position.y = yBase + r.y0 + r.h / 2;
+      front.rotation.copy(mesh.rotation);
+      group.add(front);
+      const hbw = Math.min(30, Math.max(10, w - 14));
+      const hb = new THREE.Mesh(new THREE.BoxGeometry(hbw, 2.2, 2.2), M.handle);
+      const hl = new THREE.Vector3(0, 0, d / 2 + 3.0);
+      hl.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
+      hb.position.copy(mesh.position).add(hl);
+      hb.position.y = yBase + r.y1 - Math.max(2.4, Math.min(5, r.h * 0.24));
+      hb.rotation.copy(mesh.rotation);
+      hb.castShadow = true;
+      group.add(hb);
+      // فاصل رفيع بين الأدراج
+      const sm = new THREE.Mesh(new THREE.BoxGeometry(Math.max(4, w - 4), 0.7, 0.6), M.__seam || (M.__seam = new THREE.MeshStandardMaterial({ color: '#2a231c', roughness: 0.85 })));
+      sm.position.copy(front.position); sm.position.y = yBase + r.y1 - 0.35;
+      sm.rotation.copy(mesh.rotation);
+      group.add(sm);
+    }
 
     // ظل تماس تحت الوحدة (خط رفيع غامق ملتصق بالحيطة/الأرضية)
     if (!M.__aoMat) M.__aoMat = new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.22, depthWrite: false });

@@ -3,6 +3,7 @@ import { fmtLen, toDisplay } from './units.js';
 import { currentLanguage } from './i18n.js';
 const LANG = () => currentLanguage();
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR, decorDef, powerSockets } from './catalog.js';
+import { drawerRows } from './drawers.js';
 const isWallUnit = (u) => u && (u.type === 'wall' || u.type === 'cornerWall' || u.type === 'cornerWall45');
 
 let WALL_T = 10;          // سماكة الحيطة في المسقط (سم) — بتتجاب من إعدادات المشروع
@@ -642,7 +643,7 @@ export class PlanView {
     }
 
     const units = project.units.filter(u => u.wallId === wall.id);
-    const baseUnits = units.filter(u => u.type === 'base');
+    const baseUnits = units.filter(u => u.type === 'base' || u.type === 'drawers');
 
     units.forEach(u => {
       const t = TYPES[u.type] || TYPES.base;
@@ -660,12 +661,28 @@ export class PlanView {
       ctx.strokeStyle = selected ? '#b96a2c' : (bad ? '#b03a2e' : t.edge);
       ctx.lineWidth = selected ? 2.6 : 1.2;
       ctx.strokeRect(x, y, w, h);
-      // خط منصف باب
-      ctx.strokeStyle = 'rgba(80,60,40,.25)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x + w / 2, y + 4); ctx.lineTo(x + w / 2, y + h - 4);
-      ctx.stroke();
+      // الأدراج: فواصل أفقية + مقبض لكل درج — بدل خط منصف الباب
+      const drRows = drawerRows(u, t, project);
+      if (drRows.length) {
+        drRows.forEach(r => {
+          const yy = this.w2s({ x: 0, y: yBottom + r.y1 }).y;
+          ctx.strokeStyle = 'rgba(70,55,38,.55)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(x + 2, yy); ctx.lineTo(x + w - 2, yy); ctx.stroke();
+          const hy = this.w2s({ x: 0, y: yBottom + r.y1 - Math.max(2.4, Math.min(5, r.h * 0.24)) }).y;
+          const half = Math.min(w * 0.3, 16);
+          ctx.strokeStyle = '#2f2a22';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.moveTo(x + w / 2 - half, hy); ctx.lineTo(x + w / 2 + half, hy); ctx.stroke();
+        });
+      } else {
+        // خط منصف باب
+        ctx.strokeStyle = 'rgba(80,60,40,.25)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x + w / 2, y + 4); ctx.lineTo(x + w / 2, y + h - 4);
+        ctx.stroke();
+      }
       if (w > 30) {
         ctx.fillStyle = '#4a3b2b';
         ctx.font = '600 11px system-ui,sans-serif';

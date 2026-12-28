@@ -5,6 +5,11 @@ export const TYPES = {
     widths: [40, 45, 50, 60, 80, 90, 100, 120],
     color: '#d9b48f', edge: '#b98a5f',
   },
+  drawers: {
+    key: 'drawers', label: 'وحدة أدراج', depth: 60, height: 85,
+    widths: [40, 45, 50, 60, 80, 90],
+    color: '#d9b48f', edge: '#b98a5f', drawers: 3,
+  },
   wall: {
     key: 'wall', label: 'علوي', depth: 35, height: 70,
     widths: [40, 45, 50, 60, 80, 90, 100, 120],
@@ -41,7 +46,7 @@ export const TYPES = {
   },
 };
 
-export const TYPE_ORDER = ['base', 'wall', 'tall'];
+export const TYPE_ORDER = ['base', 'drawers', 'wall', 'tall'];
 export const CORNER_ORDER = ['cornerBase', 'cornerWall', 'corner45', 'cornerWall45', 'cornerCarousel', 'cornerPlinth'];
 
 export const LINEARS = {
@@ -142,6 +147,7 @@ export function powerSockets(project) {
 
 export const DEFAULT_PRICES = {
   base: 3200,   // سعر المتر الطولي للوحدة الأرضية
+  drawers: 3600, // سعر المتر الطولي لوحدة الأدراج (بمقابضها)
   wall: 2400,   // سعر المتر الطولي للوحدة العلوية
   tall: 3800,   // سعر المتر الطولي للوحدة الطويلة
   top: 950,     // سعر المتر الطولي لسطح العمل (الرخامة)
@@ -171,7 +177,7 @@ export const TOP_HEIGHT = 4;      // سماكة سطح العمل
 export const WALL_UNIT_ALT = 145; // ارتفاع تركيب الوحدة العلوية من الأرض
 
 const EN_LABELS = {
-  base: 'Base', wall: 'Wall unit', tall: 'Tall unit',
+  base: 'Base', drawers: 'Drawer unit', wall: 'Wall unit', tall: 'Tall unit',
   top: 'Worktop (counter)', plinth: 'Plinth', pelmet: 'Pelmet', cornice: 'Cornice', edge: 'Edges',
   sink: 'Sink', hob: 'Hob', hood: 'Extractor hood', fridge: 'Fridge', table: 'Table', chair: 'Chair', radiator: 'Radiator',
 };
