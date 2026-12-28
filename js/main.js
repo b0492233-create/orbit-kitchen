@@ -4819,4 +4819,4 @@ document.addEventListener('click', (e) => {
   }
 }, true);
 
-window.__roles = { applyRole, switchRoleModal, currentRole, can, ROLES, enterRole, moreMenu, documentsModal, printDoc };
+window.__roles = { applyRole, switchRoleModal, currentRole, can, ROLES, enterRole, moreMenu, documentsModal, printDoc, isDirty: () => !!state.dirty };

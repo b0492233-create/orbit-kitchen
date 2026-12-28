@@ -1,14 +1,17 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "echo \"static app - no dependencies\"",
-  "buildCommand": "rm -rf dist && mkdir -p dist && cp -r index.html css js vendor assets dist/ && cp sw.js manifest.webmanifest dist/",
+  "buildCommand": "rm -rf dist && mkdir -p dist && cp -r index.html css js vendor assets dist/ && cp sw.js manifest.webmanifest dist/ && BID=${VERCEL_GIT_COMMIT_SHA:-local} && sed -i \"s/__BUILD_ID__/$BID/g\" dist/sw.js dist/index.html && echo \"build=$BID\"",
   "outputDirectory": "dist",
   "cleanUrls": true,
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
       ]
     }
   ]

@@ -1,9 +1,12 @@
-// Service worker — البرنامج يفتح ويشتغل كامل بدون إنترنت
-const VERSION = 'orbit-kitchen-v1';
+// Service worker — البرنامج يفتح ويشتغل كامل بدون إنترنت.
+// BUILD_ID بتتحقن وقت البناء (SHA الكوميت) — كل بناء ليه كاش لوحده، والقديم بيتمسح عند التنشيط.
+const BUILD = '__BUILD_ID__';
+const VERSION = 'orbit-kitchen-' + BUILD;
 const SHELL = VERSION + '-shell';
 const RUNTIME = VERSION + '-runtime';
+const ASSETS = VERSION + '-assets';
+const KEEP = [SHELL, RUNTIME, ASSETS];
 
-// كل ملفات البرنامج نفسه (الكود والواجهة) — تتخزن أول مرة
 const PRECACHE = [
   './',
   './index.html',
@@ -70,53 +73,66 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
+    // امسح كل كاش مش بتاع البناء الحالي
     const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => !k.startsWith(VERSION)).map((k) => caches.delete(k)));
+    await Promise.all(keys.filter((k) => !KEEP.includes(k)).map((k) => caches.delete(k)));
     await self.clients.claim();
-    // تسخين الصور والخامات في الخلفية (مش بيأخّر أول فتح)
-    const runtime = await caches.open(RUNTIME);
+    // تسخين الخامات في الخلفية (مش بيأخّر أول فتح)
+    const assets = await caches.open(ASSETS);
     for (const url of WARM) {
-      runtime.match(url).then((hit) => { if (!hit) return fetch(url).then((r) => (r && r.ok ? runtime.put(url, r) : null)).catch(() => null); }).catch(() => null);
+      assets.match(url).then((hit) => { if (!hit) return fetch(url).then((r) => (r && r.ok ? assets.put(url, r) : null)).catch(() => null); }).catch(() => null);
     }
   })());
 });
+
+// الصفحة تطلب من الـworker الجديد ياخد المكان فورًا
+self.addEventListener('message', (e) => {
+  if (e.data === 'SKIP_WAITING') self.skipWaiting();
+});
+
+const isCode = (url) => /\.(?:js|css|mjs|webmanifest)$/i.test(url.pathname) || url.pathname === '/' || url.pathname.endsWith('/index.html');
+
+// الكود والواجهة: الشبكة الأول (عشان أي نشر جديد يبان من أول تحميل)، والكاش بديل أوفلاين
+async function networkFirst(req) {
+  try {
+    const fresh = await fetch(req, { cache: 'no-store' });
+    if (fresh && fresh.ok) {
+      const shell = await caches.open(SHELL);
+      shell.put(req, fresh.clone()).catch(() => null);
+    }
+    return fresh;
+  } catch (err) {
+    const shell = await caches.open(SHELL);
+    const hit = (await shell.match(req, { ignoreSearch: true })) || (await shell.match('./index.html')) || (await shell.match('./'));
+    return hit || Response.error();
+  }
+}
+
+// الخامات التقيلة: الكاش الأول (أسرع وأوفلاين)، وهي متغيرة بالبناء فمفيش خطر نسخة قديمة
+async function cacheFirst(req) {
+  for (const name of [ASSETS, SHELL, RUNTIME]) {
+    const cache = await caches.open(name);
+    const hit = await cache.match(req, { ignoreSearch: true });
+    if (hit) return hit;
+  }
+  try {
+    const fresh = await fetch(req);
+    if (fresh && fresh.ok) {
+      const assets = await caches.open(ASSETS);
+      assets.put(req, fresh.clone()).catch(() => null);
+    }
+    return fresh;
+  } catch (err) {
+    return new Response('', { status: 504, statusText: 'offline' });
+  }
+}
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-
-  // صفحات: جرّب الشبكة الأول، ولو النت مقطوع هات النسخة المخزنة
-  if (req.mode === 'navigate') {
-    e.respondWith((async () => {
-      try {
-        const fresh = await fetch(req);
-        const cache = await caches.open(SHELL);
-        cache.put('./index.html', fresh.clone()).catch(() => null);
-        return fresh;
-      } catch (err) {
-        const cache = await caches.open(SHELL);
-        return (await cache.match('./index.html')) || (await cache.match('./')) || Response.error();
-      }
-    })());
-    return;
-  }
-
-  // باقي الملفات: الكاش الأول (أسرع وبيشتغل أوفلاين)، وبعدين الشبكة
-  e.respondWith((async () => {
-    const shell = await caches.open(SHELL);
-    const hit = await shell.match(req, { ignoreSearch: true });
-    if (hit) return hit;
-    const runtime = await caches.open(RUNTIME);
-    const rHit = await runtime.match(req);
-    if (rHit) return rHit;
-    try {
-      const fresh = await fetch(req);
-      if (fresh && fresh.ok) runtime.put(req, fresh.clone()).catch(() => null);
-      return fresh;
-    } catch (err) {
-      return new Response('', { status: 504, statusText: 'offline' });
-    }
-  })());
+  if (req.mode === 'navigate') { e.respondWith(networkFirst(req)); return; }
+  if (isCode(url)) { e.respondWith(networkFirst(req)); return; }
+  e.respondWith(cacheFirst(req));
 });

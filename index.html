@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f6f2ec">
+<meta name="build" content="__BUILD_ID__">
 <meta name="description" content="أوربت كيتشن — برنامج تصميم مطابخ على الويب: رسم الغرفة، تركيب الوحدات، واجهات، منظور ثلاثي الأبعاد، وجدول كميات وأسعار.">
 <title>أوربت كيتشن — تصميم المطابخ</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -157,12 +158,58 @@
 <input type="file" id="importFile" accept="application/json,.json" hidden>
 <script type="module" src="js/main.js"></script>
 <script>
-  // تسجيل الـservice worker: البرنامج يشتغل أوفلاين بعد أول فتح
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch(() => null);
+  // ——— تحديث النسخة: الـservice worker بيتغير مع كل بناء، ولما نسخة جديدة تجهز بنقول للمستخدم ———
+  (function () {
+    if (!('serviceWorker' in navigator)) return;
+    const isDirty = () => (window.__roles && typeof window.__roles.isDirty === 'function') ? window.__roles.isDirty() : false;
+    let ready = false;
+    // مفيش إعادة تحميل لوحدها أبدًا — ولا إزعاج والمستخدم بيكمّل شغل على مشروع مفتوح
+    const show = () => {
+      const box = document.getElementById('okUpdate');
+      if (!ready || !box) return;
+      if (isDirty()) { setTimeout(show, 5000); return; }
+      box.hidden = false;
+    };
+    const markReady = () => { ready = true; show(); };
+    document.addEventListener('click', (e) => {
+      if (!e.target || e.target.id !== 'okUpdateBtn') return;
+      const box = document.getElementById('okUpdate');
+      if (box) box.hidden = true;
+      try { if (isDirty() && window.__roles && window.__roles.btnSave) window.__roles.btnSave(); } catch (err) {}
+      setTimeout(() => location.reload(), 200);
     });
-  }
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+        if (reg.waiting && navigator.serviceWorker.controller) markReady();
+        reg.addEventListener('updatefound', () => {
+          const w = reg.installing;
+          if (!w) return;
+          w.addEventListener('statechange', () => {
+            if (w.state !== 'installed') return;
+            if (!navigator.serviceWorker.controller) return;
+            try { w.postMessage('SKIP_WAITING'); } catch (err) {}
+            markReady();
+          });
+        });
+        setInterval(() => { reg.update().catch(() => null); }, 10 * 60 * 1000);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => null); });
+      }).catch(() => null);
+    });
+  })();
+  // شريط «في تحديث جديد» — بيظهر بس لما يكون في نسخة جديدة والمستخدم مش في نص تعديل
+  (function () {
+    if (document.getElementById('okUpdate')) return;
+    const wrap = document.createElement('div');
+    wrap.id = 'okUpdate';
+    wrap.hidden = true;
+    wrap.setAttribute('dir', 'rtl');
+    wrap.style.cssText = 'position:fixed;inset-inline:0;bottom:14px;z-index:99999;display:flex;justify-content:center;pointer-events:none';
+    wrap.innerHTML = '<div style="pointer-events:auto;display:flex;align-items:center;gap:10px;background:#1f3a5f;color:#fff;padding:8px 12px;border-radius:12px;font:600 13px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.28)">'
+      + '<span>في تحديث جديد</span>'
+      + '<button id="okUpdateBtn" type="button" style="background:#fff;color:#1f3a5f;border:0;border-radius:8px;padding:5px 12px;font:inherit;font-weight:800;cursor:pointer">تحديث</button>'
+      + '</div>';
+    document.body.appendChild(wrap);
+  })();
   // تثبيت البرنامج على الجهاز
   window.__okInstall = null;
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__okInstall = e; });
