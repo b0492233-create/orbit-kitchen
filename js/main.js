@@ -1659,6 +1659,7 @@ function bindUI() {
   document.addEventListener('click', (e) => {
     const n = e.target.closest('[data-nudge]');
     if (n) {
+      if (!can('design')) { toast('الدور الحالي مش مسموح له بالتعديل'); return; }
       const sel = state.selection;
       if (!sel || sel.kind !== 'unit') return;
       const u = state.project.units.find(x => x.id === sel.id);
@@ -1673,6 +1674,7 @@ function bindUI() {
     if (e.target.id === 'bulkClear') { state.multi.clear(); plan.setMulti(state.multi); refreshEditor(); refreshStatus(); return; }
     if (e.target.id === 'bulkDel') { bulkDelete(); return; }
     const bulk = e.target.closest('[data-bulk]');
+    if (bulk && !can('design')) { toast('الدور الحالي مش مسموح له بالتعديل'); return; }
     if (bulk) { bulkShift(Number(bulk.dataset.bulk)); return; }
     if (e.target.id === 'toggleTop') {
       pushHistory();

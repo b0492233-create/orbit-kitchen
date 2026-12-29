@@ -8,7 +8,7 @@ import { hingePositions } from './hardware.js';
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR, decorDef } from './catalog.js';
 import { drawerRows } from './drawers.js';
 import { getWorkshop } from './workshop.js';
-import { resolveColor } from './colors.js';
+import { resolveColor, isInherited } from './colors.js';
 import { materials, pbrMaterials, envEquirect, subwayTileTexture } from './materials.js';
 
 let S = null;
@@ -345,6 +345,7 @@ export function open3D(container, project, geo, opts = {}) {
     if (mat.map) { mat.map = mat.map.clone(); mat.map.repeat.set(Math.max(0.8, w / 70), Math.max(0.8, h / 70)); mat.map.needsUpdate = true; }
     mat.roughness = Math.min(0.62, (mat.roughness || 0.5) + 0.06);
     mat.color = new THREE.Color(resolveColor(project, u, 'body'));   // لون الجسم من نظام الألوان (موروث أو متحدد)
+    if (!isInherited(project, u, 'body')) { mat.map = null; }
     // وضع «من غير واجهات»: الجسم شفاف خفيف والأرفف بتظهر من جوه
     if (!showFronts) {
       mat.transparent = true;
@@ -468,6 +469,8 @@ export function open3D(container, project, geo, opts = {}) {
     }
     // لون الباب النهائي من نظام الألوان — بعد كل تشطيبات المادة عشان مفيش حاجة تسبقه
     doorMat.color = new THREE.Color(resolveColor(project, u, 'door'));
+    // لو المستخدم اختار لون صريح للباب، نشيل تكستشر الخشب عشان اللون يبان زي ما هو مش مضروب في العرق
+    if (!isInherited(project, u, 'door')) { doorMat.map = null; doorMat.bumpMap = null; }
     // الباب لازم يكون مصمت زي الوحدة بالظبط — ممنوع أي شفافية/transmission
     doorMat.transparent = false;
     doorMat.opacity = 1;
@@ -491,6 +494,7 @@ export function open3D(container, project, geo, opts = {}) {
       const lw = Math.max(3, lf.w - 0.25);
       const doorG = rbox(lw, faceH, 2, 0.55);
       const door = new THREE.Mesh(doorG, isWallUnit(u) && u.glass ? M.glass : doorMat);
+      door.userData.door = true;
       door.castShadow = true;
       // جهة المفصلة من نفس مصدر قائمة القطع (hingeSideOf) — مش تقدير من موضع الضلفة
       const hingeLeft = hingeSideOf(u, lf, leaves3d.length || 1) === 'left';
@@ -581,7 +585,8 @@ export function open3D(container, project, geo, opts = {}) {
 
     if (isWallUnit(u)) {
       // كورنيش أعلى الدولاب بنفس لون الباب + مقبض معدني أفقي تحت
-      const corMat = doorMat.clone(); corMat.color = doorMat.color.clone().offsetHSL(0, 0, -0.12);
+      const corMat = doorMat.clone();
+      corMat.color = new THREE.Color(resolveColor(project, u, 'cornice'));
       if (LIN.cornice) {
         const cor = new THREE.Mesh(new THREE.BoxGeometry(w, 2.2, d + 1), corMat);
         cor.position.set(cx, yBase + h + 1.2, -cy);
@@ -753,7 +758,7 @@ export function open3D(container, project, geo, opts = {}) {
     else if (d.type === 'fridge' || d.type === 'washer' || d.type === 'dishwasher' || d.type === 'freezer') dmat = new THREE.MeshPhysicalMaterial({ color: def.color || '#f4f6f8', metalness: 0.04, roughness: 0.34, clearcoat: 0.45, clearcoatRoughness: 0.12, envMapIntensity: 1.1 });
     else if (d.type === 'heater') dmat = new THREE.MeshStandardMaterial({ color: '#eef0f2', metalness: 0.2, roughness: 0.45 });
     else if (d.type === 'ovenBuilt' || d.type === 'ovenFree' || d.type === 'microwave') dmat = new THREE.MeshStandardMaterial({ color: '#2b2f36', metalness: 0.65, roughness: 0.3 });
-    else dmat = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.5, metalness: 0.1 });
+    else dmat = new THREE.MeshStandardMaterial({ color: (project.parts && project.parts.appliance) || def.color, roughness: 0.5, metalness: 0.1 });
     if (FIN.appliance && APPL_TYPES.indexOf(d.type) >= 0) {
       const ac = APPLIANCE_FINISH[FIN.appliance] || APPLIANCE_FINISH.steel;
       dmat = new THREE.MeshStandardMaterial({
@@ -1130,7 +1135,7 @@ export function open3D(container, project, geo, opts = {}) {
       wm.mesh.material.depthWrite = false;
     }
   }
-  if (typeof window !== 'undefined') window.__ok3d = { dbg, interior: !!interior, cam: camPos.toArray().map(Math.round), target: look.toArray().map(Math.round), dist: Math.round(dist), pts: (geo.points || []).map(q => [Math.round(q.x), Math.round(q.y)]), centroid: [Math.round(centroid.x), Math.round(centroid.y)] };
+  if (typeof window !== 'undefined') window.__ok3d = { doors: () => { const out = []; scene.traverse((o) => { if (o.userData && o.userData.door && o.material) out.push({ c: '#' + o.material.color.getHexString(), map: !!o.material.map }); }); return out; }, dbg, interior: !!interior, cam: camPos.toArray().map(Math.round), target: look.toArray().map(Math.round), dist: Math.round(dist), pts: (geo.points || []).map(q => [Math.round(q.x), Math.round(q.y)]), centroid: [Math.round(centroid.x), Math.round(centroid.y)] };
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(look);
