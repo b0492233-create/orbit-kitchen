@@ -106,6 +106,10 @@ export function unitDrilling(u, project) {
       plateHoles: 2,
     };
   });
+  // اتجاه مقبض الدرج: على مستوى الوحدة، وبعده إعداد المشروع، وبعده الافتراضي
+  const handleOrient = ((u && u.drawerHandle) || (project && project.settings && project.settings.drawerHandle) || 'horizontal') === 'vertical'
+    ? 'vertical' : 'horizontal';
+  const HANDLE_PITCH = 128;   // المسافة القياسية بين فتحتي المقبض (مم)
   const drawerRowsD = drs.map((r, i) => ({
     index: i + 1,
     frontH: Math.round(r.h * 10) / 10,
@@ -113,6 +117,11 @@ export function unitDrilling(u, project) {
     holes: 2,
     fromEnds: w.slide.fromFront,
     up: w.slide.fromBottom,
+    handleOrient,
+    handlePitch: HANDLE_PITCH,
+    handleHoles: handleOrient === 'vertical'
+      ? `رأسي · فتحتين فوق بعض بمسافة ${HANDLE_PITCH} مم في نص الواجهة`
+      : `أفقي · فتحتين جنب بعض بمسافة ${HANDLE_PITCH} مم في نص الواجهة`,
   }));
   const asm = w.assembly;
   const joints = asm === 'confirmat'
