@@ -3089,13 +3089,7 @@ function docWorktop() {
 function canvasDoc(kind) {
   const p = state.project;
   const canvas = document.querySelector('#canvas2d');
-  const head = (title) => `<div class="print-head">
-      <div>
-        <h1>${escapeHtml(title)} — ${escapeHtml(p.name)}</h1>
-        <div class="print-sub">${p.info.client ? 'العميل: ' + escapeHtml(p.info.client) + ' · ' : ''}أوربت كيتشن</div>
-      </div>
-      <div class="print-date">${new Date().toLocaleDateString('ar-EG-u-nu-latn')}</div>
-    </div>`;
+  const head = (title) => docHead(title);
   const block = (scaleLabel) => `<div class="print-titleblock">
       <div><strong>المشروع:</strong> ${escapeHtml(p.name)}</div>
       <div><strong>المقياس:</strong> ${scaleLabel}</div>
@@ -3205,8 +3199,13 @@ function paginateAreaInner(area) {
     headEnd = i + 1;
   }
   if (headEnd === 0) headEnd = Math.min(1, flow.length);
-  const headerEls = flow.slice(0, headEnd);
-  const bodyEls = flow.slice(headEnd);
+  let headerEls = flow.slice(0, headEnd);
+  let bodyEls = flow.slice(headEnd);
+  if (!bodyEls.length && flow.length) {
+    // مستند صفحة واحدة (رسم/كانفس): آخر عنصر هو الجسم، والباقي هيدر
+    bodyEls = [flow[flow.length - 1]];
+    headerEls = flow.slice(0, flow.length - 1);
+  }
   if (!bodyEls.length) return 0;
   const headH = headerEls.reduce((s, el) => s + el.getBoundingClientRect().height, 0);
   const footH = footer ? footer.getBoundingClientRect().height : 12 * pxMm;
