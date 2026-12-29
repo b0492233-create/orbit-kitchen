@@ -1,0 +1,20 @@
+/* إصلاحات موبايل — جولة ٢ (390/360)
+   ١) الشيت المطوي يبيّن أسماء التبويبات كاملة
+   ٢) مساحة المسرح تحت الشيت
+   ٣) أدوات الرسم تختفي والشيت مفتوح
+   ٤) شريط «في تحديث جديد» يتنقل جوه الشيت كشريط مدمج لما الشيت يفتح، فما يغطيش أي صف */
+@media (max-width:900px){
+  .panel:not(.open){ transform:translateY(calc(100% - 84px)) !important; }
+  .stage{ padding-bottom:56px !important; }
+  body:has(#panel.open) #hud{ opacity:0 !important; pointer-events:none !important; visibility:hidden !important; }
+
+  #okUpdate{ bottom:96px !important; }
+  /* لو الشيت مفتوح ومحصلش دمج لأي سبب: اخفيه بدل ما يغطي صف */
+  body:has(#panel.open) #okUpdate:not([data-docked]){ display:none !important; }
+
+  #okUpdate[data-docked]{
+    position:static !important; inset:auto !important; display:flex !important;
+    justify-content:stretch; padding:8px 10px 0; z-index:auto; pointer-events:auto;
+  }
+  #okUpdate[data-docked] > div{ width:100%; justify-content:space-between; box-shadow:none; }
+}
