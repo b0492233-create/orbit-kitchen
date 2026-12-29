@@ -39,10 +39,23 @@ export const PALETTE = [
 export const DEFAULT_PARTS = Object.fromEntries(PART_ORDER.map((k) => [k, PARTS[k].def]));
 
 export function partLabel(k) { return (PARTS[k] && PARTS[k].label) || k; }
+// أسماء الألوان الافتراضية للأجزاء — عشان المستندات متطبعش كود لون خام
+const DEFAULT_NAMES = {
+  '#f3ece0': 'زان أبيض',
+  '#d9b48f': 'بلوط طبيعي',
+  '#efe7da': 'زان فاتح',
+  '#cbb79a': 'بلوط غامق',
+  '#40372e': 'جرانيت غامق',
+  '#3b3733': 'أسود مطفي',
+  '#c9ccd1': 'ستانلس',
+  '#dfe3e8': 'ستانلس فاتح',
+};
+
 export function colorName(hex) {
   const h = String(hex || '').toLowerCase();
   const f = PALETTE.find((x) => x.hex.toLowerCase() === h);
-  return f ? f.name : '';
+  if (f) return f.name;
+  return DEFAULT_NAMES[h] || '';
 }
 export function isHex(v) { return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(v || '').trim()); }
 
