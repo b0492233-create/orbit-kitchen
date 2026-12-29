@@ -3560,10 +3560,10 @@ function hardwarePage() {
     const d = unitDrilling(r.unit, p);
     const code = 'U' + String(i + 1).padStart(2, '0');
     d.doorRows.forEach((dr) => {
-      drillRows.push(`<tr><td class="c">${code}</td><td>ضلفة ${dr.leaf}</td><td class="c">${dr.height}</td><td class="c">${dr.hinges.join(' · ')}</td><td class="c">المفصلة ${dr.hingeSideLabel} · كبس ${dr.cupDia} مم على ${dr.cupFromEdge} مم من الحرف · عمق ${dr.cupDepth} · ${dr.cupFromFace} مم من الوش</td></tr>`);
+      drillRows.push(`<tr><td class="c">${code}</td><td>ضلفة ${dr.leaf}</td><td class="c">${dr.height}</td><td class="c">${dr.hinges.join(' · ')}</td><td class="c">المفصلة ${dr.hingeSideLabel} · كبس ${dr.cupDia} مم على ${dr.cupFromEdge} مم من الحرف · عمق ${dr.cupDepth} · ${dr.cupFromFace} مم من الوش</td><td>—</td></tr>`);
     });
     d.drawerRows.forEach((dr) => {
-      drillRows.push(`<tr><td class="c">${code}</td><td>درج ${dr.index}</td><td class="c">${dr.frontH}</td><td class="c">${dr.slideLen} سم</td><td class="c">${dr.holes} ثقب/جانب على ${dr.up} مم من القاع و${dr.fromEnds} مم من المقدمة والخلف</td></tr>`);
+      drillRows.push(`<tr><td class="c">${code}</td><td>درج ${dr.index}</td><td class="c">${dr.frontH}</td><td class="c">${dr.slideLen} سم</td><td class="c">${dr.holes} ثقب/جانب على ${dr.up} مم من القاع و${dr.fromEnds} مم من المقدمة والخلف</td><td>${escapeHtml(dr.handleHoles || '—')}</td></tr>`);
     });
   });
 
@@ -3593,7 +3593,7 @@ function hardwarePage() {
     </div>
     <div style="font-weight:700;font-size:10pt;margin-top:5mm;margin-bottom:1mm">جدول الحفر (مم)</div>
     <table style="width:100%;border-collapse:collapse;font-size:8.2pt">
-      <thead><tr><th>الوحدة</th><th>القطعة</th><th>الارتفاع (سم)</th><th>المواضع</th><th>الحفر</th></tr></thead>
+      <thead><tr><th>الوحدة</th><th>القطعة</th><th>الارتفاع (سم)</th><th>المواضع</th><th>الحفر</th><th>فتحات المقبض</th></tr></thead>
       <tbody>${drillRows.join('') || '<tr><td colspan="5">مفيش أبواب ولا أدراج</td></tr>'}</tbody>
     </table>
     <div style="font-size:7.5pt;color:#555;margin-top:1.5mm">${(() => { const ws = getWorkshop(p); return ws.assembly === 'confirmat' ? `كونفرماتيك ${ws.confirmat.dia}×${ws.confirmat.len} مم: ${ws.confirmat.perJoint} في كل وصلة، على ${ws.confirmat.fromEnds} مم من الأطراف.` : (ws.assembly === 'cam' ? 'تجميع كام وقفل: كام 15 مم + قفل 5 مم في كل وصلة.' : 'تجميع خشب ومسامير: مسامير 4×50 مم + غراء.'); })()}</div>
