@@ -1,0 +1,11 @@
+/* إصلاحات موبايل — أوربت كيتشن (390/360)
+   ١) الشيت المطوي يبيّن أسماء التبويبات كاملة
+   ٢) مساحة المسرح تحت الشيت
+   ٣) أدوات الرسم تختفي والشيت مفتوح
+   ٤) شريط «في تحديث جديد» فوق التبويبات ما يغطيهاش */
+@media (max-width:900px){
+  .panel:not(.open){ transform:translateY(calc(100% - 84px)) !important; }
+  .stage{ padding-bottom:56px !important; }
+  #okUpdate{ bottom:96px !important; }
+  body:has(#panel.open) #hud{ opacity:0 !important; pointer-events:none !important; visibility:hidden !important; }
+}
