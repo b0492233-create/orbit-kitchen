@@ -27651,6 +27651,7 @@ void main() {
     const night = opts.lighting === "night";
     const showFronts = opts.showFronts !== false;
     const LIN = Object.assign({ top: true, plinth: true, pelmet: false, cornice: false, edge: false }, project.linears || {});
+    const WALL_T2 = Number((project.settings || {}).wallThickness) || 10;
     const width = container.clientWidth || 600;
     const height = container.clientHeight || 400;
     const scene = new Scene();
@@ -27881,7 +27882,7 @@ void main() {
       for (const sg of segs) {
         const sl = Math.max(1, sg.t - sg.f);
         const sh = Math.max(1, sg.y1 - sg.y0);
-        const g = new BoxGeometry(sl, sh, 10);
+        const g = new BoxGeometry(sl, sh, WALL_T2);
         const wm = wallMat.clone();
         wm.transparent = true;
         wm.opacity = 0.96;
@@ -27972,9 +27973,11 @@ void main() {
       const d = Number(u.depth) || t.depth;
       const h = isWallUnit3(u) ? t.height : Number(u.height) || t.height;
       const yBase = (isWallUnit3(u) ? WALL_UNIT_ALT : 0) + (Number(u.dy) || 0);
-      const cx = wall.a.x + wall.dir.x * (u.offset + w / 2) + wall.normal.x * (d / 2);
-      const cy = wall.a.y + wall.dir.y * (u.offset + w / 2) + wall.normal.y * (d / 2);
-      const PLINTH = isWallUnit3(u) ? 0 : 10;
+      const backOff = WALL_T2 / 2 + d / 2;
+      const cx = wall.a.x + wall.dir.x * (u.offset + w / 2) + wall.normal.x * backOff;
+      const cy = wall.a.y + wall.dir.y * (u.offset + w / 2) + wall.normal.y * backOff;
+      const hasPlinth = !isWallUnit3(u) && LIN.plinth !== false;
+      const PLINTH = isWallUnit3(u) || !hasPlinth && !u.legs ? 0 : 10;
       const g = rbox(w, h - PLINTH, d, 0.9);
       const mat = M.wood.clone();
       if (mat.map) {
@@ -28380,8 +28383,9 @@ void main() {
       if (!def) continue;
       const wall = geo.walls.find((w) => w.id === d.wallId);
       if (!wall) continue;
-      const cx = wall.a.x + wall.dir.x * (d.offset + def.w / 2) + wall.normal.x * (def.d / 2);
-      const cy = wall.a.y + wall.dir.y * (d.offset + def.w / 2) + wall.normal.y * (def.d / 2);
+      const dBack = WALL_T2 / 2 + def.d / 2;
+      const cx = wall.a.x + wall.dir.x * (d.offset + def.w / 2) + wall.normal.x * dBack;
+      const cy = wall.a.y + wall.dir.y * (d.offset + def.w / 2) + wall.normal.y * dBack;
       const g = APPL_TYPES.indexOf(d.type) >= 0 ? rbox(def.w, def.h, def.d, 1.2) : new BoxGeometry(def.w, def.h, def.d);
       let dmat;
       if (d.type === "sink") dmat = M.steel;
@@ -28405,8 +28409,10 @@ void main() {
       let dy = (def.y || 0) + def.h / 2;
       if (d.type === "sink") dy = counterY - def.h / 2 - 0.6;
       else if (d.type === "hob") dy = counterY - def.h / 2 + 0.4;
-      else if (d.type === "hood") dy = 150 + def.h / 2;
-      else if (d.type === "fridge") dy = def.h / 2;
+      else if (d.type === "hood") {
+        const over = (project.units || []).some((x) => x.wallId === d.wallId && isWallUnit3(x) && (Number(x.offset) || 0) < (Number(d.offset) || 0) + def.w && (Number(x.offset) || 0) + (Number(x.width) || 60) > (Number(d.offset) || 0));
+        dy = (over ? WALL_UNIT_ALT - def.h - 2 : 150) + def.h / 2;
+      } else if (d.type === "fridge") dy = def.h / 2;
       dy += Number(d.dy) || 0;
       m.position.set(cx, dy, -cy);
       m.rotation.y = Math.atan2(wall.dir.y, wall.dir.x);
