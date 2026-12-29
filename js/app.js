@@ -28986,7 +28986,7 @@ void main() {
         if (n > 0 && n === last) stable += 1;
         else stable = 0;
         last = n;
-        if (stable >= 3 || performance.now() - t0 > maxMs) return resolve({ textures: n, ms: Math.round(performance.now() - t0) });
+        if (stable >= 2 || performance.now() - t0 > maxMs) return resolve({ textures: n, ms: Math.round(performance.now() - t0) });
         requestAnimationFrame(tick2);
       };
       requestAnimationFrame(tick2);
@@ -35166,7 +35166,6 @@ void main() {
         await waitFor(() => isOpen(), 120, 100);
         await sleepMs(1200);
       }
-      await whenReady3D(6e3);
       const camSaved = cameraState3D();
       try {
         fastMode3D(true);
@@ -35176,6 +35175,7 @@ void main() {
         frameAll3D();
       } catch (e) {
       }
+      await whenReady3D(7e3);
       shot = await snapshotCover3D(1100);
       try {
         restoreView3D(camSaved);
