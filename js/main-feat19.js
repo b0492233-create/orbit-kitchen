@@ -5377,6 +5377,23 @@ async function clientExport() {
   toast('الملف اتفتح في تاب جديد — اختار «حفظ كـ PDF»');
 }
 
+function fittedScaleFor(kind, paperKey, scaleN) {
+  try {
+    const paper = PAPERS[paperKey] || PAPERS.A4;
+    const availW = paper.w - 18, availH = paper.h - 8 - 44 - 4;
+    const wall = state.geo.walls.find((w) => w.id === state.wallId) || state.geo.walls[0];
+    const build = (sc) => kind === 'elevation'
+      ? elevationSVG(state.project, state.geo, wall, { paper, scale: sc })
+      : planSVG(state.project, state.geo, { paper, scale: sc });
+    for (const cand of [scaleN, 25, 30, 35, 40, 50, 60, 75, 100, 150, 200]) {
+      if (cand < scaleN) continue;
+      const t = build(cand);
+      if (t.drawWmm <= availW && t.drawHmm <= availH) return cand;
+    }
+    return null;
+  } catch (e) { return null; }
+}
+
 function printScaledModal() {
   openModal(`
     <h3>طباعة هندسية بمقياس</h3>
@@ -5397,10 +5414,24 @@ function printScaledModal() {
     <label class="field"><span>المقياس</span>
       <select id="psScale"><option value="20">1:20</option><option value="25">1:25</option><option value="50">1:50</option></select>
     </label>
+    <p class="hintline" id="psPreview" style="font-weight:700"></p>
     <div class="modal-actions">
       <button class="btn primary" id="psOk">طباعة</button>
       <button class="btn ghost" id="psCancel">إلغاء</button>
     </div>`);
+  const updatePsPreview = () => {
+    const el = $('#psPreview');
+    if (!el) return;
+    const kind = $('#psKind').value, paperKey = $('#psPaper').value, sc = Number($('#psScale').value) || 20;
+    if (kind === 'three') { el.textContent = 'المنظور بيتطبع صورة على الورقة كاملة — مفيش مقياس هندسي.'; return; }
+    const fit = fittedScaleFor(kind, paperKey, sc);
+    if (fit == null) { el.textContent = `الرسمة أكبر من ${paperKey} حتى بمقياس 1:200 — اختار A3.`; return; }
+    el.textContent = fit === sc
+      ? `هيطلع بمقياس 1:${sc} زي ما هو مطلوب.`
+      : `هيطلع بمقياس 1:${fit} — الرسمة أكبر من الورقة بمقياس 1:${sc}.`;
+  };
+  ['#psKind', '#psPaper', '#psScale'].forEach((sel) => { const e = $(sel); if (e) e.addEventListener('change', updatePsPreview); });
+  updatePsPreview();
   $('#psCancel').addEventListener('click', closeModal);
   $('#psOk').addEventListener('click', () => {
     const kind = $('#psKind').value, paper = $('#psPaper').value, sc = Number($('#psScale').value) || 20;
