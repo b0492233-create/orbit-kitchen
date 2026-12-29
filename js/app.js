@@ -35125,21 +35125,48 @@ void main() {
     const body = cover + planPage + elevPages + threePage + quotePage;
     const html = `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${projName} \u2014 \u0623\u0648\u0631\u0628\u062A \u0643\u064A\u062A\u0634\u0646</title><style>${css}</style></head><body>${body}</body></html>`;
     window.__clientHTML = html;
-    const w = window.open("", "_blank");
+    let blobUrl = null;
+    try {
+      blobUrl = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+    } catch (e) {
+      blobUrl = null;
+    }
+    const w = window.open(blobUrl || "", "_blank");
     if (!w) {
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
       toast("\u0627\u0644\u0645\u062A\u0635\u0641\u062D \u0645\u0646\u0639 \u0641\u062A\u062D \u0646\u0627\u0641\u0630\u0629 \u0627\u0644\u0637\u0628\u0627\u0639\u0629 \u2014 \u0627\u0633\u0645\u062D \u0628\u0627\u0644\u0646\u0648\u0627\u0641\u0630 \u0627\u0644\u0645\u0646\u0628\u062B\u0642\u0629");
       return;
     }
-    w.document.open();
-    w.document.write(html);
-    w.document.close();
-    w.addEventListener("load", () => setTimeout(() => {
+    const writeInto = () => {
       try {
-        w.focus();
-        w.print();
+        w.document.open();
+        w.document.write(html);
+        w.document.close();
       } catch (e) {
       }
-    }, 700));
+    };
+    setTimeout(() => {
+      let filled = false;
+      try {
+        filled = !!(w.document && w.document.body && w.document.body.innerHTML.trim().length > 200);
+      } catch (e) {
+        filled = false;
+      }
+      if (!filled) writeInto();
+      setTimeout(() => {
+        try {
+          w.focus();
+          w.print();
+        } catch (e) {
+        }
+        if (blobUrl) setTimeout(() => {
+          try {
+            URL.revokeObjectURL(blobUrl);
+          } catch (e) {
+          }
+        }, 6e4);
+      }, 900);
+    }, 900);
     toast("\u0627\u0644\u0645\u0644\u0641 \u0627\u062A\u0641\u062A\u062D \u0641\u064A \u062A\u0627\u0628 \u062C\u062F\u064A\u062F \u2014 \u0627\u062E\u062A\u0627\u0631 \xAB\u062D\u0641\u0638 \u0643\u0640 PDF\xBB");
   }
   function fittedScaleFor(kind, paperKey, scaleN) {
