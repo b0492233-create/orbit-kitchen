@@ -28960,12 +28960,12 @@ void main() {
       renderer.setSize(w2, h2);
     };
     window.addEventListener("resize", onResize);
-    const frameAll = (fovDeg = 87) => {
+    const frameAll = (fovDeg = 88) => {
       const back = new Vector3().subVectors(homePos, homeTarget);
       const bl = back.length() || 1;
-      camera.position.copy(homePos).addScaledVector(back.normalize(), bl * 0.15);
+      camera.position.copy(homePos).addScaledVector(back.normalize(), bl * 0.1);
       const tgt = homeTarget.clone();
-      tgt.x += 10;
+      tgt.x += 14;
       controls.target.copy(tgt);
       camera.fov = fovDeg;
       camera.updateProjectionMatrix();
@@ -28973,6 +28973,13 @@ void main() {
       controls.update();
     };
     S = { scene, camera, renderer, controls, raf, container, onResize, resetView, getCamera, frameAll, homeFov: camera.fov };
+    S.setFastMode = (on) => {
+      try {
+        renderer.setPixelRatio(on ? 1 : hi ? Math.min(window.devicePixelRatio || 1, 2) : 1);
+        renderer.setSize(width, height);
+      } catch (e) {
+      }
+    };
     if (typeof window !== "undefined") window.__ok3dCam = getCamera;
     S.snapshot = async (scale = 1, samples = 1) => {
       const k = Math.max(1, Math.min(4, Number(scale) || 1));
@@ -29023,9 +29030,43 @@ void main() {
       renderer.render(scene, camera);
       return data;
     };
+    S.grab = (minW = 800) => {
+      try {
+        const el = renderer.domElement;
+        if (!el || el.width < minW) return null;
+        renderer.render(scene, camera);
+        return el.toDataURL("image/jpeg", 0.86);
+      } catch (e) {
+        return null;
+      }
+    };
+    S.snapshotAt = async (targetW = 1200) => {
+      const ow = width, oh = height;
+      if (!ow || !oh) return null;
+      const W = Math.max(600, Math.min(1600, Math.round(targetW)));
+      const Hh = Math.max(400, Math.round(W * oh / ow));
+      const prevRatio = renderer.getPixelRatio ? renderer.getPixelRatio() : 1;
+      renderer.setPixelRatio(1);
+      renderer.setSize(W, Hh, false);
+      camera.aspect = W / Hh;
+      camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+      let data = null;
+      try {
+        data = renderer.domElement.toDataURL("image/jpeg", 0.86);
+      } catch (e) {
+        data = null;
+      }
+      renderer.setPixelRatio(prevRatio);
+      renderer.setSize(ow, oh);
+      camera.aspect = ow / oh;
+      camera.updateProjectionMatrix();
+      return data;
+    };
     if (typeof window !== "undefined") {
       window.__okS = S;
       window.__okShot = S.snapshot;
+      window.__okShotAt = S.snapshotAt;
       window.__okScene = scene;
       window.__okRay = Raycaster;
     }
@@ -29271,6 +29312,15 @@ void main() {
   }
   async function snapshot3D(scale = 1) {
     return S && S.snapshot ? await S.snapshot(scale, 1) : null;
+  }
+  async function snapshotCover3D(targetW = 1100) {
+    if (!S) return null;
+    const direct = S.grab ? S.grab(Math.min(800, targetW)) : null;
+    if (direct) return direct;
+    return S.snapshotAt ? await S.snapshotAt(targetW) : null;
+  }
+  function fastMode3D(on) {
+    if (S && S.setFastMode) S.setFastMode(on);
   }
   function frameAll3D(fovDeg) {
     if (S && S.frameAll) S.frameAll(fovDeg);
@@ -34879,7 +34929,7 @@ void main() {
           const tab = document.querySelector('.vtab[data-view="three"]');
           if (tab) tab.click();
           await waitFor(() => isOpen(), 120, 100);
-          await sleepMs(1200);
+          await sleepMs(500);
         }
         const d = snapshot3D(2);
         if (!d) throw new Error("no 3d");
@@ -35041,10 +35091,51 @@ void main() {
   function clientSheet(inner, { w = 210, h = 297, last = false } = {}) {
     return `<section class="pg" style="width:${w}mm;height:${h}mm;${last ? "" : "page-break-after:always;break-after:page;"}">${inner}${brandFooterHTML()}</section>`;
   }
+  function exportBusy(on, text) {
+    let el = document.getElementById("exportBusy");
+    const btn = document.getElementById("btnClient");
+    if (on) {
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "exportBusy";
+        el.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(20,24,30,.45)";
+        el.innerHTML = `<div style="background:#fff;border-radius:14px;padding:22px 26px;display:flex;align-items:center;gap:14px;box-shadow:0 18px 50px rgba(0,0,0,.28);font:600 15px system-ui,sans-serif;color:#1F3A5F">
+        <span style="width:22px;height:22px;border:3px solid #dfe6ef;border-top-color:#1F3A5F;border-radius:50%;display:inline-block;animation:okspin .8s linear infinite"></span>
+        <span id="exportBusyText">${escapeHtml(text || "")}</span></div>
+        <style>@keyframes okspin{to{transform:rotate(360deg)}}</style>`;
+        document.body.appendChild(el);
+      }
+      const t = document.getElementById("exportBusyText");
+      if (t && text) t.textContent = text;
+      if (btn) {
+        btn.disabled = true;
+        btn.style.opacity = "0.55";
+        btn.style.pointerEvents = "none";
+      }
+    } else {
+      if (el) el.remove();
+      if (btn) {
+        btn.disabled = false;
+        btn.style.opacity = "";
+        btn.style.pointerEvents = "";
+      }
+    }
+  }
   async function clientExport() {
+    if (!state.project) return;
+    exportBusy(true, "\u062C\u0627\u0631\u064A \u062A\u062C\u0647\u064A\u0632 \u0645\u0644\u0641 \u0627\u0644\u0639\u0645\u064A\u0644\u2026");
+    try {
+      await clientExportInner();
+    } catch (e) {
+      toast("\u0645\u0642\u062F\u0631\u062A\u0634 \u0623\u062C\u0647\u0651\u0632 \u0627\u0644\u0645\u0644\u0641\u060C \u062C\u0631\u0651\u0628 \u062A\u0627\u0646\u064A", 6e3);
+    } finally {
+      exportBusy(false);
+    }
+  }
+  async function clientExportInner() {
     const p = state.project;
     if (!p) return;
-    toast("\u0628\u0646\u062C\u0647\u0651\u0632 \u0645\u0644\u0641 \u0627\u0644\u0639\u0645\u064A\u0644...", 4e3);
+    exportBusy(true, "\u0628\u0646\u0631\u0633\u0645 \u0635\u0648\u0631\u0629 \u0627\u0644\u0645\u0646\u0638\u0648\u0631\u2026");
     const paper = { w: 210, h: 297 };
     let shot = null;
     try {
@@ -35056,13 +35147,20 @@ void main() {
       }
       const camSaved = cameraState3D();
       try {
-        frameAll3D(74);
+        fastMode3D(true);
       } catch (e) {
       }
-      await sleepMs(260);
-      shot = await snapshot3D(2);
+      try {
+        frameAll3D();
+      } catch (e) {
+      }
+      shot = await snapshotCover3D(1100);
       try {
         restoreView3D(camSaved);
+      } catch (e) {
+      }
+      try {
+        fastMode3D(false);
       } catch (e) {
       }
     } catch (e) {
