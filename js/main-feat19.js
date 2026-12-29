@@ -895,21 +895,27 @@ function applyPricesCsv(text) {
   const labelToKey = {};
   for (const k of Object.keys(TYPES)) labelToKey[TYPES[k].label] = k;
   const applied = [];
+  const skippedList = [];
   let skipped = 0;
-  for (const raw of String(text || '').split(/\r?\n/)) {
+  const lines = String(text || '').split(/\r?\n/);
+  lines.forEach((raw, idx) => {
     const line = raw.trim();
-    if (!line) continue;
+    if (!line) return;
     const cells = line.split(',').map(x => x.trim().replace(/^"|"$/g, ''));
-    if (cells.length < 2) { skipped++; continue; }
-    const name = cells[0];
-    const price = Number(String(cells[cells.length - 1]).replace(/[^0-9.\-]/g, ''));
-    if (!Number.isFinite(price)) { skipped++; continue; }
+    const name = cells[0] || '';
+    const priceRaw = String(cells[cells.length - 1] || '').trim();
+    const numStr = priceRaw.replace(/[^0-9.\-]/g, '');
+    const price = priceRaw === '' || numStr === '' ? NaN : Number(numStr);
+    // سطر العنوان (key,price) مش خطأ
+    if (idx === 0 && cells.length >= 2 && !Number.isFinite(price)) return;
+    if (cells.length < 2) { skipped++; skippedList.push({ name: name || line.slice(0, 18), why: 'سطر مش مفهوم' }); return; }
+    if (!Number.isFinite(price)) { skipped++; skippedList.push({ name, why: 'مفيش سعر' }); return; }
     const key = byKey.has(name) ? name : labelToKey[name];
-    if (!key) { skipped++; continue; }
+    if (!key) { skipped++; skippedList.push({ name, why: 'الكود مش موجود' }); return; }
     state.project.prices[key] = Math.max(0, price);
     applied.push(key);
-  }
-  return { applied: applied.length, keys: applied, skipped };
+  });
+  return { applied: applied.length, keys: applied, skipped, skippedList };
 }
 
 /* استيراد أسعار من CSV: key,price أو label,price */
@@ -926,8 +932,21 @@ function importPricesCsv() {
     const r = new FileReader();
     r.onload = () => {
       const res = applyPricesCsv(String(r.result || ''));
-      if (res.applied) { state.dirty = true; commit(); refreshQuote(); }
-      toast(`اتحدّث ${res.applied} سعر${res.skipped ? ` · ${res.skipped} سطر اتجاهل` : ''}`);
+      if (res.applied) {
+        state.dirty = true;
+        commit();
+        refreshQuote();
+        // نعيد رسم شاشة الأسعار عشان الأرقام المستوردة تبان بدل القديمة
+        try { if (document.querySelector('#btnImportPrices')) pricesPage(); } catch (err) {}
+      }
+      const sk = res.skippedList || [];
+      let extra = '';
+      if (res.skipped) {
+        const pairs = sk.slice(0, 3).map((x) => `${x.name}: ${x.why}`).filter(Boolean).join(' · ');
+        const more = sk.length > 3 ? ' …' : '';
+        extra = ` — ${res.skipped} سطر اتجاهل${pairs ? ` (${pairs}${more})` : ''}`;
+      }
+      toast(`اتحدّث ${res.applied} سعر${extra}`, 6000);
     };
     r.readAsText(f);
   };
