@@ -14,6 +14,7 @@
 <script type="importmap">
 {"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/","three/examples/jsm/":"./vendor/addons/","three-mesh-bvh":"./vendor/pathtracer/three-mesh-bvh.module.js","xatlas-web":"./vendor/pathtracer/xatlas-web.js"}}
 </script>
+  <link rel="stylesheet" href="css/fonts-feat11.css">
 </head>
 <body>
 <div class="app">
@@ -180,7 +181,7 @@
       setTimeout(() => location.reload(), 200);
     });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+      navigator.serviceWorker.register('sw-feat11.js', { updateViaCache: 'none' }).then((reg) => {
         if (reg.waiting && navigator.serviceWorker.controller) markReady();
         reg.addEventListener('updatefound', () => {
           const w = reg.installing;
