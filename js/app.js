@@ -28973,6 +28973,24 @@ void main() {
       controls.update();
     };
     S = { scene, camera, renderer, controls, raf, container, onResize, resetView, getCamera, frameAll, homeFov: camera.fov };
+    S.whenReady = (maxMs = 6e3) => new Promise((resolve) => {
+      const t0 = performance.now();
+      let last = -1, stable = 0;
+      const tick2 = () => {
+        let n = -1;
+        try {
+          n = renderer.info.memory.textures;
+        } catch (e) {
+          n = -1;
+        }
+        if (n > 0 && n === last) stable += 1;
+        else stable = 0;
+        last = n;
+        if (stable >= 3 || performance.now() - t0 > maxMs) return resolve({ textures: n, ms: Math.round(performance.now() - t0) });
+        requestAnimationFrame(tick2);
+      };
+      requestAnimationFrame(tick2);
+    });
     S.setFastMode = (on) => {
       try {
         renderer.setPixelRatio(on ? 1 : hi ? Math.min(window.devicePixelRatio || 1, 2) : 1);
@@ -29318,6 +29336,9 @@ void main() {
     const direct = S.grab ? S.grab(Math.min(800, targetW)) : null;
     if (direct) return direct;
     return S.snapshotAt ? await S.snapshotAt(targetW) : null;
+  }
+  async function whenReady3D(maxMs = 6e3) {
+    return S && S.whenReady ? await S.whenReady(maxMs) : null;
   }
   function fastMode3D(on) {
     if (S && S.setFastMode) S.setFastMode(on);
@@ -35145,6 +35166,7 @@ void main() {
         await waitFor(() => isOpen(), 120, 100);
         await sleepMs(1200);
       }
+      await whenReady3D(6e3);
       const camSaved = cameraState3D();
       try {
         fastMode3D(true);
