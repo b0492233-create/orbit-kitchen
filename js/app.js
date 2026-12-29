@@ -27796,9 +27796,9 @@ void main() {
       scene.background = new Color("#0b0f14");
       scene.fog = new Fog("#0b0f14", 1200, 4200);
     }
-    const hemi = new HemisphereLight(night ? "#8fa8c8" : "#ffffff", night ? "#2a2118" : "#c9c3b8", night ? 0.4 : 0.55);
+    const hemi = new HemisphereLight(night ? "#8fa8c8" : "#fdfaf4", night ? "#2a2118" : "#cfc6b6", night ? 0.42 : 0.72);
     scene.add(hemi);
-    const dir = new DirectionalLight(night ? "#9fb6d6" : "#fff4e2", night ? 0.22 : 0.16);
+    const dir = new DirectionalLight(night ? "#9fb6d6" : "#fff2dc", night ? 0.26 : 0.34);
     dir.position.set(420, 620, 260);
     dir.castShadow = true;
     const shadowSize = mobile ? 1024 : hi ? 2048 : 1024;
@@ -27809,9 +27809,12 @@ void main() {
     dir.shadow.camera.top = 600;
     dir.shadow.camera.bottom = -600;
     scene.add(dir);
-    const fill = new DirectionalLight("#cfe0ff", 0.34);
+    const fill = new DirectionalLight("#d6e6ff", 0.46);
     fill.position.set(-320, 300, -420);
     scene.add(fill);
+    const bounce = new DirectionalLight("#ffe8c8", 0.22);
+    bounce.position.set(-160, 40, 320);
+    scene.add(bounce);
     const H = Number(project.room.height) || 280;
     const to3 = (p) => new Vector3(p.x, 0, -p.y);
     const shape = new Shape();
@@ -27933,7 +27936,7 @@ void main() {
       scene.add(sun.target);
       sun.castShadow = true;
       sun.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024);
-      sun.shadow.radius = hi ? 2 : 1;
+      sun.shadow.radius = hi ? 6 : 3;
       sun.shadow.bias = -8e-4;
       sun.shadow.camera.left = -420;
       sun.shadow.camera.right = 420;
@@ -28957,7 +28960,19 @@ void main() {
       renderer.setSize(w2, h2);
     };
     window.addEventListener("resize", onResize);
-    S = { scene, camera, renderer, controls, raf, container, onResize, resetView, getCamera };
+    const frameAll = (fovDeg = 87) => {
+      const back = new Vector3().subVectors(homePos, homeTarget);
+      const bl = back.length() || 1;
+      camera.position.copy(homePos).addScaledVector(back.normalize(), bl * 0.15);
+      const tgt = homeTarget.clone();
+      tgt.x += 10;
+      controls.target.copy(tgt);
+      camera.fov = fovDeg;
+      camera.updateProjectionMatrix();
+      camera.lookAt(tgt);
+      controls.update();
+    };
+    S = { scene, camera, renderer, controls, raf, container, onResize, resetView, getCamera, frameAll, homeFov: camera.fov };
     if (typeof window !== "undefined") window.__ok3dCam = getCamera;
     S.snapshot = async (scale = 1, samples = 1) => {
       const k = Math.max(1, Math.min(4, Number(scale) || 1));
@@ -29256,6 +29271,20 @@ void main() {
   }
   async function snapshot3D(scale = 1) {
     return S && S.snapshot ? await S.snapshot(scale, 1) : null;
+  }
+  function frameAll3D(fovDeg) {
+    if (S && S.frameAll) S.frameAll(fovDeg);
+  }
+  function restoreView3D(state2) {
+    if (!S || !state2) return;
+    if (Array.isArray(state2.pos) && Array.isArray(state2.target)) {
+      S.camera.position.fromArray(state2.pos);
+      S.controls.target.fromArray(state2.target);
+      if (S.homeFov) S.camera.fov = S.homeFov;
+      S.camera.updateProjectionMatrix();
+      S.camera.lookAt(S.controls.target);
+      S.controls.update();
+    }
   }
   function resetView3D() {
     if (S && S.resetView) S.resetView();
@@ -35025,7 +35054,17 @@ void main() {
         await waitFor(() => isOpen(), 120, 100);
         await sleepMs(1200);
       }
+      const camSaved = cameraState3D();
+      try {
+        frameAll3D(74);
+      } catch (e) {
+      }
+      await sleepMs(260);
       shot = await snapshot3D(2);
+      try {
+        restoreView3D(camSaved);
+      } catch (e) {
+      }
     } catch (e) {
       shot = null;
     }
@@ -35035,7 +35074,8 @@ void main() {
     const q = computeQuote(p);
     const cur = p.settings && p.settings.currency || q.currency || "\u062C.\u0645";
     const projName = escapeHtml(p.name || "\u0645\u0634\u0631\u0648\u0639 \u0645\u0637\u0628\u062E");
-    const clientName = escapeHtml(info.client || "\u2014");
+    const clientName = escapeHtml(info.client || "");
+    const hasClient = !!String(info.client || "").trim();
     const phone = escapeHtml(info.phone || "");
     const addr = escapeHtml(info.address || info.notes || "");
     const bh = brandHeaderHTML({ big: false });
@@ -35055,7 +35095,7 @@ void main() {
         <div class="cover-date">${dateStr}</div>
       </div>
       <h1>${projName}</h1>
-      <div class="cover-client">\u0627\u0644\u0639\u0645\u064A\u0644: <strong>${clientName}</strong>${phone ? " \xB7 " + phone : ""}</div>
+      ${hasClient ? `<div class="cover-client">\u0627\u0644\u0639\u0645\u064A\u0644: <strong>${clientName}</strong>${phone ? " \xB7 " + phone : ""}</div>` : ""}
       ${addr ? `<div class="cover-addr">${addr}</div>` : ""}
       ${shot ? `<img class="cover-shot" src="${shot}" alt="\u0645\u0646\u0638\u0648\u0631 \u062B\u0644\u0627\u062B\u064A \u0627\u0644\u0623\u0628\u0639\u0627\u062F">` : `<div class="cover-empty">
         <div class="cover-kicker">\u0645\u0644\u0641 \u0639\u0631\u0636 \u0645\u062A\u0643\u0627\u0645\u0644</div>
