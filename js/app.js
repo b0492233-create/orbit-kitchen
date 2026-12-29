@@ -28972,7 +28972,29 @@ void main() {
       camera.lookAt(tgt);
       controls.update();
     };
-    S = { scene, camera, renderer, controls, raf, container, onResize, resetView, getCamera, frameAll, homeFov: camera.fov };
+    const frameUnits = (fovMax = 105) => {
+      try {
+        const box = new Box3().setFromObject(group);
+        if (box.isEmpty()) return frameAll(87);
+        const c = box.getCenter(new Vector3());
+        const size2 = box.getSize(new Vector3());
+        const radius = Math.max(size2.length() / 2, 10);
+        const back = new Vector3().subVectors(homePos, homeTarget);
+        const bl = back.length() || 1;
+        camera.position.copy(homePos).addScaledVector(back.normalize(), bl * 0.15);
+        const d = Math.max(camera.position.distanceTo(c), 1);
+        let fov2 = 2 * Math.atan(radius * 1 / d) * 180 / Math.PI;
+        fov2 = Math.max(45, Math.min(fovMax, fov2));
+        controls.target.copy(c);
+        camera.fov = fov2;
+        camera.updateProjectionMatrix();
+        camera.lookAt(c);
+        controls.update();
+      } catch (e) {
+        frameAll(87);
+      }
+    };
+    S = { scene, camera, renderer, controls, raf, container, onResize, resetView, getCamera, frameAll, frameUnits, homeFov: camera.fov };
     S.whenReady = (maxMs = 6e3) => new Promise((resolve) => {
       const t0 = performance.now();
       let last = -1, stable = 0;
@@ -29345,6 +29367,9 @@ void main() {
   }
   function frameAll3D(fovDeg) {
     if (S && S.frameAll) S.frameAll(fovDeg);
+  }
+  function frameUnits3D(fovDeg) {
+    if (S && S.frameUnits) S.frameUnits(fovDeg);
   }
   function restoreView3D(state2) {
     if (!S || !state2) return;
@@ -35171,11 +35196,15 @@ void main() {
         fastMode3D(true);
       } catch (e) {
       }
-      try {
-        frameAll3D();
-      } catch (e) {
-      }
       await whenReady3D(7e3);
+      try {
+        frameUnits3D(100);
+      } catch (e) {
+        try {
+          frameAll3D();
+        } catch (e2) {
+        }
+      }
       shot = await snapshotCover3D(1100);
       try {
         restoreView3D(camSaved);
