@@ -28960,16 +28960,42 @@ void main() {
       renderer.setSize(w2, h2);
     };
     window.addEventListener("resize", onResize);
-    const frameAll = (fovDeg = 88) => {
-      const back = new Vector3().subVectors(homePos, homeTarget);
-      const bl = back.length() || 1;
-      camera.position.copy(homePos).addScaledVector(back.normalize(), bl * 0.1);
-      const tgt = homeTarget.clone();
-      tgt.x += 14;
-      controls.target.copy(tgt);
+    const frameAll = (fovDeg = 64) => {
+      const box = new Box3();
+      let any = false;
+      group.children.forEach((o) => {
+        const bb2 = new Box3().setFromObject(o);
+        if (!bb2.isEmpty()) {
+          box.union(bb2);
+          any = true;
+        }
+      });
+      if (!any) return;
+      const sphere = box.getBoundingSphere(new Sphere());
+      const c = sphere.center.clone();
+      const dirv = new Vector3().subVectors(homePos, homeTarget);
+      if (dirv.lengthSq() < 1) dirv.set(0.7, 0.55, 1);
+      dirv.normalize();
       camera.fov = fovDeg;
       camera.updateProjectionMatrix();
-      camera.lookAt(tgt);
+      const r = sphere.radius * 1.14;
+      const fovV = fovDeg * Math.PI / 180;
+      const fovH = 2 * Math.atan(Math.tan(fovV / 2) * (camera.aspect || 1.6));
+      const delta = c.clone().sub(homeTarget);
+      const pos = homePos.clone().add(delta);
+      const rb = new Box3();
+      geo.points.forEach((pt) => rb.expandByPoint(new Vector3(pt.x, 0, -pt.y)));
+      const mg = 25;
+      pos.x = Math.min(Math.max(pos.x, rb.min.x + mg), rb.max.x - mg);
+      pos.z = Math.min(Math.max(pos.z, rb.min.z + mg), rb.max.z - mg);
+      pos.y = Math.min(Math.max(pos.y, 110), Math.max(140, H - 25));
+      const d2 = Math.max(40, pos.distanceTo(c));
+      const needV = 2 * Math.asin(Math.min(0.995, r / d2));
+      camera.fov = Math.min(104, Math.max(fovDeg, needV * 180 / Math.PI * 1.06));
+      camera.updateProjectionMatrix();
+      camera.position.copy(pos);
+      controls.target.copy(c);
+      camera.lookAt(c);
       controls.update();
     };
     S = { scene, camera, renderer, controls, raf, container, onResize, resetView, getCamera, frameAll, homeFov: camera.fov };
