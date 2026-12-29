@@ -8,6 +8,7 @@ import { hingePositions } from './hardware.js';
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR, decorDef } from './catalog.js';
 import { drawerRows } from './drawers.js';
 import { getWorkshop } from './workshop.js';
+import { resolveColor } from './colors.js';
 import { materials, pbrMaterials, envEquirect, subwayTileTexture } from './materials.js';
 
 let S = null;
@@ -343,7 +344,7 @@ export function open3D(container, project, geo, opts = {}) {
     const mat = M.wood.clone();
     if (mat.map) { mat.map = mat.map.clone(); mat.map.repeat.set(Math.max(0.8, w / 70), Math.max(0.8, h / 70)); mat.map.needsUpdate = true; }
     mat.roughness = Math.min(0.62, (mat.roughness || 0.5) + 0.06);
-    if (u.color) mat.color = new THREE.Color(u.color).lerp(new THREE.Color(0xffffff), 0.42); // تلوين خفيف بدل ما يطمس تعريق الخشب
+    mat.color = new THREE.Color(resolveColor(project, u, 'body'));   // لون الجسم من نظام الألوان (موروث أو متحدد)
     // وضع «من غير واجهات»: الجسم شفاف خفيف والأرفف بتظهر من جوه
     if (!showFronts) {
       mat.transparent = true;
@@ -400,7 +401,7 @@ export function open3D(container, project, geo, opts = {}) {
     {
       const shelfMat = M.wood.clone();
       shelfMat.transparent = false; shelfMat.opacity = 1;
-      shelfMat.color = new THREE.Color('#efe7da');
+      shelfMat.color = new THREE.Color(resolveColor(project, u, 'shelf'));
       shelfMat.roughness = 0.7; shelfMat.metalness = 0.02;
       const shelfYs = shelfPlan(u, t, project);
       for (const hy of shelfYs) {
@@ -416,8 +417,11 @@ export function open3D(container, project, geo, opts = {}) {
 
     // بطانة (plinth): قطعة غاطسة 5 سم للخلف، بلون غامق، تحت كل وحدة أرضية
     if (PLINTH > 0 && LIN.plinth !== false) {
-      if (!M.__plinth) M.__plinth = new THREE.MeshStandardMaterial({ color: '#3b3733', roughness: 0.82, metalness: 0.02 });
-      const kick = new THREE.Mesh(rbox(w - 3, PLINTH, d - 5, 0.35), M.__plinth);
+      const plinthHex = resolveColor(project, u, 'plinth');
+      const plinthMat = (M.__plinth && M.__plinth.userData.hex === plinthHex) ? M.__plinth
+        : Object.assign(new THREE.MeshStandardMaterial({ color: plinthHex, roughness: 0.82, metalness: 0.02 }), { userData: { hex: plinthHex } });
+      M.__plinth = plinthMat;
+      const kick = new THREE.Mesh(rbox(w - 3, PLINTH, d - 5, 0.35), plinthMat);
       const kLocal = new THREE.Vector3(0, 0, -2.5);
       kLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), mesh.rotation.y);
       kick.position.copy(mesh.position).add(kLocal);
@@ -445,8 +449,7 @@ export function open3D(container, project, geo, opts = {}) {
       doorMat.metalness = dfin.map ? 0.03 : 0.06;
       if ('clearcoat' in doorMat) { doorMat.clearcoat = dfin.map ? 0.25 : 0.45; doorMat.clearcoatRoughness = 0.22; }
       doorMat.needsUpdate = true;
-    } else if (u.color) doorMat.color = new THREE.Color(u.color).lerp(new THREE.Color(0xffffff), 0.55);
-    else doorMat.color.set('#f3ece0');
+    } else doorMat.color = new THREE.Color(resolveColor(project, u, 'door'));
     // لامينيت: نتوء ناعم + لمعة خفيفة + فرق درجة بين الجسم والباب
     if (dfin && !dfin.map) {
       const lb = laminateBump();
@@ -463,6 +466,8 @@ export function open3D(container, project, geo, opts = {}) {
       mat.needsUpdate = true;
       doorMat.needsUpdate = true;
     }
+    // لون الباب النهائي من نظام الألوان — بعد كل تشطيبات المادة عشان مفيش حاجة تسبقه
+    doorMat.color = new THREE.Color(resolveColor(project, u, 'door'));
     // الباب لازم يكون مصمت زي الوحدة بالظبط — ممنوع أي شفافية/transmission
     doorMat.transparent = false;
     doorMat.opacity = 1;
@@ -671,8 +676,7 @@ export function open3D(container, project, geo, opts = {}) {
       tm.map = topMat.map ? topMat.map.clone() : null;
       if (tm.map) { tm.map.repeat.set(Math.max(1.5, w / 90), Math.max(1, (d + 3) / 90)); tm.map.needsUpdate = true; }
       // لون المشروع زي ما هو بالظبط — العروق بتتقوّى بالتكرار والتباين مش بتخفيف اللون
-      if (tfin) tm.color = new THREE.Color(tfin.color);
-      else if (project.settings && project.settings.topColor) tm.color = new THREE.Color(project.settings.topColor);
+      tm.color = new THREE.Color(resolveColor(project, u, 'top'));   // لون سطح العمل من نظام الألوان
       tm.roughnessMap = null; tm.metalnessMap = null;
       tm.roughness = (topKey === 'marble' || topKey === 'quartz' || topKey === 'granite') ? 0.3 : Math.min(0.6, Math.max(0.28, Number(topMat.roughness) || 0.5));
       if (topKey === 'marble' || topKey === 'quartz') { if ('clearcoat' in tm) { tm.clearcoat = 0.22; tm.clearcoatRoughness = 0.18; } }

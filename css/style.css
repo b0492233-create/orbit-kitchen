@@ -130,6 +130,13 @@ input:focus,select:focus{outline:2px solid var(--accent-soft); border-color:var(
 .unit-row .sp{margin-inline-start:auto;display:flex;gap:4px}
 .unit-row .sp button{color:var(--muted);padding:4px 4px;border-radius:4px;font-size:var(--fs-md);min-width:34px;min-height:34px;display:inline-flex;align-items:center;justify-content:center}
 .unit-row .sp button:hover{background:#efe7db;color:var(--ink)}
+.clr-row{display:flex;align-items:center;gap:6px;margin:6px 0}
+.clr-row input[type=color]{width:44px;height:34px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.clr-row input[type=text]{flex:1;min-width:0;padding:7px 8px;border:1px solid var(--line);border-radius:8px;font-variant-numeric:tabular-nums}
+.clr-pal{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.clr-chip{width:26px;height:26px;border-radius:8px;border:1px solid rgba(0,0,0,.18);cursor:pointer}
+.clr-chip:hover{outline:2px solid var(--accent)}
+.clr-hint{font-size:var(--fs-xs);color:var(--muted);margin:2px 0 6px}
 .empty{font-size:var(--fs-sm);color:var(--muted);padding:8px;text-align:center;border:1px dashed var(--line-2);border-radius:var(--r-sm)}
 
 /* editor */

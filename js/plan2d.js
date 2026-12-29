@@ -3,6 +3,7 @@ import { fmtLen, toDisplay } from './units.js';
 import { currentLanguage } from './i18n.js';
 const LANG = () => currentLanguage();
 import { doorLeaves, hingeSideOf, handleSpec } from './panels.js';
+import { resolveColor } from './colors.js';
 import { TYPES, TOP_HEIGHT, WALL_UNIT_ALT, DECOR, decorDef, powerSockets } from './catalog.js';
 import { drawerRows } from './drawers.js';
 const isWallUnit = (u) => u && (u.type === 'wall' || u.type === 'cornerWall' || u.type === 'cornerWall45');
@@ -375,7 +376,7 @@ export class PlanView {
     ctx.beginPath();
     pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
     ctx.closePath();
-    ctx.fillStyle = u.color || t.color;
+    ctx.fillStyle = resolveColor(this.project, u, 'body');
     if (isWallUnit(u)) ctx.globalAlpha = 0.72;
     ctx.fill();
     ctx.globalAlpha = 1;
@@ -718,6 +719,9 @@ export class PlanView {
         const leavesE = doorLeaves(u);
         const sc = w / Math.max(1, Number(u.width) || 1);
         leavesE.forEach((lf, i) => {
+          // لون الضلفة من نظام الألوان
+          ctx.fillStyle = resolveColor(this.project, u, 'door');
+          ctx.fillRect(x + lf.x * sc, y + 1, lf.w * sc, h - 2);
           if (i > 0) {
             const gx = x + lf.x * sc;
             ctx.strokeStyle = 'rgba(70,55,38,.55)';
@@ -1001,12 +1005,25 @@ export class PlanView {
       return;
     }
     if (unit) {
+      // الدور اللي مش مسموح له بالتصميم (ورشة) يقدر يحدد ويشوف، مش يحرّك
+      if (this.hooks.canEdit && !this.hooks.canEdit()) {
+        this.hooks.onSelect && this.hooks.onSelect({ kind: 'unit', id: unit.id });
+        this.hooks.onBlocked && this.hooks.onBlocked();
+        this.drag = null;
+        return;
+      }
       this.drag = { kind: 'unit', id: unit.id, grab: world.x * 0 + projectOnWall(this.geo.walls.find(w => w.id === unit.wallId), world) - unit.offset };
       this.hooks.onSelect && this.hooks.onSelect({ kind: 'unit', id: unit.id });
       return;
     }
     const dec = this.hitDecor(world);
     if (dec) {
+      if (this.hooks.canEdit && !this.hooks.canEdit()) {
+        this.hooks.onSelect && this.hooks.onSelect({ kind: 'decor', id: dec.id });
+        this.hooks.onBlocked && this.hooks.onBlocked();
+        this.drag = null;
+        return;
+      }
       const dWall = this.geo.walls.find(w => w.id === dec.wallId);
       this.drag = { kind: 'decor', id: dec.id, grab: projectOnWall(dWall, world) - (Number(dec.offset) || 0) };
       this.hooks.onSelect && this.hooks.onSelect({ kind: 'decor', id: dec.id });

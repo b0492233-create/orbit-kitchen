@@ -4,6 +4,7 @@
 import { TYPES } from './catalog.js';
 import { drawerRows } from './drawers.js';
 import { getWorkshop } from './workshop.js';
+import { panelColor } from './colors.js';
 
 export const TH = {
   body: 1.8,   // جسم الوحدة 18 مم
@@ -266,7 +267,8 @@ export function unitPanels(u, project) {
     });
   }
 
-  return out.map((x) => applyOverride(x, u));
+  // لون كل لوح من نظام الألوان (الجزء الواحد ← الوحدة ← المشروع) — نفس المصدر للـ3D والمستندات
+  return out.map((x) => applyOverride(x, u)).map((x) => ({ ...x, color: panelColor(p, u, x), finish: panelColor(p, u, x) }));
 }
 
 /** كل ألواح المشروع، مجمّعة بالوحدة */

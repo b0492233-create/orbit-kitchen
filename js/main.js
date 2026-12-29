@@ -3,6 +3,7 @@ window.addEventListener('error', (e) => window.__errs.push(String(e.message || e
 window.addEventListener('unhandledrejection', (e) => window.__errs.push('rejection ' + String(e.reason)));
 
 import { buildRoom, money, fmtM, fmtArea, wallPoint } from './geometry.js';
+import { DEFAULT_PARTS, PARTS, PART_ORDER, PALETTE, resolveColor, isInherited, colorName, isHex, partLabel } from './colors.js';
 import { TYPES, TYPE_ORDER, CORNER_ORDER, DEFAULT_PRICES, LINEARS, DECOR, EDGE_PROFILES, typeLabel, setCatalogLang, registerCustomDecor, powerSockets, decorDef, isFloorItem, freeSlots, decorOverlaps } from './catalog.js';
 import { computeQuote } from './quote.js';
 import { toDisplay, toCm, fmtLen, fmtArea as fmtAreaU } from './units.js';
@@ -42,6 +43,8 @@ const plan = new PlanView($('#canvas2d'), {
   onDecorMove: (id, patch) => moveDecor(id, patch, true),
   onDragEnd: () => endDrag(),
   onToggleUnit: (id) => toggleMulti(id),
+  canEdit: () => can('design'),
+  onBlocked: () => toast('الدور الحالي مش مسموح له بالتعديل'),
   onLasso: (ids) => { state.multi = new Set(ids); plan.setMulti(state.multi); refreshEditor(); refreshStatus(); },
   onDimension: (a, b) => {
     pushHistory();
@@ -158,11 +161,14 @@ function normalize(p) {
     shelves: u.shelves == null ? undefined : Math.max(0, Math.min(6, Math.round(Number(u.shelves) || 0))),
     shelfHeights: Array.isArray(u.shelfHeights) ? u.shelfHeights.map(Number) : undefined,
     color: u.color || undefined,
+    colors: (u.colors && typeof u.colors === 'object') ? Object.fromEntries(Object.entries(u.colors).filter(([k, v]) => isHex(v))) : undefined,
+    partColors: (u.partColors && typeof u.partColors === 'object') ? Object.fromEntries(Object.entries(u.partColors).filter(([k, v]) => isHex(v))) : undefined,
     hinge: u.hinge === 'right' ? 'right' : (u.hinge === 'left' ? 'left' : undefined),
     legs: !!u.legs,
     glass: !!u.glass,
     price: Number(u.price) || 0,
   }));
+  q.parts = Object.assign({}, DEFAULT_PARTS, q.parts || {});   // ألوان المشروع الافتراضية
   q.prices = Object.assign({}, DEFAULT_PRICES, q.prices || {});
   q.includeTop = q.includeTop !== false;
   q.linears = Object.assign({ top: q.includeTop !== false, plinth: true, pelmet: false, cornice: false, edge: false }, q.linears || {});
@@ -382,6 +388,7 @@ function addUnit(type, width, depth, height) {
 }
 
 function moveUnit(id, patch, live) {
+  if (!can('design')) { toast('الدور الحالي مش مسموح له بالتعديل'); return; }   // سحب/تحريك الوحدة
   const u = state.project.units.find(x => x.id === id);
   if (!u) return;
   if (Date.now() - state.lastPush > 700) pushHistory();
@@ -413,6 +420,7 @@ function endDrag() {
 }
 
 function moveDecor(id, patch) {
+  if (!can('design')) { toast('الدور الحالي مش مسموح له بالتعديل'); return; }
   const d = state.project.decor.find(x => x.id === id);
   if (!d) return;
   const def = decorDef(d);
@@ -813,6 +821,16 @@ function bulkShift(delta) {
   commit();
 }
 
+/** تغيير لون: 2D فورًا، والـ3D بعد ما المستخدم يبطّل (مفيش إعادة بناء مع كل حركة في البيكر) */
+let colorTimer = null;
+function applyColorChange(rebuildEditor) {
+  if (rebuildEditor) refreshEditor();
+  try { plan.render(); } catch (e) { /* مفيش كانفس */ }
+  refreshQuote();
+  if (colorTimer) clearTimeout(colorTimer);
+  colorTimer = setTimeout(() => { colorTimer = null; commit(); }, 260);
+}
+
 function refreshEditor() {
   const p = state.project;
   let box = document.getElementById('unitEditor');
@@ -873,6 +891,27 @@ function refreshEditor() {
       <label>عدد الرفوف<select data-u="shelves">${[0, 1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}"${shown === n ? ' selected' : ''}>${n === 0 ? 'مفيش' : n}</option>`).join('')}</select></label>
       ${sYs.length ? `<div class="drh">${sYs.slice().reverse().map((y, k) => `<label>ارتفاع الرف ${sYs.length - k} من الأرضية (${unitsOf()})<input type="number" inputmode="numeric" step="1" value="${Math.round(toDisplay(y, state.units) * 10) / 10}" data-sh="${sYs.length - 1 - k}"></label>`).join('')}</div>` : ''}
     </div>`;
+    })()}
+    ${(() => {
+      const parts = ['door', 'drawer', 'body', 'shelf', 'back', 'top', 'plinth'];
+      const cur = parts.includes(state.colorPart) ? state.colorPart : 'door';
+      const hex = resolveColor(p, sel, cur);
+      const inh = isInherited(p, sel, cur);
+      return `<div class="drwrap" id="colorWrap">
+      <div class="drhead"><strong>الألوان والتشطيب</strong><span>${inh ? 'موروث من المشروع' : 'محدد على الوحدة'}</span></div>
+      <label>الجزء<select data-clr="part">${parts.map(k => `<option value="${k}"${k === cur ? ' selected' : ''}>${partLabel(k)}</option>`).join('')}</select></label>
+      <div class="clr-row">
+        <input type="color" data-clr="pick" value="${hex}" title="اختار اللون">
+        <input type="text" data-clr="hex" value="${hex}" dir="ltr" placeholder="#d9b48f">
+        <button class="mini" data-clr="reset"${inh ? ' disabled' : ''}>⟲ موروث</button>
+      </div>
+      <div class="clr-pal">${PALETTE.map(x => `<button class="clr-chip" data-clr-set="${x.hex}" title="${x.name}" style="background:${x.hex}"></button>`).join('')}</div>
+      <div class="clr-hint">${colorName(hex) ? colorName(hex) + ' · ' : ''}${hex}</div>
+      <div class="row">
+        <button class="mini" data-clr-all="doors">طبّق على كل الأبواب</button>
+        <button class="mini" data-clr-all="unit">طبّق على الوحدة كلها</button>
+      </div>
+      </div>`;
     })()}
     <div class="row nudge">
       <button data-nudge="-10">◀ 10</button>
@@ -1412,6 +1451,62 @@ function bindUI() {
     if (dup) { duplicateUnit(dup.dataset.dup); return; }
     const row = e.target.closest('[data-unit]');
     if (row) select({ kind: 'unit', id: row.dataset.unit });
+  });
+
+  // ——— الألوان: تغيير الجزء أو اللون ———
+  document.addEventListener('input', (e) => {
+    const cl = e.target.closest('[data-clr]');
+    if (cl) {
+      const sel0 = state.selection;
+      if (!sel0 || sel0.kind !== 'unit') return;
+      const u0 = state.project.units.find((x) => x.id === sel0.id);
+      if (!u0) return;
+      const mode = cl.dataset.clr;
+      if (mode === 'part') { state.colorPart = cl.value; refreshEditor(); return; }
+      if (!can('design')) { toast('الدور الحالي مش مسموح له بالتعديل'); return; }
+      const val = String(cl.value || '').trim();
+      if (!isHex(val)) return;
+      pushHistory();
+      const part = state.colorPart || 'door';
+      u0.colors = Object.assign({}, u0.colors || {}, { [part]: val });
+      state.dirty = true;
+      applyColorChange(false);
+      return;
+    }
+  }, true);
+
+  // ——— الألوان: باليت الورشة + رجوع للموروث + تطبيق جماعي ———
+  document.addEventListener('click', (e) => {
+    const set = e.target.closest('[data-clr-set]');
+    const reset = e.target.closest('[data-clr="reset"]');
+    const all = e.target.closest('[data-clr-all]');
+    if (!set && !reset && !all) return;
+    const sel0 = state.selection;
+    if (!sel0 || sel0.kind !== 'unit') return;
+    const u0 = state.project.units.find((x) => x.id === sel0.id);
+    if (!u0) return;
+    if (!can('design')) { toast('الدور الحالي مش مسموح له بالتعديل'); return; }
+    const part = state.colorPart || 'door';
+    pushHistory();
+    if (reset) {
+      if (u0.colors) { delete u0.colors[part]; if (!Object.keys(u0.colors).length) delete u0.colors; }
+      if (part === 'door') delete u0.color;
+    } else {
+      const hex = set ? set.dataset.clrSet : resolveColor(state.project, u0, part);
+      if (!isHex(hex)) return;
+      if (all && all.dataset.clrAll === 'unit') {
+        u0.colors = Object.assign({}, u0.colors || {}, { door: hex, drawer: hex, body: hex, shelf: hex, back: hex, filler: hex });
+        u0.color = hex;
+      } else if (all) {
+        u0.colors = Object.assign({}, u0.colors || {}, { door: hex });
+        u0.color = hex;
+      } else {
+        u0.colors = Object.assign({}, u0.colors || {}, { [part]: hex });
+        if (part === 'door') u0.color = hex;
+      }
+    }
+    state.dirty = true;
+    applyColorChange(true);
   });
 
   document.addEventListener('input', (e) => {
@@ -2616,13 +2711,13 @@ function cutListData() {
   for (const u of p.units) {
     const wall = p.room.walls.find(w => w.id === u.wallId) || {};
     const t = TYPES[u.type] || TYPES.base;
-    const finish = u.color || '';
+    const finish = resolveColor(p, u, 'door');   // لون الباب من نظام الألوان
     // جهة المفصلة على سطر الوحدة — النجار بيعرف يحفر الكبس على أي حرف
     const lvs = doorLeaves(u);
     const sides = [...new Set(lvs.map(lf => hingeSideOf(u, lf, lvs.length)))];
     const hingeNote = sides.length ? 'المفصلة على الحرف ' + sides.map(x => (x === 'left' ? 'الشمال' : 'اليمين')).join(' + ') : '';
     put('وحدة', t.label, u.width, u.depth, u.height, wall.name || '', finish, hingeNote);
-    for (const r of drawerRows(u, t, p)) put('درج', `درج — ${t.label}`, Math.max(10, u.width - 4), Math.max(10, u.depth - 2), r.h, wall.name || '', finish);
+    for (const r of drawerRows(u, t, p)) put('درج', `درج — ${t.label}`, Math.max(10, u.width - 4), Math.max(10, u.depth - 2), r.h, wall.name || '', resolveColor(p, u, 'drawer'));
   }
   // الرخامة والبلاك: قطعة لكل حيطة بطول الوحدات الأرضية عليها
   for (const w of p.room.walls) {
@@ -2661,7 +2756,7 @@ function panelsPage() {
     const head = `<tr class="uh"><td colspan="10">${uCode} · ${escapeHtml(t.label)} ${Math.round(g.unit.width)}×${Math.round(g.unit.depth)}×${Math.round(g.unit.height)} · ${escapeHtml(wallName(g.unit.wallId))}</td></tr>`;
     const rows = g.panels.map((x) => {
       n += 1;
-      return `<tr><td class="c">${'P' + String(n).padStart(3, '0')}</td><td>${escapeHtml(x.name)}</td><td class="c">${x.len}</td><td class="c">${x.wid}</td><td class="c">${x.thk * 10}</td><td class="c">${escapeHtml(x.mat)}</td><td>${x.finish ? `<span class="sw" style="background:${escapeHtml(x.finish)}"></span>` : '—'}</td><td class="c ed">${edgeText(x.edges)}</td><td class="c">${x.qty}</td></tr>`;
+      return `<tr><td class="c">${'P' + String(n).padStart(3, '0')}</td><td>${escapeHtml(x.name)}</td><td class="c">${x.len}</td><td class="c">${x.wid}</td><td class="c">${x.thk * 10}</td><td class="c">${escapeHtml(x.mat)}</td><td>${x.finish ? `<span class="sw" style="background:${escapeHtml(x.finish)}"></span><span style="font-size:7.5pt;direction:ltr">${escapeHtml(colorName(x.finish) || x.finish)}</span>` : '—'}</td><td class="c ed">${edgeText(x.edges)}</td><td class="c">${x.qty}</td></tr>`;
     }).join('');
     return head + rows;
   }).join('');
@@ -3359,7 +3454,7 @@ function cutListPage() {
     const rows = g.items.map(r => {
       n += 1;
       const code = `${r.kind === 'وحدة' ? 'U' : r.kind === 'درج' ? 'D' : r.kind === 'رخامة' ? 'T' : 'P'}-${String(n).padStart(2, '0')}`;
-      return `<tr><td class="c">${code}</td><td>${escapeHtml(r.name)}</td><td class="c">${r.w}</td><td class="c">${r.d}</td><td class="c">${r.h}</td><td class="c">${r.count}</td><td>${escapeHtml(r.kind === 'رخامة' || r.kind === 'بلاك' ? (r.kind === 'رخامة' ? 'رخام/كوارتز' : 'بلاك') : board)}</td><td>${r.finish ? `<span class="sw" style="background:${escapeHtml(r.finish)}"></span>` : 'افتراضي'}</td><td style="font-size:8.5pt">${escapeHtml(r.note || '—')}</td></tr>`;
+      return `<tr><td class="c">${code}</td><td>${escapeHtml(r.name)}</td><td class="c">${r.w}</td><td class="c">${r.d}</td><td class="c">${r.h}</td><td class="c">${r.count}</td><td>${escapeHtml(r.kind === 'رخامة' || r.kind === 'بلاك' ? (r.kind === 'رخامة' ? 'رخام/كوارتز' : 'بلاك') : board)}</td><td>${r.finish ? `<span class="sw" style="background:${escapeHtml(r.finish)}"></span><span style="font-size:7.5pt;direction:ltr">${escapeHtml(colorName(r.finish) || r.finish)}</span>` : 'افتراضي'}</td><td style="font-size:8.5pt">${escapeHtml(r.note || '—')}</td></tr>`;
     }).join('');
     return head + rows;
   }).join('');
