@@ -1698,8 +1698,11 @@ function bindUI() {
         u0.colors = Object.assign({}, u0.colors || {}, { door: hex, drawer: hex, body: hex, shelf: hex, back: hex, filler: hex });
         u0.color = hex;
       } else if (all) {
-        u0.colors = Object.assign({}, u0.colors || {}, { door: hex });
-        u0.color = hex;
+        // «كل الأبواب» = كل أبواب المشروع، مش الوحدة المختارة بس
+        for (const uu of state.project.units) {
+          uu.colors = Object.assign({}, uu.colors || {}, { door: hex });
+          uu.color = hex;
+        }
       } else {
         u0.colors = Object.assign({}, u0.colors || {}, { [part]: hex });
         if (part === 'door') u0.color = hex;
