@@ -4288,8 +4288,21 @@ function settingsModal() {
       </select>
     </label>
     <label class="field"><span>لون خط الحيطان في المسقط</span><input type="color" id="setWall" value="${state.project.wallColor || '#3b4653'}" style="padding:2px;height:38px"></label>
+    <div class="br-section" id="prjColors">
+      <div class="section-head" style="margin-top:0"><span>ألوان المشروع الافتراضية — 11 جزء</span></div>
+      <p class="hintline">اللون هنا هو الافتراضي لكل المشروع: أي وحدة معندهاش لون محدد بنفسها بتتبع اللي مكتوب هنا.</p>
+      ${PART_ORDER.map((k) => {
+        const cur = resolveColor(state.project, null, k);
+        return `<div class="fin-row"><span class="fin-lbl">${partLabel(k)}</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <input type="color" data-prjclr="${k}" value="${cur}" style="width:46px;height:30px;padding:2px;border-radius:6px;border:1px solid var(--line)">
+            <span dir="ltr" data-prjhex="${k}" style="font-size:12px;color:#555;min-width:66px">${cur}</span>
+            <button type="button" class="mini" data-prjreset="${k}" title="رجوع لافتراضي البرنامج">⟲</button>
+          </div></div>`;
+      }).join('')}
+    </div>
     <div class="fin-block">
-      <h4>الخامات والألوان (المنظور 3D)</h4>
+      <h4>ألوان العرض ثلاثي الأبعاد (للعرض فقط — لا تغيّر المستندات)</h4>
       <div class="fin-row"><span class="fin-lbl">أبواب الوحدات</span><div class="fin-sw">
         ${[['wood-light', '#e8cba6', 'خشب فاتح'], ['wood-mid', '#c9a074', 'خشب متوسط'], ['wood-dark', '#7a5638', 'خشب غامق'], ['white', '#f5f5f2', 'أبيض'], ['cream', '#efe6d3', 'كريمي'], ['grey', '#b6bbc1', 'رمادي'], ['navy', '#23374e', 'كحلي'], ['green', '#4b6350', 'أخضر'], ['black', '#26282b', 'أسود']].map(([v, c, n]) => `<button type="button" class="fin-dot${((st.finish || {}).door || 'wood-mid') === v ? ' on' : ''}" data-fin="door" data-val="${v}" title="${n}" style="background:${c}"></button>`).join('')}
       </div></div>
@@ -4302,7 +4315,7 @@ function settingsModal() {
       <div class="fin-row"><span class="fin-lbl">الأجهزة</span><div class="fin-sw">
         ${[['steel', '#dfe4ea', 'ستانلس'], ['black', '#2b2f36', 'أسود'], ['white', '#eff0f1', 'أبيض']].map(([v, c, n]) => `<button type="button" class="fin-dot${((st.finish || {}).appliance || 'steel') === v ? ' on' : ''}" data-fin="appliance" data-val="${v}" title="${n}" style="background:${c}"></button>`).join('')}
       </div></div>
-      <p class="hintline">أي اختيار بيظهر في المنظور فورًا وبيتحفظ مع المشروع وبيطلع في الـPDF وصور العميل.</p>
+      <p class="hintline">الاختيارات دي للعرض ثلاثي الأبعاد وصور العميل بس. المستندات المطبوعة بتتبع ألوان المشروع الافتراضية اللي فوق.</p>
     </div>
     <div class="field"><span>دهان الحيطان (في المنظور 3D)</span>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
@@ -4341,6 +4354,36 @@ function settingsModal() {
       <button class="btn ghost" id="setCancel">إلغاء</button>
     </div>`);
   $('#setCancel').addEventListener('click', closeModal);
+  // ألوان المشروع الافتراضية: تتكتب على project.parts وتنزل لكل وحدة مش متحددة
+  document.querySelectorAll('[data-prjclr]').forEach((inp) => {
+    inp.addEventListener('input', (e) => {
+      if (!can('design')) { toast('الدور الحالي مش مسموح له بالتعديل'); return; }
+      const k = e.target.dataset.prjclr;
+      const val = String(e.target.value || '').trim();
+      if (!isHex(val)) return;
+      pushHistory();
+      state.project.parts = Object.assign({}, state.project.parts || {}, { [k]: val });
+      state.dirty = true;
+      const lab = document.querySelector(`[data-prjhex="${k}"]`);
+      if (lab) lab.textContent = val;
+      try { applyColorChange(false); } catch (err) {}
+    });
+  });
+  document.querySelectorAll('[data-prjreset]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      if (!can('design')) { toast('الدور الحالي مش مسموح له بالتعديل'); return; }
+      const k = e.target.dataset.prjreset;
+      pushHistory();
+      if (state.project.parts) delete state.project.parts[k];
+      state.dirty = true;
+      const inp = document.querySelector(`[data-prjclr="${k}"]`);
+      const def = resolveColor(state.project, null, k);
+      if (inp) inp.value = def;
+      const lab = document.querySelector(`[data-prjhex="${k}"]`);
+      if (lab) lab.textContent = def;
+      try { applyColorChange(false); } catch (err) {}
+    });
+  });
   (() => {
     const file = $('#brLogoFile');
     if (file) file.addEventListener('change', () => {
