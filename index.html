@@ -181,7 +181,7 @@
       setTimeout(() => location.reload(), 200);
     });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw-feat11.js', { updateViaCache: 'none' }).then((reg) => {
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
         if (reg.waiting && navigator.serviceWorker.controller) markReady();
         reg.addEventListener('updatefound', () => {
           const w = reg.installing;
