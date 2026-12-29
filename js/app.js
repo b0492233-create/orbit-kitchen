@@ -34581,7 +34581,7 @@ void main() {
     });
     return cv2.toDataURL("image/png");
   }
-  function printScaled(paperKey, scaleN, kind) {
+  async function printScaled(paperKey, scaleN, kind) {
     let area2 = document.getElementById("printArea");
     if (!area2) {
       area2 = document.createElement("div");
@@ -34608,8 +34608,13 @@ void main() {
       <div style="font-size:8.5pt;color:#222;margin-top:0.6mm"><strong>\u0627\u0644\u0645\u0641\u062A\u0627\u062D:</strong>${legendHTML(state.project)}</div>
     </div>`;
     if (kind === "three") {
-      const shot = snapshot3D(2);
-      if (!shot) {
+      let shot = null;
+      try {
+        shot = await snapshot3D(2);
+      } catch (e) {
+        shot = null;
+      }
+      if (!(typeof shot === "string" && shot.indexOf("data:image/") === 0 && shot.length > 4e3)) {
         toast("\u0627\u0641\u062A\u062D \u0627\u0644\u0645\u0646\u0638\u0648\u0631 \u062B\u0644\u0627\u062B\u064A \u0627\u0644\u0623\u0628\u0639\u0627\u062F \u0627\u0644\u0623\u0648\u0644 \u0628\u0639\u062F\u064A\u0646 \u0627\u0637\u0628\u0639 \u0627\u0644\u0635\u0641\u062D\u0629");
         return;
       }
@@ -35020,10 +35025,11 @@ void main() {
         await waitFor(() => isOpen(), 120, 100);
         await sleepMs(1200);
       }
-      shot = snapshot3D(2);
+      shot = await snapshot3D(2);
     } catch (e) {
       shot = null;
     }
+    if (!(typeof shot === "string" && shot.indexOf("data:image/") === 0 && shot.length > 4e3)) shot = null;
     const dateStr = (/* @__PURE__ */ new Date()).toLocaleDateString("ar-EG-u-nu-latn", { dateStyle: "long" });
     const info = p.info || {};
     const q = computeQuote(p);
@@ -35042,7 +35048,7 @@ void main() {
     </div>`;
     const coverBrand = brandHeaderHTML({ big: true });
     const cover = clientSheet(`
-    <div class="cover">
+    <div class="cover${shot ? "" : " noart"}">
       ${coverBrand}
       <div class="cover-top">
         <div class="cover-brand">\u0623\u0648\u0631\u0628\u062A \u0643\u064A\u062A\u0634\u0646 \u2014 Orbit Kitchen</div>
@@ -35051,7 +35057,10 @@ void main() {
       <h1>${projName}</h1>
       <div class="cover-client">\u0627\u0644\u0639\u0645\u064A\u0644: <strong>${clientName}</strong>${phone ? " \xB7 " + phone : ""}</div>
       ${addr ? `<div class="cover-addr">${addr}</div>` : ""}
-      ${shot ? `<img class="cover-shot" src="${shot}" alt="\u0645\u0646\u0638\u0648\u0631">` : '<div class="cover-shot cover-noshot">\u0627\u0644\u0645\u0646\u0638\u0648\u0631 \u062B\u0644\u0627\u062B\u064A \u0627\u0644\u0623\u0628\u0639\u0627\u062F</div>'}
+      ${shot ? `<img class="cover-shot" src="${shot}" alt="\u0645\u0646\u0638\u0648\u0631 \u062B\u0644\u0627\u062B\u064A \u0627\u0644\u0623\u0628\u0639\u0627\u062F">` : `<div class="cover-empty">
+        <div class="cover-kicker">\u0645\u0644\u0641 \u0639\u0631\u0636 \u0645\u062A\u0643\u0627\u0645\u0644</div>
+        <p class="cover-lead">\u0627\u0644\u0645\u0633\u0642\u0637 \u0627\u0644\u062A\u0646\u0641\u064A\u0630\u064A \xB7 \u0648\u0627\u062C\u0647\u0627\u062A \u0627\u0644\u062D\u064A\u0637\u0627\u0646 \u0628\u0627\u0644\u0645\u0642\u0627\u0633\u0627\u062A \xB7 \u0627\u0644\u0645\u0646\u0638\u0648\u0631 \u062B\u0644\u0627\u062B\u064A \u0627\u0644\u0623\u0628\u0639\u0627\u062F \xB7 \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0642\u0637\u0639 \u0648\u0627\u0644\u0623\u0633\u0639\u0627\u0631</p>
+      </div>`}
       <div class="cover-stats">
         <div><span>${p.units.length}</span>\u0648\u062D\u062F\u0629</div>
         <div><span>${(p.decor || []).length}</span>\u062C\u0647\u0627\u0632/\u0642\u0637\u0639\u0629</div>
@@ -35106,8 +35115,15 @@ void main() {
     .cover h1{font-size:26pt;margin:8mm 0 2mm;color:#1B1F24}
     .cover-client{font-size:12pt;color:#333A42}
     .cover-addr{font-size:9.5pt;color:#6E7681;margin-top:1mm}
-    .cover-shot{width:100%;height:118mm;object-fit:cover;border-radius:3mm;margin:6mm 0;border:0.3mm solid #E7E4DE}
+    .cover-shot{width:100%;flex:1;min-height:120mm;object-fit:contain;background:#F7F6F3;border-radius:3mm;margin:6mm 0;border:0.3mm solid #E7E4DE;padding:3mm}
     .cover-noshot{display:flex;align-items:center;justify-content:center;background:#F7F6F3;color:#6E7681;font-size:11pt}
+    .cover.noart h1{font-size:36pt;margin:14mm 0 4mm}
+    .cover.noart .cover-client{font-size:15pt}
+    .cover-empty{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;border:0.4mm dashed #D9DEE6;border-radius:4mm;background:#FBFAF8;margin:10mm 0;padding:12mm 8mm}
+    .cover-kicker{font-size:15pt;font-weight:700;color:#1F3A5F}
+    .cover-lead{font-size:11.5pt;color:#5A626B;margin-top:4mm;line-height:1.9}
+    .cover.noart .cover-stats>div{padding:6mm}
+    .cover.noart .cover-stats span{font-size:20pt}
     .cover-stats{display:flex;gap:4mm;margin-top:auto}
     .cover-stats>div{flex:1;background:#F7F6F3;border:0.3mm solid #E7E4DE;border-radius:3mm;padding:4mm;font-size:8.5pt;color:#6E7681}
     .cover-stats span{display:block;font-size:14pt;font-weight:700;color:#1F3A5F;margin-bottom:1mm}
