@@ -34977,7 +34977,7 @@ void main() {
           await waitFor(() => isOpen(), 120, 100);
           await sleepMs(500);
         }
-        const d = snapshot3D(2);
+        const d = await snapshot3D(2);
         if (!d) throw new Error("no 3d");
         img = await loadImage(d);
         tag = "\u0645\u0646\u0638\u0648\u0631-3D";
@@ -35084,13 +35084,13 @@ void main() {
     let data = null;
     try {
       const hqFast = (state.project.settings || {}).hqQuality === "fast";
-      data = hqFast ? snapshot3D(1, 1) : snapshot3D(2, 2);
+      data = await (hqFast ? snapshot3D(1, 1) : snapshot3D(2, 2));
     } catch (e) {
       data = null;
     }
     if (!data) {
       try {
-        data = snapshot3D(1, 1);
+        data = await snapshot3D(1, 1);
       } catch (e) {
         data = null;
       }
