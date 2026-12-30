@@ -32806,6 +32806,22 @@ void main() {
     offcuts: { title: "\u062A\u0642\u0631\u064A\u0631 \u0628\u0648\u0627\u0642\u064A \u0627\u0644\u0623\u0644\u0648\u0627\u062D", build: offcutsPage },
     cost: { title: "\u0648\u0631\u0642\u0629 \u062A\u0643\u0644\u0641\u0629 \u062F\u0627\u062E\u0644\u064A\u0629 (\u0645\u0634 \u0644\u0644\u0639\u0645\u064A\u0644)", build: costPage }
   };
+  function forceSinglePage(area2) {
+    if (!area2 || !area2.firstElementChild) return 0;
+    if (area2.querySelector('[data-paged="1"]')) return 0;
+    const wrap = document.createElement("div");
+    wrap.dataset.paged = "1";
+    wrap.style.cssText = "position:relative;height:292mm;overflow:hidden;width:210mm;box-sizing:border-box";
+    while (area2.firstChild) wrap.appendChild(area2.firstChild);
+    const foot = document.createElement("div");
+    foot.style.cssText = "position:absolute;left:0;right:0;bottom:0;height:12mm;border-top:0.4mm solid #333;padding:2.5mm 10mm;box-sizing:border-box;font:8.5pt system-ui,sans-serif;color:#333;display:flex;justify-content:space-between;align-items:center";
+    foot.innerHTML = `<span>${escapeHtml(brand() && brand().company || "\u0623\u0648\u0631\u0628\u062A \u0643\u064A\u062A\u0634\u0646")}</span><span class="ok-pg">\u0635\u0641\u062D\u0629 1 \u0645\u0646 1</span>`;
+    wrap.appendChild(foot);
+    area2.appendChild(wrap);
+    area2.style.padding = "0";
+    area2.style.margin = "0";
+    return 1;
+  }
   function paginateArea(area2) {
     const prevStyle = area2.getAttribute("style") || "";
     area2.style.cssText = "display:block;position:absolute;left:-20000px;top:0;width:210mm;background:#fff;z-index:-1;";
@@ -32822,6 +32838,12 @@ void main() {
     if (n > 0) {
       area2.style.padding = "0";
       area2.style.margin = "0";
+    } else {
+      try {
+        n = forceSinglePage(area2);
+      } catch (e) {
+        n = 0;
+      }
     }
     return n;
   }
@@ -33340,14 +33362,20 @@ void main() {
       <div style="font-size:7.5pt;color:#333;margin-top:0.3mm">${escapeHtml(r.mat)} \xB7 ${escapeHtml(r.finish || "\u0628\u062F\u0648\u0646 \u062A\u0634\u0637\u064A\u0628")} \xB7 \u062D\u0648\u0627\u0641: ${edgeText(r.edges)}</div>
       <div style="margin-top:0.8mm">${barcode39(r.code, 8, 0.22)}</div>
     </div>`;
-    const cells = rows.map(cell).join("");
+    let tableRows = "";
+    for (let i = 0; i < rows.length; i += 3) {
+      const three = rows.slice(i, i + 3);
+      tableRows += "<tr>" + three.map((r) => `<td style="width:33.333%;padding:0;vertical-align:top">${cell(r)}</td>`).join("") + "</tr>";
+    }
     return `<div style="width:210mm;background:#fff;padding:8mm;box-sizing:border-box;font:9pt system-ui,sans-serif;color:#1b1b1b">
     <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.5mm solid #333;padding-bottom:2mm;margin-bottom:2.5mm">
       <div style="font-weight:700;font-size:13pt">${brandNameInline()} \u2014 \u0644\u064A\u0628\u0644\u0627\u062A \u0627\u0644\u0623\u0644\u0648\u0627\u062D</div>
       <div style="font-size:8.5pt">${escapeHtml(p.name || "\u0645\u0634\u0631\u0648\u0639")} \xB7 ${rows.length} \u0644\u0648\u062D \xB7 ${(/* @__PURE__ */ new Date()).toLocaleDateString("ar-EG-u-nu-latn")}</div>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:2.5mm">${cells}</div>
-    <div style="font-size:7.5pt;color:#555;margin-top:3mm">\u0627\u0642\u0637\u0639 \u0627\u0644\u0644\u064A\u0628\u0644 \u0648\u0644\u0633\u0642\u0647 \u0639\u0644\u0649 \u0627\u0644\u0644\u0648\u062D \u0628\u0639\u062F \u0627\u0644\u0642\u0635 \xB7 \u0627\u0644\u0643\u0648\u062F P### \u0647\u0648 \u0646\u0641\u0633 \u0627\u0644\u0643\u0648\u062F \u0641\u064A \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0623\u0644\u0648\u0627\u062D \u0648\u062A\u062E\u0637\u064A\u0637 \u0627\u0644\u0642\u0635 \xB7 \u062D\u0648\u0627\u0641: \u0641/\u062A/\u064A/\u0634</div>
+    <table style="width:100%;border-collapse:separate;border-spacing:2.5mm 2.5mm;margin:-2.5mm">
+      <tbody>${tableRows}</tbody>
+    </table>
+    <div style="font-size:7.5pt;color:#555;margin-top:3mm">\u0627\u0642\u0637\u0639 \u0627\u0644\u0644\u064A\u0628\u0644 \u0648\u0644\u0633\u0642\u0647 \u0639\u0644\u0649 \u0627\u0644\u0644\u0648\u062D \u0628\u0639\u062F \u0627\u0644\u0642\u0635 \xB7 \u0627\u0644\u0643\u0648\u062F P### \u0647\u0648 \u0646\u0641\u0633\u0647 \u0641\u064A \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0623\u0644\u0648\u0627\u062D \u0648\u062A\u062E\u0637\u064A\u0637 \u0627\u0644\u0642\u0635 \xB7 \u062D\u0648\u0627\u0641: \u0641/\u062A/\u064A/\u0634</div>
   </div>`;
   }
   function dxfExport() {
